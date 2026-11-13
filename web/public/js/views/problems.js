@@ -134,28 +134,27 @@ export async function render(ctx) {
     };
 
     ctx.view.innerHTML = `
-      <main class="page probset-page" style="max-width:1160px;padding-top:28px;gap:24px">
+      <main class="page probset-page" style="max-width:1160px;padding-top:24px;gap:18px">
         <!-- Header & Stats Banner -->
         <div class="probset-hero">
           <div class="probset-hero-text">
-            <h1 class="page-title" style="margin:0;display:flex;align-items:center;gap:12px">
+            <h1 class="page-title" style="margin:0;display:flex;align-items:center;gap:10px">
               <span>Kho bài tập</span>
-              <span class="pill mono" style="font-size:13px;padding:3px 10px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-weight:700">${totalCount} bài</span>
+              <span class="pill mono" style="font-size:12px;padding:2px 8px;border-radius:3px;background:var(--accent-soft);color:var(--accent-text);font-weight:700">${totalCount} bài</span>
             </h1>
-            <p class="muted" style="margin:4px 0 0 0;font-size:14.5px">Hệ thống tổng hợp bài tập thực hành lập trình theo chuẩn Codeforces. Tìm kiếm, giải bài và nâng cao tư duy thuật toán.</p>
           </div>
           <div class="probset-stats-row">
             <div class="prob-stat-card">
-              <span class="muted" style="font-size:12px;text-transform:uppercase;font-weight:600;letter-spacing:0.04em">Đã AC</span>
-              <b style="font-size:22px;color:var(--ac);font-weight:750;line-height:1.1">${myAcCount} <span style="font-size:12px;color:var(--fg2);font-weight:500">/ ${totalCount}</span></b>
+              <span class="muted" style="font-size:11px;text-transform:uppercase;font-weight:600;letter-spacing:0.03em">Đã AC</span>
+              <b style="font-size:16px;color:var(--ac);font-weight:700;line-height:1.2">${myAcCount} <span style="font-size:11.5px;color:var(--fg3);font-weight:400">/ ${totalCount}</span></b>
             </div>
             <div class="prob-stat-card">
-              <span class="muted" style="font-size:12px;text-transform:uppercase;font-weight:600;letter-spacing:0.04em">Đang thử</span>
-              <b style="font-size:22px;color:var(--wa);font-weight:750;line-height:1.1">${myTriedCount} <span style="font-size:12px;color:var(--fg2);font-weight:500">bài</span></b>
+              <span class="muted" style="font-size:11px;text-transform:uppercase;font-weight:600;letter-spacing:0.03em">Đang thử</span>
+              <b style="font-size:16px;color:var(--wa);font-weight:700;line-height:1.2">${myTriedCount} <span style="font-size:11.5px;color:var(--fg3);font-weight:400">bài</span></b>
             </div>
             <div class="prob-stat-card">
-              <span class="muted" style="font-size:12px;text-transform:uppercase;font-weight:600;letter-spacing:0.04em">Hoàn thành</span>
-              <b style="font-size:22px;color:var(--fg);font-weight:750;line-height:1.1">${acPct}%</b>
+              <span class="muted" style="font-size:11px;text-transform:uppercase;font-weight:600;letter-spacing:0.03em">Hoàn thành</span>
+              <b style="font-size:16px;color:var(--fg);font-weight:700;line-height:1.2">${acPct}%</b>
             </div>
           </div>
         </div>
@@ -166,7 +165,7 @@ export async function render(ctx) {
             <!-- Search input -->
             <div class="probset-search-wrap">
               <span class="search-icon" aria-hidden="true">🔍</span>
-              <input type="text" class="input probset-search-input" id="probSearch" placeholder="Tìm theo mã bài (#), tên bài, hoặc chủ đề..." value="${esc(state.q)}" />
+              <input type="text" class="input probset-search-input" id="probSearch" placeholder="Tìm theo mã bài (#) hoặc tên bài..." value="${esc(state.q)}" />
               ${state.q ? '<button class="clear-search-btn" id="clearSearch" title="Xóa tìm kiếm">✕</button>' : ''}
             </div>
 
@@ -201,12 +200,12 @@ export async function render(ctx) {
 
           <!-- Popular tag chips -->
           <div class="probset-tags-scroll">
-            <span class="muted" style="font-size:12px;font-weight:600;text-transform:uppercase;margin-right:4px">Chủ đề:</span>
+            <span class="muted" style="font-size:11.5px;font-weight:600;text-transform:uppercase;margin-right:2px">Chủ đề:</span>
             <button class="prob-tag-chip ${state.tag === 'all' ? 'on' : ''}" data-tag="all">Tất cả</button>
             ${popularTags
               .map(
                 (t) =>
-                  `<button class="prob-tag-chip ${state.tag === t ? 'on' : ''}" data-tag="${esc(t)}">${esc(t)} <small style="opacity:0.75;font-size:10.5px">(${tagCounts.get(t)})</small></button>`
+                  `<button class="prob-tag-chip ${state.tag === t ? 'on' : ''}" data-tag="${esc(t)}">${esc(t)} <small style="opacity:0.75;font-size:10px">(${tagCounts.get(t)})</small></button>`
               )
               .join('')}
           </div>
@@ -215,12 +214,12 @@ export async function render(ctx) {
         <!-- Table View (Codeforces Problemset Style) -->
         <div class="probset-table-card">
           <div class="probset-table-header">
-            <span style="font-size:13.5px;color:var(--fg2)">
-              Hiển thị <b>${totalFiltered === 0 ? 0 : startIdx + 1} - ${Math.min(startIdx + state.pageSize, totalFiltered)}</b> trong tổng số <b>${totalFiltered}</b> bài tập ${totalFiltered !== totalCount ? `(lọc từ ${totalCount} bài)` : ''}
+            <span style="font-size:13px;color:var(--fg2)">
+              Hiển thị <b>${totalFiltered === 0 ? 0 : startIdx + 1} - ${Math.min(startIdx + state.pageSize, totalFiltered)}</b> trong <b>${totalFiltered}</b> bài ${totalFiltered !== totalCount ? `(lọc từ ${totalCount})` : ''}
             </span>
-            <div style="display:flex;align-items:center;gap:8px">
-              <label style="font-size:13px;color:var(--fg2)">Số bài/trang:</label>
-              <select class="input" id="pageSizeSelect" style="height:28px;padding:0 6px;font-size:12.5px;border-radius:var(--r-sm)">
+            <div style="display:flex;align-items:center;gap:6px">
+              <label style="font-size:12.5px;color:var(--fg2)">Số bài/trang:</label>
+              <select class="input" id="pageSizeSelect" style="height:26px;padding:0 6px;font-size:12px;border-radius:3px">
                 <option value="20" ${state.pageSize === 20 ? 'selected' : ''}>20</option>
                 <option value="30" ${state.pageSize === 30 ? 'selected' : ''}>30</option>
                 <option value="50" ${state.pageSize === 50 ? 'selected' : ''}>50</option>
@@ -242,8 +241,8 @@ export async function render(ctx) {
             ${
               pageItems.length === 0
                 ? `<div class="empty" style="padding:48px 24px;text-align:center">
-                    <p style="font-size:16px;font-weight:600;margin:0 0 8px 0">Không tìm thấy bài tập phù hợp</p>
-                    <p class="muted" style="font-size:13.5px;margin:0 0 16px 0">Hãy thử đổi từ khóa tìm kiếm hoặc bỏ bớt các bộ lọc chủ đề/độ khó.</p>
+                    <p style="font-size:15px;font-weight:600;margin:0 0 6px 0">Không tìm thấy bài tập phù hợp</p>
+                    <p class="muted" style="font-size:13px;margin:0 0 14px 0">Hãy thử đổi từ khóa tìm kiếm hoặc bỏ bớt các bộ lọc chủ đề/độ khó.</p>
                     <button class="btn" id="resetFiltersBtn">Xóa tất cả bộ lọc</button>
                   </div>`
                 : pageItems
@@ -252,16 +251,15 @@ export async function render(ctx) {
                       const isAc = p.my === 'ac';
                       const isTried = p.my === 'tried';
                       const statusBadge = isAc
-                        ? `<span class="pill pill-ac" title="Đã giải chính xác (AC)"><i style="font-style:normal;font-weight:700">✓</i> AC</span>`
+                        ? `<span style="color:var(--ac);font-weight:700;font-size:11.5px" title="Đã giải chính xác (AC)">✓ AC</span>`
                         : isTried
-                        ? `<span class="pill pill-wa" title="Đã nộp nhưng chưa đạt điểm tối đa">✗ Chưa AC</span>`
-                        : `<span class="pill pill-todo" style="opacity:0.55">—</span>`;
+                        ? `<span style="color:var(--wa);font-weight:700;font-size:11.5px" title="Đã nộp nhưng chưa đạt điểm tối đa">✗ Chưa AC</span>`
+                        : `<span class="faint" style="font-size:12px">—</span>`;
 
                       const primaryCourse = p.courses && p.courses[0];
-                      const tagBadges = (p.tags || [])
-                        .slice(0, 3)
-                        .map((t) => `<span class="prob-chip tag" data-chip-tag="${esc(t)}">${esc(t)}</span>`)
-                        .join('');
+                      const tagParts = (p.tags || [])
+                        .slice(0, 4)
+                        .map((t) => `<span class="prob-tag-text" data-chip-tag="${esc(t)}">${esc(t)}</span>`);
 
                       return `
                         <div class="trow probset-cols ${isAc ? 'row-ac' : isTried ? 'row-tried' : ''}" role="row">
@@ -273,10 +271,11 @@ export async function render(ctx) {
                           <!-- Problem Name & Tags -->
                           <div class="col-name" style="min-width:0">
                             <a href="${probUrl}" class="prob-title-link ellipsis" title="${esc(p.title)}">${esc(p.title)}</a>
-                            <div class="prob-meta-chips">
-                              ${primaryCourse ? `<span class="prob-chip course" title="Khóa học: ${esc(primaryCourse)}">${esc(primaryCourse)}</span>` : ''}
-                              ${tagBadges}
-                              ${(p.tags || []).length > 3 ? `<span class="prob-chip more" title="${esc(p.tags.slice(3).join(', '))}">+${p.tags.length - 3}</span>` : ''}
+                            <div class="prob-meta-line">
+                              ${primaryCourse ? `<span class="prob-course-badge">${esc(primaryCourse)}</span>` : ''}
+                              ${primaryCourse && tagParts.length ? `<span class="prob-tag-sep">·</span>` : ''}
+                              ${tagParts.join('<span class="prob-tag-sep">, </span>')}
+                              ${(p.tags || []).length > 4 ? `<span class="muted" style="font-size:10.5px">+${p.tags.length - 4}</span>` : ''}
                             </div>
                           </div>
 
@@ -285,12 +284,11 @@ export async function render(ctx) {
                             ${diffMeter(p.difficulty)}
                           </div>
 
-                          <!-- Solved Count & AC Rate -->
+                          <!-- Solved Count (Codeforces style: icon + number) -->
                           <div class="col-solved right wide-only">
-                            <div class="ac-rate" title="${p.solved} sinh viên đã giải AC · Tỉ lệ ${p.acRate}%">
-                              <span class="bar"><span style="width:${p.acRate}%"></span></span>
-                              <span class="mono" style="font-weight:600">${p.solved}</span>
-                            </div>
+                            <span class="mono" style="font-weight:600;font-size:13px;color:var(--fg2)" title="${p.solved} bạn đã giải AC · Tỉ lệ ${p.acRate}%">
+                              <span style="opacity:0.55;font-size:11px;margin-right:3px">👤</span>${p.solved}
+                            </span>
                           </div>
 
                           <!-- My Status -->
@@ -300,7 +298,7 @@ export async function render(ctx) {
 
                           <!-- Action -->
                           <div class="col-action right">
-                            <a href="${probUrl}" class="btn-ghost prob-solve-btn" title="Vào làm bài ${esc(p.id)}">Làm bài →</a>
+                            <a href="${probUrl}" class="prob-solve-btn" title="Vào làm bài ${esc(p.id)}">Làm bài →</a>
                           </div>
                         </div>`;
                     })
