@@ -134,8 +134,8 @@ export async function render(ctx) {
     };
 
     ctx.view.innerHTML = `
-      <main class="page probset-page" style="max-width:1160px;padding-top:24px;gap:18px">
-        <!-- Header & Stats Banner -->
+      <main class="page probset-page" style="max-width:1160px;padding-top:20px;gap:14px">
+        <!-- Header & Stats Inline -->
         <div class="probset-hero">
           <div class="probset-hero-text">
             <h1 class="page-title" style="margin:0;display:flex;align-items:center;gap:10px">
@@ -143,25 +143,18 @@ export async function render(ctx) {
               <span class="pill mono" style="font-size:12px;padding:2px 8px;border-radius:3px;background:var(--accent-soft);color:var(--accent-text);font-weight:700">${totalCount} bài</span>
             </h1>
           </div>
-          <div class="probset-stats-row">
-            <div class="prob-stat-card">
-              <span class="muted" style="font-size:11px;text-transform:uppercase;font-weight:600;letter-spacing:0.03em">Đã AC</span>
-              <b style="font-size:16px;color:var(--ac);font-weight:700;line-height:1.2">${myAcCount} <span style="font-size:11.5px;color:var(--fg3);font-weight:400">/ ${totalCount}</span></b>
-            </div>
-            <div class="prob-stat-card">
-              <span class="muted" style="font-size:11px;text-transform:uppercase;font-weight:600;letter-spacing:0.03em">Đang thử</span>
-              <b style="font-size:16px;color:var(--wa);font-weight:700;line-height:1.2">${myTriedCount} <span style="font-size:11.5px;color:var(--fg3);font-weight:400">bài</span></b>
-            </div>
-            <div class="prob-stat-card">
-              <span class="muted" style="font-size:11px;text-transform:uppercase;font-weight:600;letter-spacing:0.03em">Hoàn thành</span>
-              <b style="font-size:16px;color:var(--fg);font-weight:700;line-height:1.2">${acPct}%</b>
-            </div>
+          <div class="probset-stats-inline">
+            <span>Đã AC: <b style="color:var(--ac)">${myAcCount}</b>/${totalCount}</span>
+            <span class="faint">·</span>
+            <span>Đang thử: <b style="color:var(--wa)">${myTriedCount}</b></span>
+            <span class="faint">·</span>
+            <span>Hoàn thành: <b>${acPct}%</b></span>
           </div>
         </div>
 
-        <!-- Filter Controls Bar -->
-        <div class="probset-filter-card">
-          <div class="probset-filter-top">
+        <!-- Minimal Toolbar -->
+        <div class="probset-toolbar">
+          <div class="probset-toolbar-row">
             <!-- Search input -->
             <div class="probset-search-wrap">
               <span class="search-icon" aria-hidden="true">🔍</span>
@@ -211,100 +204,100 @@ export async function render(ctx) {
           </div>
         </div>
 
-        <!-- Table View (Codeforces Problemset Style) -->
-        <div class="probset-table-card">
-          <div class="probset-table-header">
-            <span style="font-size:13px;color:var(--fg2)">
-              Hiển thị <b>${totalFiltered === 0 ? 0 : startIdx + 1} - ${Math.min(startIdx + state.pageSize, totalFiltered)}</b> trong <b>${totalFiltered}</b> bài ${totalFiltered !== totalCount ? `(lọc từ ${totalCount})` : ''}
-            </span>
-            <div style="display:flex;align-items:center;gap:6px">
-              <label style="font-size:12.5px;color:var(--fg2)">Số bài/trang:</label>
-              <select class="input" id="pageSizeSelect" style="height:26px;padding:0 6px;font-size:12px;border-radius:3px">
-                <option value="20" ${state.pageSize === 20 ? 'selected' : ''}>20</option>
-                <option value="30" ${state.pageSize === 30 ? 'selected' : ''}>30</option>
-                <option value="50" ${state.pageSize === 50 ? 'selected' : ''}>50</option>
-                <option value="100" ${state.pageSize === 100 ? 'selected' : ''}>100</option>
-              </select>
-            </div>
+        <!-- Flat Table Meta Bar -->
+        <div class="probset-table-meta-bar">
+          <span>
+            Hiển thị <b>${totalFiltered === 0 ? 0 : startIdx + 1} - ${Math.min(startIdx + state.pageSize, totalFiltered)}</b> trong <b>${totalFiltered}</b> bài ${totalFiltered !== totalCount ? `(lọc từ ${totalCount})` : ''}
+          </span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <label style="font-size:12px;color:var(--fg3)">Số bài/trang:</label>
+            <select class="input" id="pageSizeSelect" style="height:26px;padding:0 6px;font-size:12px;border-radius:3px">
+              <option value="20" ${state.pageSize === 20 ? 'selected' : ''}>20</option>
+              <option value="30" ${state.pageSize === 30 ? 'selected' : ''}>30</option>
+              <option value="50" ${state.pageSize === 50 ? 'selected' : ''}>50</option>
+              <option value="100" ${state.pageSize === 100 ? 'selected' : ''}>100</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Flat Borderless Table (LeetCode Style) -->
+        <div class="table probset-flat-table" role="table">
+          <div class="trow thead probset-cols" role="row">
+            <span class="center th-sort" data-sort="status">TT ${sortIndicator('status')}</span>
+            <span class="th-sort" data-sort="id">Mã ${sortIndicator('id')}</span>
+            <span class="th-sort" data-sort="title">Tên bài tập ${sortIndicator('title')}</span>
+            <span class="th-sort" data-sort="difficulty">Độ khó ${sortIndicator('difficulty')}</span>
+            <span class="th-sort right wide-only" data-sort="solved">Đã giải ${sortIndicator('solved')}</span>
+            <span class="right">Thao tác</span>
           </div>
 
-          <div class="table probset-table" role="table">
-            <div class="trow thead probset-cols" role="row">
-              <span class="th-sort" data-sort="id">Mã ${sortIndicator('id')}</span>
-              <span class="th-sort" data-sort="title">Tên bài tập ${sortIndicator('title')}</span>
-              <span class="th-sort" data-sort="difficulty">Độ khó ${sortIndicator('difficulty')}</span>
-              <span class="th-sort right wide-only" data-sort="solved">Đã giải ${sortIndicator('solved')}</span>
-              <span class="center th-sort" data-sort="status">Trạng thái ${sortIndicator('status')}</span>
-              <span class="right">Thao tác</span>
-            </div>
+          ${
+            pageItems.length === 0
+              ? `<div class="empty" style="padding:48px 24px;text-align:center">
+                  <p style="font-size:15px;font-weight:600;margin:0 0 6px 0">Không tìm thấy bài tập phù hợp</p>
+                  <p class="muted" style="font-size:13px;margin:0 0 14px 0">Hãy thử đổi từ khóa tìm kiếm hoặc bỏ bớt các bộ lọc chủ đề/độ khó.</p>
+                  <button class="btn" id="resetFiltersBtn">Xóa tất cả bộ lọc</button>
+                </div>`
+              : pageItems
+                  .map((p) => {
+                    const probUrl = `#/problem/${encodeURIComponent(p.id)}${p.setId ? `?set=${encodeURIComponent(p.setId)}` : ''}`;
+                    const isAc = p.my === 'ac';
+                    const isTried = p.my === 'tried';
+                    const statusIcon = isAc
+                      ? `<span style="color:var(--ac);font-weight:800;font-size:14px" title="Đã AC">✓</span>`
+                      : isTried
+                      ? `<span style="color:var(--wa);font-weight:800;font-size:14px" title="Đã thử, chưa AC">✗</span>`
+                      : `<span class="faint" style="font-size:14px">—</span>`;
 
-            ${
-              pageItems.length === 0
-                ? `<div class="empty" style="padding:48px 24px;text-align:center">
-                    <p style="font-size:15px;font-weight:600;margin:0 0 6px 0">Không tìm thấy bài tập phù hợp</p>
-                    <p class="muted" style="font-size:13px;margin:0 0 14px 0">Hãy thử đổi từ khóa tìm kiếm hoặc bỏ bớt các bộ lọc chủ đề/độ khó.</p>
-                    <button class="btn" id="resetFiltersBtn">Xóa tất cả bộ lọc</button>
-                  </div>`
-                : pageItems
-                    .map((p) => {
-                      const probUrl = `#/problem/${encodeURIComponent(p.id)}${p.setId ? `?set=${encodeURIComponent(p.setId)}` : ''}`;
-                      const isAc = p.my === 'ac';
-                      const isTried = p.my === 'tried';
-                      const statusBadge = isAc
-                        ? `<span style="color:var(--ac);font-weight:700;font-size:11.5px" title="Đã giải chính xác (AC)">✓ AC</span>`
-                        : isTried
-                        ? `<span style="color:var(--wa);font-weight:700;font-size:11.5px" title="Đã nộp nhưng chưa đạt điểm tối đa">✗ Chưa AC</span>`
-                        : `<span class="faint" style="font-size:12px">—</span>`;
+                    const primaryCourse = p.courses && p.courses[0];
+                    const tagParts = (p.tags || [])
+                      .slice(0, 4)
+                      .map((t) => `<span class="prob-tag-text" data-chip-tag="${esc(t)}">${esc(t)}</span>`);
 
-                      const primaryCourse = p.courses && p.courses[0];
-                      const tagParts = (p.tags || [])
-                        .slice(0, 4)
-                        .map((t) => `<span class="prob-tag-text" data-chip-tag="${esc(t)}">${esc(t)}</span>`);
+                    return `
+                      <div class="trow probset-cols ${isAc ? 'row-ac' : isTried ? 'row-tried' : ''}" role="row">
+                        <!-- Status Icon -->
+                        <div class="col-status center">
+                          ${statusIcon}
+                        </div>
 
-                      return `
-                        <div class="trow probset-cols ${isAc ? 'row-ac' : isTried ? 'row-tried' : ''}" role="row">
-                          <!-- Problem ID -->
-                          <div class="col-code">
-                            <a href="${probUrl}" class="mono prob-code-link" title="Xem đề bài ${esc(p.id)}">${esc(p.id)}</a>
+                        <!-- Problem ID -->
+                        <div class="col-code">
+                          <a href="${probUrl}" class="mono prob-code-link" title="Xem đề bài ${esc(p.id)}">${esc(p.id)}</a>
+                        </div>
+
+                        <!-- Problem Name & Tags -->
+                        <div class="col-name" style="min-width:0">
+                          <a href="${probUrl}" class="prob-title-link ellipsis" title="${esc(p.title)}">${esc(p.title)}</a>
+                          <div class="prob-meta-line">
+                            ${primaryCourse ? `<span class="prob-course-badge">${esc(primaryCourse)}</span>` : ''}
+                            ${primaryCourse && tagParts.length ? `<span class="prob-tag-sep">·</span>` : ''}
+                            ${tagParts.join('<span class="prob-tag-sep">, </span>')}
+                            ${(p.tags || []).length > 4 ? `<span class="muted" style="font-size:10.5px">+${p.tags.length - 4}</span>` : ''}
                           </div>
+                        </div>
 
-                          <!-- Problem Name & Tags -->
-                          <div class="col-name" style="min-width:0">
-                            <a href="${probUrl}" class="prob-title-link ellipsis" title="${esc(p.title)}">${esc(p.title)}</a>
-                            <div class="prob-meta-line">
-                              ${primaryCourse ? `<span class="prob-course-badge">${esc(primaryCourse)}</span>` : ''}
-                              ${primaryCourse && tagParts.length ? `<span class="prob-tag-sep">·</span>` : ''}
-                              ${tagParts.join('<span class="prob-tag-sep">, </span>')}
-                              ${(p.tags || []).length > 4 ? `<span class="muted" style="font-size:10.5px">+${p.tags.length - 4}</span>` : ''}
-                            </div>
-                          </div>
+                        <!-- Difficulty -->
+                        <div class="col-diff">
+                          ${diffMeter(p.difficulty)}
+                        </div>
 
-                          <!-- Difficulty -->
-                          <div class="col-diff">
-                            ${diffMeter(p.difficulty)}
-                          </div>
+                        <!-- Solved Count -->
+                        <div class="col-solved right wide-only">
+                          <span class="mono" style="font-weight:600;font-size:12.5px;color:var(--fg2)" title="${p.solved} bạn đã giải AC · Tỉ lệ ${p.acRate}%">
+                            <span style="opacity:0.55;font-size:11px;margin-right:2px">👤</span>${p.solved}
+                          </span>
+                        </div>
 
-                          <!-- Solved Count (Codeforces style: icon + number) -->
-                          <div class="col-solved right wide-only">
-                            <span class="mono" style="font-weight:600;font-size:13px;color:var(--fg2)" title="${p.solved} bạn đã giải AC · Tỉ lệ ${p.acRate}%">
-                              <span style="opacity:0.55;font-size:11px;margin-right:3px">👤</span>${p.solved}
-                            </span>
-                          </div>
-
-                          <!-- My Status -->
-                          <div class="col-status center">
-                            ${statusBadge}
-                          </div>
-
-                          <!-- Action -->
-                          <div class="col-action right">
-                            <a href="${probUrl}" class="prob-solve-btn" title="Vào làm bài ${esc(p.id)}">Làm bài →</a>
-                          </div>
-                        </div>`;
-                    })
-                    .join('')
-            }
-          </div>
+                        <!-- Action -->
+                        <div class="col-action right">
+                          <a href="${probUrl}" class="prob-solve-btn" title="Vào làm bài ${esc(p.id)}">Làm bài →</a>
+                        </div>
+                      </div>`;
+                  })
+                  .join('')
+          }
+        </div>
 
           <!-- Pagination Bar -->
           ${
