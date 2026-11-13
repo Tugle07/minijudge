@@ -1,16 +1,16 @@
-import { api } from './api.js?v=31';
-import { clearDrafts, setDraftOwner } from './drafts.js?v=31';
-import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton, themeIcon, themeTooltip, themeText, toast } from './ui.js?v=31';
-import * as authView from './views/auth.js?v=31';
-import * as contestView from './views/contest.js?v=31';
-import * as contestsView from './views/contests.js?v=31';
-import * as homeView from './views/home.js?v=31';
-import * as problemsView from './views/problems.js?v=33';
-import * as problemView from './views/problem.js?v=31';
-import * as profileView from './views/profile.js?v=31';
-import * as courseView from './views/course.js?v=31';
-import * as setView from './views/set.js?v=31';
-import * as classView from './views/class.js?v=31';
+import { api } from './api.js?v=34';
+import { clearDrafts, setDraftOwner } from './drafts.js?v=34';
+import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton, themeIcon, themeTooltip, themeText, toast } from './ui.js?v=34';
+import * as authView from './views/auth.js?v=34';
+import * as contestView from './views/contest.js?v=34';
+import * as contestsView from './views/contests.js?v=34';
+import * as homeView from './views/home.js?v=34';
+import * as problemsView from './views/problems.js?v=34';
+import * as problemView from './views/problem.js?v=34';
+import * as profileView from './views/profile.js?v=34';
+import * as courseView from './views/course.js?v=34';
+import * as setView from './views/set.js?v=34';
+import * as classView from './views/class.js?v=34';
 
 try { sessionStorage.removeItem('mj_dismiss_gclass_prompt'); } catch {}
 
