@@ -15,6 +15,8 @@ function inlineScriptHashes(publicDir) {
   return [...hashes];
 }
 
+const STATIC_ASSET_RE = /\.(?:css|js|woff2?|ttf|eot|svg|png|jpe?g|gif|ico|webp)$/i;
+
 export function securityHeaders(publicDir) {
   const csp = [
     "default-src 'self'",
@@ -34,8 +36,19 @@ export function securityHeaders(publicDir) {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-    /* API không cache; file tĩnh luôn hỏi lại server (có ETag nên rẻ) để deploy mới tới ngay người dùng. */
-    res.setHeader('Cache-Control', req.path.startsWith('/api/') ? 'no-store' : 'no-cache, must-revalidate');
+
+    /* Tối ưu hóa Cache-Control:
+     * - API: không cache để luôn cập nhật trạng thái mới nhất.
+     * - File tĩnh có ?v=...: cache 1 ngày (86400s) vì đã có cache busting.
+     * - File tĩnh không có ?v=... hoặc HTML: no-cache, must-revalidate để không bị kẹt cache cũ. */
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Cache-Control', 'no-store');
+    } else if (STATIC_ASSET_RE.test(req.path) && req.query && req.query.v) {
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    }
+
     next();
   };
 }

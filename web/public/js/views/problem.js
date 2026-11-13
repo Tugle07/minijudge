@@ -1,8 +1,8 @@
-import { api } from '../api.js';
-import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js';
-import { mountEditor } from '../editor.js';
+import { api } from '../api.js?v=31';
+import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js?v=31';
+import { mountEditor } from '../editor.js?v=31';
 
-import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js';
+import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=31';
 import { highlightCode } from '../highlight.js';
 import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js';
 
@@ -103,9 +103,12 @@ function statementHtml(p, set) {
   return `
     <div class="prob-top">
       <nav class="crumbs" aria-label="breadcrumb">
-        <button class="link-btn" data-go="#/home">Bài tập</button><span>›</span>
-        ${p.set ? `<button class="link-btn" data-go="#/set/${encodeURIComponent(p.set.id)}">${esc(p.set.short)}</button><span>›</span>` : ''}
-        <span class="current">${esc(p.id)}</span>
+        ${
+          p.set
+            ? `<button class="link-btn" data-go="#/home">Khóa học</button><span>›</span><button class="link-btn" data-go="#/set/${encodeURIComponent(p.set.id)}">${esc(p.set.short)}</button>`
+            : `<button class="link-btn" data-go="#/problems">Bài tập</button>`
+        }
+        <span>›</span><span class="current">${esc(p.id)}</span>
       </nav>
       ${nav.top}
     </div>
@@ -195,7 +198,8 @@ export async function render(ctx) {
           }
           <div class="zoom" role="group" aria-label="Cỡ chữ"><button data-zoom="-1" title="Chữ nhỏ hơn"><span class="tb-label">A</span>−</button><button data-zoom="1" title="Chữ lớn hơn"><span class="tb-label">A</span>+</button></div>
           <button class="file-btn tb-collapse" data-reset title="Xóa code, quay về khung mẫu">Khung mẫu</button>
-          <label class="file-btn"><svg class="tb-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span class="tb-label" data-upload-text>Tải file .${FILE_EXTS[state.lang] || 'c'}</span><input type="file" accept="${FILE_ACCEPTS[state.lang] || '.c,text/x-c,text/plain'}" data-file /></label>
+          <label class="file-btn" title="Tải file từ máy lên"><svg class="tb-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span class="tb-label" data-upload-text>Tải file .${FILE_EXTS[state.lang] || 'c'}</span><input type="file" accept="${FILE_ACCEPTS[state.lang] || '.c,text/x-c,text/plain'}" data-file /></label>
+          <button type="button" class="file-btn" data-download-code title="Tải mã nguồn hiện tại về máy (.${FILE_EXTS[state.lang] || 'c'})"><svg class="tb-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="tb-label">Tải code về</span></button>
           <span class="faint wide-only" style="font-size:12.5px" data-saved>Nháp tự lưu trên máy này</span>
           <div class="spacer"></div>
           <button class="btn-submit wide-only" data-submit title="Ctrl + Enter">Nộp bài</button>
@@ -246,6 +250,7 @@ export async function render(ctx) {
 
   const $ = (sel) => ctx.view.querySelector(sel);
   let savedTimer = null;
+  let examTimerInterval = null;
   const editor = await mountEditor($('[data-editor]'), {
     value: readDraft(p.id, state.lang) ?? TEMPLATES[state.lang] ?? TEMPLATES.c,
     onChange: (code) => {
@@ -253,6 +258,7 @@ export async function render(ctx) {
       const el = $('[data-saved]');
       if (el) el.textContent = 'Đã lưu nháp';
       clearTimeout(savedTimer);
+    clearInterval(examTimerInterval);
       savedTimer = setTimeout(() => {
         if (el) el.textContent = 'Nháp tự lưu trên máy này';
       }, 1500);
@@ -282,6 +288,57 @@ export async function render(ctx) {
       warn.classList.toggle('on', wn > 0);
     },
   });
+
+  (async () => {
+    try {
+      const sParam = set?.set?.id ? '&setId=' + encodeURIComponent(set.set.id) : '';
+      const timedStatus = await api('/api/my-problem-assignment-status?problemId=' + encodeURIComponent(p.id) + sParam);
+      if (timedStatus && timedStatus.isTimed) {
+        let rem = timedStatus.remainingSeconds;
+        const banner = document.createElement('div');
+        banner.className = 'timed-exam-banner';
+        banner.style.cssText = 'background:#fef2f2;border:1.5px solid #ef4444;border-radius:10px;padding:10px 16px;margin:10px 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;color:#991b1b;font-size:14px;';
+        banner.innerHTML = `
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:18px">⏱️</span>
+            <div>
+              <b>BÀI THI / KIỂM TRA TÍNH GIỜ:</b> ${esc(timedStatus.assignmentTitle)} (${esc(timedStatus.className || '')})
+              ${timedStatus.hideSolutions ? ' · <span style="font-size:12px;color:#dc2626;font-weight:600">🔒 Khóa test case & bài giải</span>' : ''}
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:15px;font-weight:700">
+            <span>Thời gian còn lại:</span>
+            <span data-clock style="padding:3px 10px;background:#ef4444;color:#fff;border-radius:6px;font-size:16px">--:--</span>
+          </div>
+        `;
+        ctx.view.querySelector('.problem-view')?.prepend(banner);
+
+        const clockEl = banner.querySelector('[data-clock]');
+        const updateClock = () => {
+          if (rem <= 0) {
+            if (clockEl) {
+              clockEl.textContent = 'HẾT GIỜ';
+              clockEl.style.background = '#7f1d1d';
+            }
+            const subBtn = $('[data-submit]');
+            if (subBtn) {
+              subBtn.disabled = true;
+              subBtn.textContent = 'Đã hết giờ nộp bài';
+              subBtn.style.opacity = '0.5';
+            }
+            clearInterval(examTimerInterval);
+            return;
+          }
+          const m = Math.floor(rem / 60);
+          const sec = rem % 60;
+          if (clockEl) clockEl.textContent = `${m}:${sec < 10 ? '0' : ''}${sec}`;
+          rem--;
+        };
+        updateClock();
+        examTimerInterval = setInterval(updateClock, 1000);
+      }
+    } catch {}
+  })();
 
   const langSel = $('[data-lang]');
   langSel?.addEventListener('change', (e) => {
@@ -530,6 +587,38 @@ export async function render(ctx) {
     }
     const zoom = t.closest('[data-zoom]');
     if (zoom) return editor.zoom(Number(zoom.dataset.zoom));
+    if (t.closest('[data-download-code]')) {
+      const code = editor.value;
+      if (!code || !code.trim()) return toast('Chưa có mã nguồn để tải');
+      const ext = FILE_EXTS[state.lang] || 'c';
+      const filename = `${p.id}_${ctx.user?.username || 'code'}.${ext}`;
+      const blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      return toast(`Đã tải file ${filename} về máy`);
+    }
+    if (t.closest('[data-download-sub-code]')) {
+      const sub = state.detail || state.lastSubmit;
+      if (!sub?.source) return toast('Không tìm thấy mã nguồn bài nộp');
+      const ext = FILE_EXTS[sub.lang || state.lang] || 'c';
+      const filename = `${p.id}_sub${sub.id || 'last'}_${ctx.user?.username || 'code'}.${ext}`;
+      const blob = new Blob([sub.source], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      return toast(`Đã tải file ${filename} về máy`);
+    }
     if (t.closest('[data-reset]')) {
       const curTpl = TEMPLATES[state.lang] ?? TEMPLATES.c;
       if (editor.value !== curTpl && !confirm('Xóa code hiện tại và quay về khung mẫu?')) return;

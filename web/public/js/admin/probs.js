@@ -34,6 +34,7 @@ export async function render(ctx) {
       <option value="unlisted">🔗 Có link</option>
       <option value="restricted">🔒 Chỉ định</option>
       <option value="draft">📝 Nháp</option>
+      <option value="library">🏛️ Thư viện đề chung</option>
       <option value="deleted">🗑️ Thùng rác</option>
     </select>
       <span class="count" data-count></span>
@@ -61,6 +62,7 @@ export async function render(ctx) {
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <button class="btn-dark" data-batch-action="publish" style="background:#16a34a;color:#fff;border:none;padding:6px 14px;font-size:13px;font-weight:600;border-radius:var(--r-sm);cursor:pointer;display:inline-flex;align-items:center;gap:4px;">✓ Xuất bản</button>
         <button class="btn-line" data-batch-action="draft" style="padding:6px 14px;font-size:13px;font-weight:600;">Lưu nháp</button>
+        <button class="btn-line" data-batch-action="toggle-library" style="padding:6px 14px;font-size:13px;font-weight:600;color:#8b5cf6;border-color:color-mix(in oklch, #8b5cf6 40%, transparent)">🏛️ Thư viện đề</button>
         <select class="ctl" data-batch-vis style="height:32px;font-size:13px;padding:0 8px;">
           <option value="">⚡ Đổi chế độ hiển thị...</option>
           <option value="public">🌐 Công khai</option>
@@ -130,7 +132,7 @@ export async function render(ctx) {
         return `<tr class="click ${selected.has(p.id) ? 'selected-row' : ''}" data-open="${esc(p.id)}" style="${selected.has(p.id) ? 'background:color-mix(in oklch, var(--accent) 10%, transparent);' : ''}">
           <td style="text-align:center" data-stop-click><input type="checkbox" data-chk="${esc(p.id)}" ${selected.has(p.id) ? 'checked' : ''} style="cursor:pointer;width:16px;height:16px;accent-color:var(--accent);" /></td>
           <td class="mono muted" style="white-space:nowrap;text-align:center">${esc(p.id)}</td>
-          <td style="min-width:180px;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500" title="${esc(p.title)}">${esc(p.title)}</td>
+          <td style="min-width:180px;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500" title="${esc(p.title)}">${esc(p.title)}${p.isLibrary ? ' <span class="pill" style="font-size:11px;padding:1px 6px;background:#8b5cf618;color:#8b5cf6;font-weight:600;margin-left:6px" title="Đề thuộc Thư viện chung của Admin">🏛️ Thư viện</span>' : ''}</td>
           <td class="muted" style="min-width:180px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(setsTooltip)}">${setsDisplay}</td>
           <td class="muted" style="font-size:13px;white-space:nowrap">${sourceText(p)}</td>
           <td style="color:${diffColor(p.difficulty)};white-space:nowrap;text-align:center">${esc(p.difficulty)}</td>

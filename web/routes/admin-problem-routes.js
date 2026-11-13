@@ -62,9 +62,22 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
     fileSubtasks: p.fileSubtasks,
   });
 
-  r.get('/problems', (_req, res) => {
-    const stats = adminStats.problemStats();
-    const subs = new Map(subCounts.all().map((x) => [x.problem_id, x.n]));
+  r.get('/problems', (req, res) => {
+    const stats = adminStats.problemStats(req.user);
+    let subs;
+    if (req.user?.role === 'teacher') {
+      const rows = db.prepare(`
+        SELECT problem_id, COUNT(*) AS n FROM submissions 
+        WHERE user_id IN (
+          SELECT cs.user_id FROM classroom_students cs JOIN classrooms c ON c.id = cs.classroom_id 
+          WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+        )
+        GROUP BY problem_id
+      `).all(req.user.id);
+      subs = new Map(rows.map((x) => [x.problem_id, x.n]));
+    } else {
+      subs = new Map(subCounts.all().map((x) => [x.problem_id, x.n]));
+    }
     res.json(
       catalog.problems.map((p) => {
         const s = stats.get(p.id);
@@ -91,6 +104,9 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
   r.post('/problems/batch', (req, res) => {
     const { action, ids, setId } = req.body ?? {};
     if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ error: 'Chưa chọn bài nào' });
+    if (action === 'delete' && req.user?.role === 'teacher') {
+      return res.status(403).json({ error: 'Chỉ Quản trị viên mới có quyền xóa bài trong Thư viện bài tập' });
+    }
 
     if (action === 'publish' || action === 'draft') {
       const status = action === 'publish' ? 'pub' : 'draft';
@@ -117,6 +133,22 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
         }
       }
       catalog.reload();
+      return res.json({ ok: true, count: ids.length });
+    }
+
+    if (action === 'toggle-library' || action === 'add-library' || action === 'remove-library') {
+      const targetState = action === 'add-library' ? 1 : action === 'remove-library' ? 0 : null;
+      for (const id of ids) {
+        const p = catalog.problemMap.get(id);
+        if (!p) continue;
+        const row = db.prepare('SELECT is_library FROM problem_meta WHERE id = ?').get(id);
+        const nextState = targetState !== null ? targetState : (row?.is_library === 1 ? 0 : 1);
+        db.prepare(`
+          INSERT INTO problem_meta (id, is_library, updated_at)
+          VALUES (?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET is_library = excluded.is_library, updated_at = excluded.updated_at
+        `).run(id, nextState, Date.now());
+      }
       return res.json({ ok: true, count: ids.length });
     }
 
@@ -174,6 +206,20 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
     }
 
     res.status(400).json({ error: 'Hành động không hợp lệ' });
+  });
+
+  /* Danh sách bài tập thuộc Thư viện đề chung của Admin */
+  r.get('/problems/library', (_req, res) => {
+    const libRows = db.prepare('SELECT id FROM problem_meta WHERE is_library = 1').all();
+    const libSet = new Set(libRows.map(r => r.id));
+    const libProblems = catalog.problems.filter(p => libSet.has(p.id) && p.status !== 'deleted');
+    res.json(libProblems.map(p => ({
+      id: p.id,
+      title: p.title,
+      difficulty: p.difficulty,
+      testCount: p.tests,
+      tags: p.tags
+    })));
   });
 
   r.get('/problems/:id', (req, res) => {
@@ -334,6 +380,9 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
 
   /* Xóa: chuyển vào thùng rác và gỡ khỏi mọi khối. Không xóa khi bài đang nằm trong cuộc thi chưa kết thúc. */
   r.delete('/problems/:id', (req, res) => {
+    if (req.user?.role === 'teacher') {
+      return res.status(403).json({ error: 'Chỉ Quản trị viên mới có quyền xóa bài trong Thư viện bài tập' });
+    }
     const p = find(req, res);
     if (!p) return;
     const busy = openContests.all(p.id, Date.now()).map((c) => c.title);
@@ -388,6 +437,26 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
       console.error('Check failed:', e);
       res.status(503).json({ error: 'Hệ thống chấm đang bận, thử lại sau' });
     }
+  });
+
+  /* Bật/tắt trạng thái Thư viện đề chung cho một bài tập */
+  r.post('/problems/:id/toggle-library', (req, res) => {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Chỉ Admin mới có quyền đưa đề vào Thư viện chung' });
+    }
+    const p = find(req, res);
+    if (!p) return;
+
+    const row = db.prepare('SELECT is_library FROM problem_meta WHERE id = ?').get(p.id);
+    const nextState = row?.is_library === 1 ? 0 : 1;
+
+    db.prepare(`
+      INSERT INTO problem_meta (id, is_library, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET is_library = excluded.is_library, updated_at = excluded.updated_at
+    `).run(p.id, nextState, Date.now());
+
+    res.json({ ok: true, isLibrary: Boolean(nextState) });
   });
 
   return r;

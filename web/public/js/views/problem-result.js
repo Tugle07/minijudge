@@ -113,10 +113,11 @@ export function resultHtml(state, totalTests) {
   const banner = `
     <div class="verdict-banner" style="--v:${verdictVar(v)}">
       <span class="abbr">${esc(verdictAbbr(v))}</span>
-      <div style="display:flex;flex-direction:column;min-width:0">
+      <div style="display:flex;flex-direction:column;min-width:0;flex:1">
         <span class="label">${esc(verdictLabel(v))}</span>
         <span class="summary">${esc(summary(sub, totalTests))}</span>
       </div>
+      ${sub.source ? `<button type="button" class="btn-ghost" data-download-sub-code style="margin-left:auto;font-size:12px;padding:5px 10px;height:auto;border:1px solid currentColor;border-radius:6px;display:inline-flex;align-items:center;gap:6px;color:inherit;opacity:0.95;cursor:pointer;white-space:nowrap" title="Tải mã nguồn bài nộp này về máy"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Tải code bài này</button>` : ''}
     </div>`;
   if (v === 'CE') return `${banner}${compileErrorsHtml(sub.compileLog)}`;
   if (v === 'IE') return `${banner}<div class="celog-wrap"><span>Log hệ thống</span><pre class="celog" tabindex="0">${esc(sub.compileLog || '(trống)')}</pre></div>`;

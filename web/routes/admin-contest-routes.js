@@ -37,7 +37,14 @@ export function adminContestRoutes({ db, catalog, contests, auth }) {
 
   const find = (req, res) => {
     const c = contests.get(req.params.id);
-    if (!c) res.status(404).json({ error: 'Không tìm thấy cuộc thi' });
+    if (!c) {
+      res.status(404).json({ error: 'Không tìm thấy cuộc thi' });
+      return null;
+    }
+    if (req.user?.role === 'teacher' && c.createdBy !== req.user.id) {
+      res.status(403).json({ error: 'Bạn chỉ có quyền quản lý cuộc thi do mình tạo' });
+      return null;
+    }
     return c;
   };
 
@@ -60,7 +67,13 @@ export function adminContestRoutes({ db, catalog, contests, auth }) {
     participants: db.prepare('SELECT COUNT(*) AS n FROM contest_participants WHERE contest_id = ?').get(c.id).n,
   });
 
-  r.get('/contests', (_req, res) => res.json(contests.list().map(summary)));
+  r.get('/contests', (req, res) => {
+    let list = contests.list();
+    if (req.user?.role === 'teacher') {
+      list = list.filter((c) => c.createdBy === req.user.id);
+    }
+    res.json(list.map(summary));
+  });
 
   r.post('/contests', (req, res) => {
     const b = req.body ?? {};
@@ -70,8 +83,8 @@ export function adminContestRoutes({ db, catalog, contests, auth }) {
     let status = b.status === 'published' || b.status === 'draft' ? b.status : (visibility === 'draft' ? 'draft' : 'published');
     if (visibility === 'draft') status = 'draft';
     const { lastInsertRowid } = db
-      .prepare('INSERT INTO contests (title, description, start_at, end_at, status, visibility, settings, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(title, String(b.description ?? '').slice(0, 4000), startAt, endAt, status, visibility, JSON.stringify(readSettings(b.settings ?? {})), Date.now());
+      .prepare('INSERT INTO contests (title, description, start_at, end_at, status, visibility, settings, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(title, String(b.description ?? '').slice(0, 4000), startAt, endAt, status, visibility, JSON.stringify(readSettings(b.settings ?? {})), Date.now(), req.user?.id || null);
     res.status(201).json(summary(contests.get(Number(lastInsertRowid))));
   });
 

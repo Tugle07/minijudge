@@ -38,28 +38,78 @@ export function parseVisibility(vis, fallbackStatus) {
   return 'public';
 }
 
-export function canAccessCourse(courseMeta, user) {
+export function canAccessCourse(courseMeta, user, db) {
+  if (!courseMeta) return true;
+  if (user?.role === 'admin') return true;
+
+  const owner = (courseMeta.ownerUsername || 'tugle07').toLowerCase();
+
+  // Nếu là Giảng viên: Chỉ xem khóa học của chính mình
+  if (user?.role === 'teacher') {
+    return user.username.toLowerCase() === owner;
+  }
+
+  // Nếu là Sinh viên:
+  // 1. Kiểm tra allowUsers nếu có chỉ định cụ thể
+  if (isUserAllowed(courseMeta.allowUsers, user)) return true;
+
+  // 2. Kiểm tra sinh viên có thuộc bất kỳ lớp nào của Giảng viên phụ trách khóa này hay không
+  if (db && user?.id) {
+    try {
+      const enrolled = db.prepare(`
+        SELECT 1 FROM classroom_students cs
+        JOIN classrooms c ON c.id = cs.classroom_id
+        JOIN users u ON u.id = c.teacher_id
+        WHERE LOWER(u.username) = ? AND cs.user_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+        LIMIT 1
+      `).get(owner, user.id);
+      if (enrolled) return true;
+    } catch {}
+  }
+
+  // Nếu chủ khóa học là admin và không bị ẩn: cho phép xem chung
+  if (owner === 'admin') {
+    const vis = courseMeta.visibility || 'public';
+    return vis !== 'draft' && vis !== 'restricted';
+  }
+
+  return false;
+}
+
+export function canListCourse(courseMeta, user, db) {
   if (!courseMeta) return true;
   if (user?.role === 'admin') return true;
   const vis = courseMeta.visibility || 'public';
-  if (vis === 'draft') return false;
-  if (vis === 'restricted') return isUserAllowed(courseMeta.allowUsers, user);
-  return true; // 'public', 'unlisted'
-}
-
-export function canListCourse(courseMeta, user) {
-  if (!courseMeta) return true;
-  const vis = courseMeta.visibility || 'public';
   if (vis === 'draft' || vis === 'unlisted') return false;
-  if (vis === 'restricted') return isUserAllowed(courseMeta.allowUsers, user);
-  return true; // 'public'
+  return canAccessCourse(courseMeta, user, db);
 }
 
-export function canAccessSet(s, user, coursesMeta) {
+export function canAccessSet(s, user, coursesMeta, db) {
   if (!s) return false;
   if (user?.role === 'admin') return true;
   if (s.group && coursesMeta && coursesMeta[s.group]) {
-    if (!canAccessCourse(coursesMeta[s.group], user)) return false;
+    if (!canAccessCourse(coursesMeta[s.group], user, db)) return false;
+  } else {
+    // Khối không thuộc khóa nào: mặc định thuộc về tugle07 hoặc ownerUsername
+    const owner = (s.ownerUsername || 'tugle07').toLowerCase();
+    if (user?.role === 'teacher') {
+      if (user.username.toLowerCase() !== owner) return false;
+    } else {
+      if (isUserAllowed(s.allowUsers, user)) return true;
+      if (db && user?.id) {
+        try {
+          const enrolled = db.prepare(`
+            SELECT 1 FROM classroom_students cs
+            JOIN classrooms c ON c.id = cs.classroom_id
+            JOIN users u ON u.id = c.teacher_id
+            WHERE LOWER(u.username) = ? AND cs.user_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+            LIMIT 1
+          `).get(owner, user.id);
+          if (enrolled) return true;
+        } catch {}
+      }
+      return false;
+    }
   }
   const vis = s.visibility || (s.status === 'draft' ? 'draft' : s.status === 'hidden' ? 'unlisted' : 'public');
   if (vis === 'draft') return false;
@@ -67,21 +117,17 @@ export function canAccessSet(s, user, coursesMeta) {
   return true; // 'public', 'unlisted'
 }
 
-export function canListSet(s, user, coursesMeta) {
+export function canListSet(s, user, coursesMeta, db) {
   if (!s) return false;
-  if (s.group && coursesMeta && coursesMeta[s.group]) {
-    if (!canListCourse(coursesMeta[s.group], user)) return false;
-  }
   if (s.openAt && Date.parse(s.openAt) > Date.now()) {
     if (user?.role !== 'admin') return false;
   }
   const vis = s.visibility || (s.status === 'draft' ? 'draft' : s.status === 'hidden' ? 'unlisted' : 'public');
   if (vis === 'draft' || vis === 'unlisted') return false;
-  if (vis === 'restricted') return isUserAllowed(s.allowUsers, user);
-  return true; // 'public'
+  return canAccessSet(s, user, coursesMeta, db);
 }
 
-export function canAccessProblem(p, user, catalog, coursesMeta) {
+export function canAccessProblem(p, user, catalog, coursesMeta, db) {
   if (!p || p.status === 'deleted') return false;
   if (user?.role === 'admin') return true;
   const vis = p.visibility || (p.status === 'pub' ? 'public' : 'draft');
@@ -90,7 +136,7 @@ export function canAccessProblem(p, user, catalog, coursesMeta) {
   if (catalog && catalog.sets) {
     const parentSets = catalog.sets.filter((s) => s.problems.includes(p.id));
     if (parentSets.length > 0) {
-      const anySetAccessible = parentSets.some((s) => canAccessSet(s, user, coursesMeta));
+      const anySetAccessible = parentSets.some((s) => canAccessSet(s, user, coursesMeta, db));
       if (!anySetAccessible) return false;
     }
   }
@@ -252,21 +298,21 @@ export function createCatalog({ db, repoDir, customDir }) {
     Object.assign(catalog, { problems, problemMap, sets, setMap: new Map(sets.map((s) => [s.id, s])) });
   };
 
-  catalog.canAccessCourse = canAccessCourse;
-  catalog.canListCourse = canListCourse;
-  catalog.canAccessSet = (s, user, cm) => canAccessSet(s, user, cm);
-  catalog.canListSet = (s, user, cm) => canListSet(s, user, cm);
-  catalog.canAccessProblem = (p, user, cm) => canAccessProblem(p, user, catalog, cm);
+  catalog.canAccessCourse = (cm, user) => canAccessCourse(cm, user, db);
+  catalog.canListCourse = (cm, user) => canListCourse(cm, user, db);
+  catalog.canAccessSet = (s, user, cm) => canAccessSet(s, user, cm, db);
+  catalog.canListSet = (s, user, cm) => canListSet(s, user, cm, db);
+  catalog.canAccessProblem = (p, user, cm) => canAccessProblem(p, user, catalog, cm, db);
   catalog.canListProblem = (p, s, user, cm) => canListProblem(p, s, user, cm);
 
   /* Sinh viên chỉ thấy khối và bài khi có quyền hiển thị tương ứng. */
-  catalog.isSetVisible = (s, user, cm) => canListSet(s, user, cm);
-  catalog.visibleSets = (user, cm) => catalog.sets.filter((s) => canListSet(s, user, cm));
+  catalog.isSetVisible = (s, user, cm) => canListSet(s, user, cm, db);
+  catalog.visibleSets = (user, cm) => catalog.sets.filter((s) => canListSet(s, user, cm, db));
   catalog.visibleProblems = (s, user, cm) => s.problems.filter((pid) => {
     const p = catalog.problemMap.get(pid);
     return p && canListProblem(p, s, user, cm);
   });
-  catalog.isProblemVisible = (p, user, cm) => canAccessProblem(p, user, catalog, cm);
+  catalog.isProblemVisible = (p, user, cm) => canAccessProblem(p, user, catalog, cm, db);
 
   catalog.reload();
   return catalog;

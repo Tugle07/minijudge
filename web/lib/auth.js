@@ -60,7 +60,7 @@ export function createAuth(db, { secureCookie = false } = {}) {
 
     requireAdmin(req, res, next) {
       if (!req.user) return res.status(401).json({ error: 'Bạn cần đăng nhập' });
-      if (req.user.role !== 'admin') return res.status(403).json({ error: 'Chỉ Admin mới vào được trang này' });
+      if (req.user.role !== 'admin' && req.user.role !== 'teacher') return res.status(403).json({ error: 'Chỉ Giảng viên hoặc Admin mới vào được trang này' });
       next();
     },
 

@@ -103,13 +103,17 @@ export const statLine = (s) =>
 /* Avatar trung tính: chữ viết tắt là đủ phân biệt, không cần mỗi người một màu. */
 export const avatarColor = () => 'var(--bg3)';
 export const initials = (name = '', fullName = '') => {
-  const target = String(fullName || '').trim() || String(name || '').trim();
+  let target = String(fullName || '').trim() || String(name || '').trim();
+  // Bỏ phần chú thích trong ngoặc đơn như (teacher_lan) nếu có
+  target = target.replace(/\s*\([^)]*\)/g, '').trim();
   if (!target) return '?';
-  const words = target.split(/\s+/).filter(Boolean);
+  const words = target.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
   if (words.length >= 2) {
     const w1 = words[words.length - 2];
     const w2 = words[words.length - 1];
-    return ((w1[0] || '') + (w2[0] || '')).toUpperCase();
+    const c1 = (w1.match(/[\p{L}\p{N}]/u) || [''])[0];
+    const c2 = (w2.match(/[\p{L}\p{N}]/u) || [''])[0];
+    return (c1 + c2).toUpperCase() || target.slice(0, 2).toUpperCase();
   }
   if (words.length === 1) {
     const w = words[0];
@@ -171,6 +175,26 @@ export function go(hash) {
 }
 
 export const currentTheme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
-export const themeButton = () =>
-  `<button class="btn-ghost" data-act="theme" aria-label="Đổi nền sáng/tối">${themeText()}</button>`;
+
+export const themeIcon = (t = currentTheme()) =>
+  t === 'dark'
+    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="pointer-events:none;display:block"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`
+    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="pointer-events:none;display:block"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`;
+
+export const themeTooltip = (t = currentTheme()) =>
+  t === 'dark'
+    ? 'Chế độ nền tối (Bấm để chuyển sang nền sáng)'
+    : 'Chế độ nền sáng (Bấm để chuyển sang nền tối)';
+
 export const themeText = () => (currentTheme() === 'dark' ? 'Nền tối' : 'Nền sáng');
+
+export const themeButton = () => {
+  const isDark = currentTheme() === 'dark';
+  return `
+<label class="theme-switch" title="${isDark ? 'Chế độ nền tối (Gạt để chuyển sang sáng)' : 'Chế độ nền sáng (Gạt để chuyển sang tối)'}">
+  <span class="theme-sun"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="#ffd43b"><circle r="5" cy="12" cx="12"></circle><path d="m21 13h-1a1 1 0 0 1 0-2h1a1 1 0 0 1 0 2zm-17 0h-1a1 1 0 0 1 0-2h1a1 1 0 0 1 0 2zm13.66-5.66a1 1 0 0 1 -.66-.29 1 1 0 0 1 0-1.41l.71-.71a1 1 0 1 1 1.41 1.41l-.71.71a1 1 0 0 1 -.75.29zm-12.02 12.02a1 1 0 0 1 -.71-.29 1 1 0 0 1 0-1.41l.71-.66a1 1 0 0 1 1.41 1.41l-.71.71a1 1 0 0 1 -.7.24zm6.36-14.36a1 1 0 0 1 -1-1v-1a1 1 0 0 1 2 0v1a1 1 0 0 1 -1 1zm0 17a1 1 0 0 1 -1-1v-1a1 1 0 0 1 2 0v1a1 1 0 0 1 -1 1zm-5.66-14.66a1 1 0 0 1 -.7-.29l-.71-.71a1 1 0 0 1 1.41-1.41l.71.71a1 1 0 0 1 0 1.41 1 1 0 0 1 -.71.29zm12.02 12.02a1 1 0 0 1 -.7-.29l-.66-.71a1 1 0 0 1 1.36-1.36l.71.71a1 1 0 0 1 0 1.41 1 1 0 0 1 -.71.24z"></path></g></svg></span>
+  <span class="theme-moon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path d="m223.5 32c-123.5 0-223.5 100.3-223.5 224s100 224 223.5 224c60.6 0 115.5-24.2 155.8-63.4 5-4.9 6.3-12.5 3.1-18.7s-10.1-9.7-17-8.5c-9.8 1.7-19.8 2.6-30.1 2.6-96.9 0-175.5-78.8-175.5-176 0-65.8 36-123.1 89.3-153.3 6.1-3.5 9.2-10.5 7.7-17.3s-7.3-11.9-14.3-12.5c-6.3-.5-12.6-.8-19-.8z"></path></svg></span>   
+  <input type="checkbox" class="theme-switch-input" data-act="theme" ${isDark ? 'checked' : ''} aria-label="Đổi nền sáng/tối">
+  <span class="theme-slider"></span>
+</label>`;
+};

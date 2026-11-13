@@ -1,5 +1,5 @@
-import { api } from '../api.js';
-import { esc, SPINNER, themeButton } from '../ui.js';
+import { api } from '../api.js?v=31';
+import { esc, SPINNER, themeButton } from '../ui.js?v=31';
 
 const HERO_CODE = `<span style="color:var(--sp)">#include &lt;stdio.h&gt;</span>
 

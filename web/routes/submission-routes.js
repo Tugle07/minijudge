@@ -35,6 +35,7 @@ export function submissionRoutes({ db, catalog, stats, auth, queue, judge, setti
     const { source, lang: rawLang } = req.body ?? {};
     if (typeof source !== 'string' || Buffer.byteLength(source) > MAX_SOURCE_BYTES) return res.status(400).json({ error: 'Mã nguồn không hợp lệ' });
     if (!judge.check) return res.json({ ok: true, log: '' });
+
     const allowed = settings?.allowedLangs || ['c'];
     const requested = normalizeLang(rawLang);
     const lang = allowed.includes(requested) ? requested : (allowed[0] || 'c');
@@ -96,6 +97,34 @@ export function submissionRoutes({ db, catalog, stats, auth, queue, judge, setti
     if (!problem || !catalog.canAccessProblem(problem, req.user, coursesMeta)) {
       return res.status(403).json({ error: 'Bạn không có quyền nộp bài tập này' });
     }
+
+    // Kiểm tra thời gian nếu bài thuộc bài tập tính giờ (Timed Assignment)
+    try {
+      const timedAssignment = db.prepare(`
+        SELECT ca.id, ca.duration_minutes, ca.end_at, sat.started_at
+        FROM classroom_assignments ca
+        JOIN classroom_students cs ON cs.classroom_id = ca.classroom_id
+        LEFT JOIN student_assignment_timers sat ON sat.assignment_id = ca.id AND sat.user_id = ?
+        WHERE cs.user_id = ? AND ca.is_timed = 1 AND (cs.status = 'approved' OR cs.status IS NULL)
+          AND (ca.problem_set_id = ? OR ca.problem_set_id IN (
+            SELECT id FROM problem_sets WHERE data LIKE ?
+          ))
+        ORDER BY ca.id DESC LIMIT 1
+      `).get(req.user.id, req.user.id, problemId, `%"${problemId}"%`);
+
+      if (timedAssignment) {
+        const now = Date.now();
+        if (timedAssignment.end_at && now > timedAssignment.end_at) {
+          return res.status(403).json({ error: 'Bài kiểm tra đã kết thúc thời gian nộp bài' });
+        }
+        if (timedAssignment.started_at) {
+          const allowedMs = timedAssignment.duration_minutes * 60 * 1000 + 15000;
+          if (now - timedAssignment.started_at > allowedMs) {
+            return res.status(403).json({ error: 'Đã hết giờ làm bài kiểm tra!' });
+          }
+        }
+      }
+    } catch {}
     if (typeof source !== 'string' || !source.trim()) return res.status(400).json({ error: 'Mã nguồn trống' });
     if (Buffer.byteLength(source) > MAX_SOURCE_BYTES) return res.status(400).json({ error: 'Mã nguồn tối đa 64KB' });
 

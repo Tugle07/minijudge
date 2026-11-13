@@ -15,8 +15,119 @@
 .side-nav.on { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 .side-nav .key { width: 18px; font: 13px var(--font-code); color: var(--fg3); }
 .side-nav .badge { margin-left: auto; padding: 0 6px; border-radius: 99px; background: color-mix(in oklch, var(--wa) 18%, transparent); color: var(--wa); font-size: 12px; font-weight: 600; }
-.side-user { display: flex; align-items: center; gap: 10px; padding: 10px 8px 2px; margin-top: 6px; border-top: 1px solid var(--line); }
-.side-user .avatar { width: 30px; height: 30px; }
+.side-user { display: flex; align-items: center; gap: 10px; }
+.side-user .avatar { width: 38px; height: 38px; }
+
+/* Card người dùng ở góc dưới sidebar admin (theo phong cách hiện đại) */
+.side-card {
+  margin-top: auto;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--bg3);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+[data-theme="dark"] .side-card {
+  background: #111422;
+  border-color: #1e2438;
+}
+.side-card-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.side-card-user .avatar {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  font-size: 14px;
+}
+.side-card-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.3;
+}
+.side-card-name {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-card-sub {
+  font-size: 11.5px;
+  color: var(--fg3);
+  font-family: var(--font-code);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 1px;
+}
+.side-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.side-card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.side-card-btn:hover {
+  background: var(--bg);
+  border-color: var(--line2);
+  color: var(--fg);
+  text-decoration: none;
+}
+[data-theme="dark"] .side-card-btn {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+  color: #e2e8f0;
+}
+[data-theme="dark"] .side-card-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.side-card-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 2px;
+  border: 0;
+  background: transparent;
+  color: #f87171;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  text-decoration: none;
+  transition: opacity 0.15s;
+  width: fit-content;
+}
+.side-card-logout:hover {
+  opacity: 0.8;
+  text-decoration: underline;
+}
 .admin-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .admin-mobile-head { position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--bg); }
 .admin-main { flex: 1; width: 100%; min-width: 0; padding: 24px 32px 96px; display: flex; flex-direction: column; gap: 22px; }
@@ -74,7 +185,7 @@ select.ctl option {
 }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .filters .count { margin-left: auto; font-size: 13.5px; color: var(--fg3); }
-.panel { border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--bg2); }
+.panel { border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--bg2); overflow: hidden; }
 .panel.pad { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .panel-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
 .skel { border-radius: var(--r-lg); background: var(--bg3); animation: mjpulse 1.2s ease-in-out infinite; }

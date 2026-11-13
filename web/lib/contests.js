@@ -166,6 +166,7 @@ export function createContests(db, catalog) {
       endAt: row.end_at,
       status: row.status,
       visibility: row.visibility || (row.status === 'published' ? 'public' : 'draft'),
+      createdBy: row.created_by || null,
       settings: { code: '', ipPrefixes: [], allowUsers: [], publishResults: false, boardAfterFinish: true, blockMultiScreen: true, beepOnLeave: true, blockPaste: true, desktopOnly: true, showSubtaskNotes: false, ...JSON.parse(row.settings || '{}') },
       createdAt: row.created_at,
     };

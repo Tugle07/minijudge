@@ -1,5 +1,5 @@
-import { api } from '../api.js';
-import { diffMeter, esc, pillStyle, setStatus } from '../ui.js';
+import { api } from '../api.js?v=31';
+import { esc } from '../ui.js?v=31';
 
 function parseRating(str) {
   if (!str) return 5.0;
@@ -109,8 +109,6 @@ const DEFAULT_COURSE_METAS = {
 
 export async function render(ctx) {
   const { summary, sets, banner, coursesMeta = {} } = await api('/api/home');
-  const topics = [...new Set(sets.flatMap((s) => s.tags))].sort((a, b) => a.localeCompare(b, 'vi'));
-  const state = { query: '', topic: '', hideDone: false };
 
   const total = sets.reduce((t, s) => t + s.count, 0);
   const next = sets.find((s) => s.count && s.ac < s.count);
@@ -136,12 +134,6 @@ export async function render(ctx) {
         </div>
       </section>
       ${banner ? `<div class="banner-preview" role="note"><span style="text-wrap:pretty">${esc(banner)}</span></div>` : ''}
-
-      <div class="home-filters" style="margin-top:12px">
-        <input class="search" data-q placeholder="Tìm khóa học, khối hoặc chủ đề (vd. mảng, con trỏ)…" aria-label="Tìm kiếm" />
-        <select class="ctl" data-topic aria-label="Lọc theo chủ đề"><option value="">Mọi chủ đề</option>${topics.map((t) => `<option>${esc(t)}</option>`).join('')}</select>
-        <label class="check"><input type="checkbox" data-hide /> Ẩn khối đã xong</label>
-      </div>
 
       <div data-grid></div>
     </main>`;
@@ -238,38 +230,10 @@ export async function render(ctx) {
     `;
   }
 
-  function fallbackSetCard(s) {
-    const [label, color] = setStatus(s);
-    const pct = s.count ? Math.round((s.ac / s.count) * 100) : 0;
-    const done = s.count && s.ac === s.count;
-    return `
-      <button class="set-card ${done ? 'done' : ''}" data-go="#/set/${encodeURIComponent(s.id)}">
-        <div class="set-card-top">
-          <span class="set-num mono">${esc(s.num)}</span>
-          <span class="pill" style="${pillStyle(color)}">${esc(label)}</span>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <span class="title">${esc(s.title)}</span>
-        </div>
-        <div class="foot">
-          <div class="foot-line">${diffMeter(s.difficulty)}<span><b class="num">${s.ac}</b>/${s.count} bài</span></div>
-          <div class="progress ${done ? 'done' : ''}"><div style="width:${pct}%"></div></div>
-        </div>
-      </button>`;
-  }
-
   function draw() {
-    const q = state.query.trim().toLowerCase();
-    const filteredSets = sets.filter((s) => {
-      if (state.hideDone && s.count && s.ac === s.count) return false;
-      if (state.topic && !s.tags.includes(state.topic)) return false;
-      if (q && !`${s.title} ${s.desc} ${s.group} ${s.tags.join(' ')}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-
     // Group sets by course
     const groups = new Map();
-    for (const s of filteredSets) {
+    for (const s of sets) {
       const g = (s.group || '').trim();
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(s);
@@ -289,9 +253,8 @@ export async function render(ctx) {
     if (!courses.length) {
       grid.innerHTML = `
         <div class="empty-box">
-          <b style="font-size:17px;font-weight:600">Không tìm thấy khóa học nào phù hợp</b>
-          <span class="muted" style="font-size:14px">Thử từ khóa khác hoặc bỏ bớt bộ lọc.</span>
-          <button class="btn" data-clear style="margin-top:6px">Xóa bộ lọc</button>
+          <b style="font-size:17px;font-weight:600">Chưa có khóa học nào được công bố</b>
+          <span class="muted" style="font-size:14px">Các khóa học sẽ sớm được Giảng viên cập nhật.</span>
         </div>`;
       return;
     }
@@ -299,11 +262,8 @@ export async function render(ctx) {
     // Render Course Cards Grid - Trang luyện tập CHỈ hiển thị các khóa học
     const html = `
       <section class="courses-section">
-        <div class="courses-head">
-          <div>
-            <h2>Khóa học & Lộ trình đào tạo</h2>
-            <p>Chọn một khóa học để xem lộ trình từng chương và bắt đầu làm bài tập</p>
-          </div>
+        <div class="courses-head" style="align-items:center;">
+          <h2 style="margin:0;">Khóa học & Lộ trình đào tạo</h2>
           <span class="count">${courses.length} khóa học</span>
         </div>
         <div class="courses-grid">
@@ -314,31 +274,6 @@ export async function render(ctx) {
 
     grid.innerHTML = html;
   }
-
-  const $ = (sel) => ctx.view.querySelector(sel);
-  $('[data-q]').addEventListener('input', (e) => {
-    state.query = e.target.value;
-    draw();
-  });
-  $('[data-topic]').addEventListener('change', (e) => {
-    state.topic = e.target.value;
-    draw();
-  });
-  $('[data-hide]').addEventListener('change', (e) => {
-    state.hideDone = e.target.checked;
-    draw();
-  });
-  ctx.view.addEventListener('click', (e) => {
-    if (e.target.closest('[data-clear]')) {
-      state.query = '';
-      state.topic = '';
-      state.hideDone = false;
-      $('[data-q]').value = '';
-      $('[data-topic]').value = '';
-      $('[data-hide]').checked = false;
-      draw();
-    }
-  });
 
   draw();
 }

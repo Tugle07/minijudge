@@ -24,6 +24,7 @@ export async function render(ctx) {
       <select class="ctl" data-role-filter aria-label="Lọc theo vai trò" style="flex:0 0 auto">
         <option value="all">Tất cả vai trò</option>
         <option value="admin">Admin</option>
+        <option value="teacher">Giảng viên</option>
         <option value="student">Sinh viên</option>
       </select>
       <select class="ctl" data-sort-select aria-label="Sắp xếp danh sách" style="flex:0 0 auto">
@@ -122,7 +123,7 @@ export async function render(ctx) {
             </a>
           </td>
           <td style="text-align:center">
-            <span style="display:inline-block;padding:2px 9px;border-radius:6px;border:1px solid ${admin ? 'color-mix(in oklch, var(--re) 45%, transparent)' : 'var(--line2)'};color:${admin ? 'var(--re)' : 'var(--fg2)'};font-size:12.5px;font-weight:600">${admin ? 'Admin' : 'Sinh viên'}</span>
+            <span style="display:inline-block;padding:2px 9px;border-radius:6px;border:1px solid ${admin ? 'color-mix(in oklch, var(--re) 45%, transparent)' : u.role === 'teacher' ? 'color-mix(in oklch, var(--wa) 50%, transparent)' : 'var(--line2)'};color:${admin ? 'var(--re)' : u.role === 'teacher' ? 'var(--wa)' : 'var(--fg2)'};font-size:12.5px;font-weight:600">${admin ? 'Admin' : u.role === 'teacher' ? 'Giảng viên' : 'Sinh viên'}</span>
           </td>
           <td style="text-align:center">
             <b class="mono" style="font-size:14.5px">${u.solved}</b>
@@ -139,7 +140,11 @@ export async function render(ctx) {
             <button class="dots-btn" data-menu aria-haspopup="menu" aria-label="Thao tác">⋯</button>
             <div class="menu" role="menu" hidden>
               <button data-profile="${esc(u.username)}">Xem hồ sơ</button>
-              ${me ? '' : `<button data-role="${u.id}">${admin ? 'Đổi thành Sinh viên' : 'Đổi thành Admin'}</button>`}
+              ${me ? '' : `
+                ${u.role !== 'teacher' ? `<button data-set-role="${u.id}" data-to="teacher">Thành Giảng viên</button>` : ''}
+                ${u.role !== 'student' ? `<button data-set-role="${u.id}" data-to="student">Thành Sinh viên</button>` : ''}
+                ${u.role !== 'admin' ? `<button data-set-role="${u.id}" data-to="admin">Thành Admin</button>` : ''}
+              `}
               <button data-reset="${u.id}">Đặt lại mật khẩu</button>
               <button data-subs="${esc(u.username)}">Xem bài nộp</button>
               ${me ? '' : `<button class="danger" data-lock="${u.id}">${u.locked ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}</button>`}
@@ -209,6 +214,14 @@ export async function render(ctx) {
     try {
       if (pickId('profile')) {
         return window.open(`/#/profile/${encodeURIComponent(pickId('profile'))}`, '_blank');
+      }
+      if (t.closest('[data-set-role]')) {
+        const btn = t.closest('[data-set-role]');
+        const u = userById(btn.dataset.setRole);
+        const toRole = btn.dataset.to;
+        await api(`/api/admin/users/${u.id}`, { method: 'PATCH', body: { role: toRole } });
+        toast(`Đã đổi vai trò của ${u.username} thành ${toRole === 'admin' ? 'Admin' : toRole === 'teacher' ? 'Giảng viên' : 'Sinh viên'}`);
+        return reload();
       }
       if (pickId('role')) {
         const u = userById(pickId('role'));

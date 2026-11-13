@@ -39,6 +39,9 @@ export function openDatabase(file) {
     CREATE INDEX IF NOT EXISTS idx_submissions_user ON submissions(user_id);
     CREATE INDEX IF NOT EXISTS idx_submissions_verdict ON submissions(verdict);
     CREATE INDEX IF NOT EXISTS idx_submissions_created ON submissions(created_at);
+    CREATE INDEX IF NOT EXISTS idx_submissions_problem ON submissions(problem_id);
+    CREATE INDEX IF NOT EXISTS idx_submissions_prob_user ON submissions(problem_id, user_id, verdict);
+    CREATE INDEX IF NOT EXISTS idx_submissions_user_prob ON submissions(user_id, problem_id);
 
     CREATE TABLE IF NOT EXISTS settings (
       key   TEXT PRIMARY KEY,
@@ -120,6 +123,82 @@ export function openDatabase(file) {
       PRIMARY KEY (user_id, problem_id)
     );
     CREATE INDEX IF NOT EXISTS idx_problem_attempts_user ON problem_attempts(user_id);
+
+    CREATE TABLE IF NOT EXISTS classrooms (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      name             TEXT NOT NULL,
+      teacher_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      class_code       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      semester         TEXT NOT NULL DEFAULT '',
+      subject          TEXT NOT NULL DEFAULT '',
+      google_course_id TEXT,
+      created_at       INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS classroom_students (
+      classroom_id INTEGER NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      joined_at    INTEGER NOT NULL,
+      status       TEXT NOT NULL DEFAULT 'approved',
+      requested_at INTEGER,
+      approved_at  INTEGER,
+      PRIMARY KEY (classroom_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS classroom_assignments (
+      id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+      classroom_id          INTEGER NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      title                 TEXT NOT NULL,
+      problem_set_id        TEXT NOT NULL,
+      deadline              INTEGER,
+      is_timed              INTEGER NOT NULL DEFAULT 0,
+      duration_minutes      INTEGER NOT NULL DEFAULT 45,
+      start_at              INTEGER,
+      end_at                INTEGER,
+      hide_solutions        INTEGER NOT NULL DEFAULT 1,
+      google_coursework_id  TEXT,
+      created_at            INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS student_assignment_timers (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      assignment_id  INTEGER NOT NULL REFERENCES classroom_assignments(id) ON DELETE CASCADE,
+      user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      started_at     INTEGER NOT NULL,
+      finished_at    INTEGER,
+      UNIQUE(assignment_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      actor_id   INTEGER NOT NULL REFERENCES users(id),
+      action     TEXT NOT NULL,
+      target_id  TEXT,
+      details    TEXT,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS google_tokens (
+      user_id       INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      email         TEXT NOT NULL,
+      access_token  TEXT NOT NULL,
+      refresh_token TEXT,
+      expires_at    INTEGER NOT NULL,
+      scope         TEXT NOT NULL,
+      updated_at    INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS classroom_mappings (
+      id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id                 INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      minijudge_type          TEXT NOT NULL,
+      minijudge_id            TEXT NOT NULL,
+      google_course_id        TEXT NOT NULL,
+      google_course_name      TEXT NOT NULL,
+      google_coursework_id    TEXT NOT NULL,
+      google_coursework_title TEXT NOT NULL,
+      created_at              INTEGER NOT NULL
+    );
   `);
   migrate(db);
   return db;
@@ -153,6 +232,51 @@ function migrate(db) {
   if (parts.size && !parts.has('device')) db.exec("ALTER TABLE contest_participants ADD COLUMN device TEXT NOT NULL DEFAULT ''");
 
   const contestsCols = columnsOf(db, 'contests');
+  if (contestsCols.size && !contestsCols.has('created_by')) {
+    db.exec('ALTER TABLE contests ADD COLUMN created_by INTEGER');
+  }
+  if (contestsCols.size) {
+    try {
+      const tuanUser = db.prepare("SELECT id FROM users WHERE username = 'Tugle07' COLLATE NOCASE").get();
+      if (tuanUser) {
+        db.prepare('UPDATE contests SET created_by = ? WHERE created_by IS NULL').run(tuanUser.id);
+        db.prepare("UPDATE users SET full_name = 'Thầy Tuấn' WHERE username = 'Tugle07' AND full_name LIKE '%(%'").run();
+      }
+    } catch {}
+  }
+  const csCols = columnsOf(db, 'classroom_students');
+  if (csCols.size && !csCols.has('status')) {
+    db.exec("ALTER TABLE classroom_students ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'");
+  }
+  if (csCols.size && !csCols.has('requested_at')) {
+    db.exec('ALTER TABLE classroom_students ADD COLUMN requested_at INTEGER');
+  }
+  if (csCols.size && !csCols.has('approved_at')) {
+    db.exec('ALTER TABLE classroom_students ADD COLUMN approved_at INTEGER');
+  }
+  const caCols = columnsOf(db, 'classroom_assignments');
+  if (caCols.size && !caCols.has('is_timed')) {
+    db.exec('ALTER TABLE classroom_assignments ADD COLUMN is_timed INTEGER NOT NULL DEFAULT 0');
+  }
+  if (caCols.size && !caCols.has('duration_minutes')) {
+    db.exec('ALTER TABLE classroom_assignments ADD COLUMN duration_minutes INTEGER NOT NULL DEFAULT 45');
+  }
+  if (caCols.size && !caCols.has('start_at')) {
+    db.exec('ALTER TABLE classroom_assignments ADD COLUMN start_at INTEGER');
+  }
+  if (caCols.size && !caCols.has('end_at')) {
+    db.exec('ALTER TABLE classroom_assignments ADD COLUMN end_at INTEGER');
+  }
+  if (caCols.size && !caCols.has('hide_solutions')) {
+    db.exec('ALTER TABLE classroom_assignments ADD COLUMN hide_solutions INTEGER NOT NULL DEFAULT 1');
+  }
+  const pmCols = columnsOf(db, 'problem_meta');
+  if (pmCols.size && !pmCols.has('is_library')) {
+    db.exec('ALTER TABLE problem_meta ADD COLUMN is_library INTEGER NOT NULL DEFAULT 0');
+  }
+  if (pmCols.size && !pmCols.has('created_by')) {
+    db.exec('ALTER TABLE problem_meta ADD COLUMN created_by INTEGER');
+  }
   if (contestsCols.size && !contestsCols.has('visibility')) {
     db.exec("ALTER TABLE contests ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'");
   }
@@ -160,19 +284,7 @@ function migrate(db) {
     db.exec("UPDATE contests SET visibility = 'draft' WHERE status = 'draft' AND (visibility IS NULL OR visibility = 'public')");
   }
 
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS problem_attempts (
-      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      problem_id   TEXT NOT NULL,
-      started_at   INTEGER NOT NULL,
-      ac_at        INTEGER,
-      duration_ms  INTEGER,
-      PRIMARY KEY (user_id, problem_id)
-    );
-    CREATE INDEX IF NOT EXISTS idx_problem_attempts_user ON problem_attempts(user_id);
-  `);
-
-  /* Tự động chuyển đổi dữ liệu lịch sử nếu bảng problem_attempts chưa có */
+/* Tự động chuyển đổi dữ liệu lịch sử nếu bảng problem_attempts chưa có */
   const attemptCount = db.prepare('SELECT COUNT(*) AS n FROM problem_attempts').get().n;
   if (attemptCount === 0) {
     const acs = db.prepare(`

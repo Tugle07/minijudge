@@ -118,6 +118,57 @@ export function catalogRoutes({ db, catalog, stats, auth, settings }) {
     });
   });
 
+  r.get('/problems', (req, res) => {
+    const coursesMeta = getCoursesMeta();
+    const mine = stats.myProblemStatus(req.user.id);
+    const { classSize, solved } = stats.classStats();
+
+    const accessibleProblems = catalog.problems.filter((p) => catalog.canAccessProblem(p, req.user, coursesMeta));
+
+    const list = accessibleProblems.map((p) => {
+      const parentSets = catalog.sets.filter((s) => s.problems.includes(p.id) && catalog.canAccessSet(s, req.user, coursesMeta));
+      const courses = [...new Set(parentSets.map((s) => (s.group || '').trim()).filter(Boolean))];
+      const setTitles = parentSets.map((s) => s.title || s.short);
+
+      let rawTags = [];
+      if (Array.isArray(p.tags)) {
+        rawTags = p.tags;
+      } else if (typeof p.tags === 'string' && p.tags.trim()) {
+        try {
+          const parsed = JSON.parse(p.tags);
+          if (Array.isArray(parsed)) rawTags = parsed;
+          else rawTags = p.tags.split(/[,;\n]/);
+        } catch {
+          rawTags = p.tags.split(/[,;\n]/);
+        }
+      }
+      for (const s of parentSets) {
+        if (Array.isArray(s.tags)) rawTags.push(...s.tags);
+      }
+      const tags = [...new Set(rawTags.map((t) => String(t).trim()).filter(Boolean))];
+
+      const n = solved.get(p.id) || 0;
+      return {
+        id: p.id,
+        title: p.title,
+        difficulty: p.difficulty || 'Trung bình',
+        tags,
+        courses,
+        setTitles,
+        setId: parentSets[0]?.id || null,
+        solved: n,
+        acRate: classSize ? Math.round((n / classSize) * 100) : 0,
+        my: mine.get(p.id) || '',
+      };
+    });
+
+    res.json({
+      problems: list,
+      totalCount: list.length,
+      classSize,
+    });
+  });
+
   r.get('/problems/:id', (req, res) => {
     const p = catalog.problemMap.get(req.params.id);
     const coursesMeta = getCoursesMeta();

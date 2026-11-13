@@ -151,15 +151,15 @@ function chartHtml(series) {
 }
 
 /* 3. Top sinh viên xuất sắc & dẫn đầu tiến độ (Chia đều 50%) */
-function topStudentsHtml(top) {
+function topStudentsHtml(top, isTeacher = false) {
   if (!top || !top.length) return '<div class="panel pad"><div class="empty">Chưa có sinh viên nào ghi nhận AC.</div></div>';
   return `
     <div class="panel pad" style="gap:14px;min-width:0;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <b style="font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:6px;">
-          <span>🏆 Top sinh viên dẫn đầu lớp</span>
+          <span>🏆 Top sinh viên dẫn đầu ${isTeacher ? 'các lớp của bạn' : 'lớp'}</span>
         </b>
-        <a href="#/users" style="font-size:12.5px;color:var(--accent);text-decoration:none;">Xem tất cả sinh viên ↗</a>
+        <a href="${isTeacher ? '#/classes' : '#/users'}" style="font-size:12.5px;color:var(--accent);text-decoration:none;">${isTeacher ? 'Quản lý sinh viên trong lớp ↗' : 'Xem tất cả sinh viên ↗'}</a>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${top
@@ -273,7 +273,7 @@ export async function render(ctx) {
 
       <!-- HÀNG 3: CHIA ĐỀU 2 CỘT 50% - 50% (ĐÃ BỎ HOÀN TOÀN BÀI NỘP TRỰC TIẾP, KHÔNG BỊ ÉP LỖI HIỂN THỊ) -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 500px), 1fr));gap:16px;align-items:stretch;">
-        ${topStudentsHtml(d.topStudents)}
+        ${topStudentsHtml(d.topStudents, ctx.me?.role === 'teacher')}
         ${hardestHtml(d.hardest)}
       </div>`;
   }

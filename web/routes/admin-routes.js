@@ -23,7 +23,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     } catch {
       health = { ok: false };
     }
-    res.json({ ...adminStats.dashboard(range), judge: { ok: Boolean(health.ok), queue: queue.pending } });
+    res.json({ ...adminStats.dashboard(range, req.user), judge: { ok: Boolean(health.ok), queue: queue.pending } });
   });
 
   /* ---------- Khối bài ---------- */
@@ -42,12 +42,33 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
   };
   const rawSets = () => db.prepare('SELECT data FROM problem_sets ORDER BY position, id').all().map((x, i) => normalizeSet(JSON.parse(x.data), i));
 
-  r.get('/sets', (_req, res) => {
-    const completion = adminStats.setCompletion();
-    const subs = db.prepare('SELECT problem_id, COUNT(*) AS n FROM submissions GROUP BY problem_id').all();
-    const subMap = new Map(subs.map((s) => [s.problem_id, s.n]));
+  r.get('/sets', (req, res) => {
+    const completion = adminStats.setCompletion(req.user);
+    let subMap;
+    if (req.user?.role === 'teacher') {
+      const subs = db.prepare(`
+        SELECT problem_id, COUNT(*) AS n FROM submissions 
+        WHERE user_id IN (
+          SELECT cs.user_id FROM classroom_students cs JOIN classrooms c ON c.id = cs.classroom_id 
+          WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+        )
+        GROUP BY problem_id
+      `).all(req.user.id);
+      subMap = new Map(subs.map((s) => [s.problem_id, s.n]));
+    } else {
+      const subs = db.prepare('SELECT problem_id, COUNT(*) AS n FROM submissions GROUP BY problem_id').all();
+      subMap = new Map(subs.map((s) => [s.problem_id, s.n]));
+    }
+    let allSets = rawSets();
+    if (req.user?.role === 'teacher') {
+      const metaMap = getCoursesMeta();
+      allSets = allSets.filter((s) => {
+        const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
+        return owner.toLowerCase() === req.user.username.toLowerCase();
+      });
+    }
     res.json(
-      rawSets().map((s) => ({
+      allSets.map((s) => ({
         ...s,
         completion: completion.get(s.id) ?? 0,
         submissions: s.problems.reduce((t, p) => t + (subMap.get(p) || 0), 0),
@@ -69,10 +90,22 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     const idx = sets.findIndex((s) => s.id === id);
     if (isNew && idx >= 0) return res.status(409).json({ error: 'Mã khối đã tồn tại' });
     if (!isNew && idx < 0) return res.status(404).json({ error: 'Không tìm thấy khối' });
+
+    if (req.user?.role === 'teacher') {
+      const metaMap = getCoursesMeta();
+      if (!isNew && idx >= 0) {
+        const owner = (sets[idx].group && metaMap[sets[idx].group]?.ownerUsername) || sets[idx].ownerUsername || 'tugle07';
+        if (owner.toLowerCase() !== req.user.username.toLowerCase()) {
+          return res.status(403).json({ error: 'Bạn chỉ có quyền chỉnh sửa khối bài tập của mình' });
+        }
+      }
+    }
+
     const set = normalizeSet(
       {
         ...(idx >= 0 ? sets[idx] : {}),
         id,
+        ownerUsername: idx >= 0 ? (sets[idx].ownerUsername || (req.user?.role === 'teacher' ? req.user.username : 'tugle07')) : (req.user?.username || 'tugle07'),
         title: b.title.trim().slice(0, 120),
         short: String(b.short || b.title.split(' — ')[0]).trim().slice(0, 40),
         num: String(b.num || (idx >= 0 ? sets[idx].num : String(sets.length + 1).padStart(2, '0'))).slice(0, 4),
@@ -100,6 +133,13 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     const sets = rawSets();
     const s = sets.find((x) => x.id === req.params.id);
     if (!s) return res.status(404).json({ error: 'Không tìm thấy khối' });
+    if (req.user?.role === 'teacher') {
+      const metaMap = getCoursesMeta();
+      const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
+      if (owner.toLowerCase() !== req.user.username.toLowerCase()) {
+        return res.status(403).json({ error: 'Bạn chỉ có quyền thay đổi trạng thái khối bài tập của mình' });
+      }
+    }
     if (req.body?.visibility && ['public', 'unlisted', 'restricted', 'draft'].includes(req.body.visibility)) {
       s.visibility = req.body.visibility;
       if (s.visibility === 'draft') s.status = 'draft';
@@ -127,7 +167,15 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
 
   r.delete('/sets/:id', (req, res) => {
     const sets = rawSets();
-    if (!sets.some((s) => s.id === req.params.id)) return res.status(404).json({ error: 'Không tìm thấy khối' });
+    const s = sets.find((x) => x.id === req.params.id);
+    if (!s) return res.status(404).json({ error: 'Không tìm thấy khối' });
+    if (req.user?.role === 'teacher') {
+      const metaMap = getCoursesMeta();
+      const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
+      if (owner.toLowerCase() !== req.user.username.toLowerCase()) {
+        return res.status(403).json({ error: 'Bạn chỉ có quyền xóa khối bài tập của mình' });
+      }
+    }
     saveSets(sets.filter((s) => s.id !== req.params.id));
     res.json({ ok: true });
   });
@@ -137,9 +185,14 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     if (!ids.length) return res.status(400).json({ error: 'Chưa chọn khối bài nào' });
     const { group, status, visibility } = req.body ?? {};
     const sets = rawSets();
+    const metaMap = getCoursesMeta();
     let updated = 0;
     for (const s of sets) {
       if (ids.includes(s.id)) {
+        if (req.user?.role === 'teacher') {
+          const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
+          if (owner.toLowerCase() !== req.user.username.toLowerCase()) continue;
+        }
         if (typeof group === 'string') s.group = group.trim().slice(0, 60);
         if (visibility && ['public', 'unlisted', 'restricted', 'draft'].includes(visibility)) {
           s.visibility = visibility;
@@ -185,13 +238,26 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       coursesMap.get(g).sets.push({ id: s.id, title: s.title, num: s.num, problemCount: s.problems.length, status: s.status });
     }
     const metaMap = getCoursesMeta();
-    const courses = Array.from(coursesMap.values()).map((c) => ({
-      name: c.name,
-      setCount: c.sets.length,
-      problemCount: c.sets.reduce((t, s) => t + s.problemCount, 0),
-      sets: c.sets,
-      meta: metaMap[c.name] || {},
-    }));
+    let courses = Array.from(coursesMap.values()).map((c) => {
+      const m = metaMap[c.name] || {};
+      // Mặc định các khóa hiện có chuyển giao cho Thầy Tuấn (Tugle07)
+      if (!m.ownerUsername) {
+        m.ownerUsername = 'tugle07';
+      }
+      return {
+        name: c.name,
+        setCount: c.sets.length,
+        problemCount: c.sets.reduce((t, s) => t + s.problemCount, 0),
+        sets: c.sets,
+        meta: m,
+      };
+    });
+
+    // Nếu là Giảng viên: Chỉ quản lý các khóa học của mình
+    if (_req.user?.role === 'teacher') {
+      courses = courses.filter(c => (c.meta?.ownerUsername || '').toLowerCase() === _req.user.username.toLowerCase());
+    }
+
     res.json(courses);
   });
 
@@ -212,6 +278,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
 
     const metaMap = getCoursesMeta();
     metaMap[name] = {
+      ownerUsername: req.user?.username || 'tugle07',
       visibility: ['public', 'unlisted', 'restricted', 'draft'].includes(req.body?.visibility) ? req.body.visibility : 'public',
       allowUsers: Array.isArray(req.body?.allowUsers)
         ? req.body.allowUsers.map((x) => String(x || '').trim().toLowerCase()).filter(Boolean)
@@ -269,6 +336,12 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
 
     const metaMap = getCoursesMeta();
     const existingMeta = metaMap[oldName] || {};
+    if (req.user?.role === 'teacher') {
+      const currentOwner = (existingMeta.ownerUsername || 'tugle07').toLowerCase();
+      if (currentOwner !== req.user.username.toLowerCase()) {
+        return res.status(403).json({ error: 'Bạn chỉ có quyền quản trị khóa học của mình' });
+      }
+    }
     if (oldName !== newName) {
       delete metaMap[oldName];
     }
@@ -312,6 +385,13 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
 
   r.delete('/courses/:name', (req, res) => {
     const name = decodeURIComponent(req.params.name).trim();
+    const metaMap = getCoursesMeta();
+    if (req.user?.role === 'teacher') {
+      const currentOwner = (metaMap[name]?.ownerUsername || 'tugle07').toLowerCase();
+      if (currentOwner !== req.user.username.toLowerCase()) {
+        return res.status(403).json({ error: 'Bạn chỉ có quyền xóa khóa học của mình' });
+      }
+    }
     const sets = rawSets();
     let changed = false;
     for (const s of sets) {
@@ -322,7 +402,6 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     }
     if (changed) saveSets(sets);
 
-    const metaMap = getCoursesMeta();
     if (metaMap[name]) {
       delete metaMap[name];
       saveCoursesMeta(metaMap);
@@ -335,6 +414,16 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     const where = [];
     const args = [];
     const { user, problem, set, verdict, date } = req.query;
+
+    if (req.user?.role === 'teacher') {
+      where.push(`s.user_id IN (
+        SELECT cs.user_id FROM classroom_students cs 
+        JOIN classrooms c ON c.id = cs.classroom_id 
+        WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+      )`);
+      args.push(req.user.id);
+    }
+
     if (user) where.push('(u.username LIKE ? OR u.full_name LIKE ?)') && args.push(`%${String(user).slice(0, 30)}%`, `%${String(user).slice(0, 30)}%`);
     if (problem && problem !== 'all') where.push('s.problem_id = ?') && args.push(String(problem));
     if (set && set !== 'all') {
@@ -365,9 +454,17 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
   });
 
   r.get('/submissions/:id', (req, res) => {
-    const row = db
-      .prepare('SELECT s.*, u.username, u.full_name AS fullName, u.avatar FROM submissions s JOIN users u ON u.id = s.user_id WHERE s.id = ?')
-      .get(Number(req.params.id));
+    let sql = 'SELECT s.*, u.username, u.full_name AS fullName, u.avatar FROM submissions s JOIN users u ON u.id = s.user_id WHERE s.id = ?';
+    const params = [Number(req.params.id)];
+    if (req.user?.role === 'teacher') {
+      sql += ` AND s.user_id IN (
+        SELECT cs.user_id FROM classroom_students cs 
+        JOIN classrooms c ON c.id = cs.classroom_id 
+        WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+      )`;
+      params.push(req.user.id);
+    }
+    const row = db.prepare(sql).get(...params);
     if (!row) return res.status(404).json({ error: 'Không tìm thấy bài nộp' });
     res.json({
       id: row.id,
@@ -406,14 +503,24 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
   });
 
   /* ---------- Người dùng ---------- */
-  r.get('/users', (_req, res) => {
+  r.get('/users', (req, res) => {
+    let whereClause = '';
+    const params = [];
+    if (req.user?.role === 'teacher') {
+      whereClause = `WHERE u.id IN (
+        SELECT cs.user_id FROM classroom_students cs 
+        JOIN classrooms c ON c.id = cs.classroom_id 
+        WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+      )`;
+      params.push(req.user.id);
+    }
     const rows = db
       .prepare(
         `SELECT u.id, u.username, u.full_name AS fullName, u.avatar, u.role, u.locked, u.last_seen, u.created_at,
            (SELECT COUNT(DISTINCT problem_id) FROM submissions s WHERE s.user_id = u.id AND s.verdict = 'AC') AS solved
-         FROM users u ORDER BY u.username COLLATE NOCASE`,
+         FROM users u ${whereClause} ORDER BY u.username COLLATE NOCASE`,
       )
-      .all();
+      .all(...params);
     res.json(rows);
   });
 
@@ -425,7 +532,23 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     if (id === req.user.id && (role === 'student' || locked === true)) {
       return res.status(400).json({ error: 'Không thể tự hạ quyền hoặc tự khóa tài khoản của mình' });
     }
-    if (role === 'admin' || role === 'student') db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, id);
+    if (req.user?.role === 'teacher') {
+      if (user.role !== 'student') {
+        return res.status(403).json({ error: 'Giảng viên chỉ có quyền quản trị sinh viên trong lớp của mình' });
+      }
+      const isEnrolled = db.prepare(`
+        SELECT 1 FROM classroom_students cs
+        JOIN classrooms c ON c.id = cs.classroom_id
+        WHERE c.teacher_id = ? AND cs.user_id = ?
+      `).get(req.user.id, id);
+      if (!isEnrolled) {
+        return res.status(403).json({ error: 'Sinh viên này không thuộc lớp của bạn' });
+      }
+      if (role && role !== 'student') {
+        return res.status(403).json({ error: 'Giảng viên không thể phân quyền admin hoặc teacher' });
+      }
+    }
+    if (role === 'admin' || role === 'teacher' || role === 'student') db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, id);
     if (typeof locked === 'boolean') {
       db.prepare('UPDATE users SET locked = ? WHERE id = ?').run(locked ? 1 : 0, id);
       if (locked) auth.endAllSessions(id);
@@ -438,7 +561,21 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
 
   r.post('/users/:id/reset-password', (req, res) => {
     const id = Number(req.params.id);
-    if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) return res.status(404).json({ error: 'Không tìm thấy người dùng' });
+    const target = db.prepare('SELECT id, username, role FROM users WHERE id = ?').get(id);
+    if (!target) return res.status(404).json({ error: 'Không tìm thấy người dùng' });
+    if (req.user?.role === 'teacher') {
+      if (target.role !== 'student') {
+        return res.status(403).json({ error: 'Giảng viên chỉ có quyền đặt lại mật khẩu cho sinh viên trong lớp của mình' });
+      }
+      const isEnrolled = db.prepare(`
+        SELECT 1 FROM classroom_students cs
+        JOIN classrooms c ON c.id = cs.classroom_id
+        WHERE c.teacher_id = ? AND cs.user_id = ?
+      `).get(req.user.id, id);
+      if (!isEnrolled) {
+        return res.status(403).json({ error: 'Sinh viên này không thuộc lớp của bạn' });
+      }
+    }
     const temp = `mj-${crypto.randomBytes(5).toString('hex')}`;
     const { hash, salt } = hashPassword(temp);
     db.prepare('UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?').run(hash, salt, id);

@@ -1,43 +1,69 @@
-import { api } from './api.js';
-import { clearDrafts, setDraftOwner } from './drafts.js';
-import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton, themeText } from './ui.js';
-import * as authView from './views/auth.js';
-import * as contestView from './views/contest.js?v=7';
-import * as contestsView from './views/contests.js?v=7';
-import * as homeView from './views/home.js?v=7';
-import * as problemView from './views/problem.js?v=7';
-import * as profileView from './views/profile.js?v=7';
-import * as courseView from './views/course.js?v=8';
-import * as setView from './views/set.js?v=7';
+import { api } from './api.js?v=31';
+import { clearDrafts, setDraftOwner } from './drafts.js?v=31';
+import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton, themeIcon, themeTooltip, themeText, toast } from './ui.js?v=31';
+import * as authView from './views/auth.js?v=31';
+import * as contestView from './views/contest.js?v=31';
+import * as contestsView from './views/contests.js?v=31';
+import * as homeView from './views/home.js?v=31';
+import * as problemsView from './views/problems.js?v=31';
+import * as problemView from './views/problem.js?v=31';
+import * as profileView from './views/profile.js?v=31';
+import * as courseView from './views/course.js?v=31';
+import * as setView from './views/set.js?v=31';
+import * as classView from './views/class.js?v=31';
+
+try { sessionStorage.removeItem('mj_dismiss_gclass_prompt'); } catch {}
 
 const topbar = document.getElementById('topbar');
 const view = document.getElementById('view');
 
 const ROUTES = {
   login: { view: authView, nav: null, title: 'Đăng nhập' },
-  home: { view: homeView, nav: 'home', title: 'Luyện tập' },
+  home: { view: homeView, nav: 'home', title: 'Khóa học' },
+  courses: { view: homeView, nav: 'home', title: 'Khóa học' },
+  problems: { view: problemsView, nav: 'problems', title: 'Bài tập' },
   contests: { view: contestsView, nav: 'contests', title: 'Cuộc thi' },
   contest: { view: contestView, nav: null, title: 'Phòng thi' },
   course: { view: courseView, nav: 'home', title: 'Khóa học' },
   set: { view: setView, nav: 'home', title: 'Khối bài' },
-  problem: { view: problemView, nav: 'home', title: 'Đề bài' },
+  problem: { view: problemView, nav: 'problems', title: 'Đề bài' },
   profile: { view: profileView, nav: 'profile', title: 'Hồ sơ' },
+  class: { view: classView, nav: 'home', title: 'Lớp học' },
+  classes: { view: profileView, nav: 'profile', title: 'Lớp học của tôi' },
 };
 const NAV = [
-  ['home', 'Luyện tập'],
+  ['home', 'Khóa học'],
+  ['problems', 'Bài tập'],
   ['contests', 'Cuộc thi'],
 ];
 
 const app = { user: null, cleanup: null };
 
-function toggleTheme() {
-  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+function toggleTheme(forceDark) {
+  const next = typeof forceDark === 'boolean'
+    ? (forceDark ? 'dark' : 'light')
+    : (currentTheme() === 'dark' ? 'light' : 'dark');
   document.documentElement.dataset.theme = next;
   try {
     localStorage.setItem('mj-theme-v2', next);
   } catch {}
-  document.querySelectorAll('[data-act="theme"]').forEach((b) => (b.textContent = themeText()));
+  document.querySelectorAll('.theme-switch-input[data-act="theme"]').forEach((input) => {
+    input.checked = next === 'dark';
+    const parent = input.closest('.theme-switch');
+    if (parent) {
+      parent.title = next === 'dark' ? 'Chế độ nền tối (Gạt để chuyển sang sáng)' : 'Chế độ nền sáng (Gạt để chuyển sang tối)';
+    }
+  });
+  document.querySelectorAll('button[data-act="theme"]').forEach((b) => {
+    b.innerHTML = themeIcon(next);
+    b.title = themeTooltip(next);
+  });
 }
+
+document.addEventListener('change', (e) => {
+  const switchInput = e.target.closest('.theme-switch-input[data-act="theme"]');
+  if (switchInput) toggleTheme(switchInput.checked);
+});
 
 let currentNav = 'home';
 
@@ -51,20 +77,32 @@ window.updateUserAvatar = (avatar) => {
 function renderTopbar(active) {
   currentNav = active;
   const name = app.user.username;
+  const rawFullName = app.user?.fullName || '';
+  const cleanFullName = rawFullName.replace(new RegExp(`\\s*\\(${name}\\)`, 'i'), '').trim() || name;
+  const roleText = app.user.role === 'admin' ? 'Quản trị viên' : app.user.role === 'teacher' ? 'Giảng viên' : 'Sinh viên';
+
   topbar.innerHTML = `
     <button class="brand" data-go="#/home"><span class="logo-mark" aria-hidden="true"></span><span class="logo-text">MiniJudge</span></button>
     <nav class="topnav wide-only">${NAV.map(([k, label]) => `<button class="${k === active ? 'on' : ''}" data-go="#/${k}">${label}</button>`).join('')}</nav>
     <div class="spacer"></div>
     ${themeButton()}
     <div class="user-menu">
-      <button class="avatar-btn" aria-haspopup="menu" aria-expanded="false" data-act="menu">
-        ${renderAvatar(name, app.user?.avatar, 26, app.user?.fullName)}
-        <span class="wide-only" style="font-size:13px;font-weight:550;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(app.user?.fullName || name)}</span>
+      <button class="avatar-btn" aria-haspopup="menu" aria-expanded="false" data-act="menu" title="${esc(cleanFullName)} (@${esc(name)})">
+        ${renderAvatar(name, app.user?.avatar, 26, cleanFullName)}
+        <span class="wide-only" style="font-size:13px;font-weight:600;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(cleanFullName)}</span>
       </button>
       <div class="menu" role="menu" hidden>
-        <div class="menu-label">${app.user.role === 'admin' ? 'Admin' : 'Sinh viên'} · <b>${esc(app.user?.fullName || name)}</b>${app.user?.fullName ? ` <small class="mono faint">(${esc(name)})</small>` : ''}</div>
+        <div style="padding:10px 12px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px;margin-bottom:4px;">
+          <div style="font-size:14px;font-weight:700;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(cleanFullName)}</div>
+          <div class="faint" style="font-size:12px;display:flex;align-items:center;gap:6px">
+            <span style="font-weight:600;color:var(--ac)">${roleText}</span>
+            <span>·</span>
+            <span class="mono">@${esc(name)}</span>
+          </div>
+        </div>
         <div class="narrow-only">${NAV.map(([k, label]) => `<button role="menuitem" style="width:100%" data-go="#/${k}">${label}</button>`).join('')}<hr /></div>
-        ${app.user.role === 'admin' ? '<button role="menuitem" data-act="admin">Quản trị</button>' : ''}
+        ${(app.user.role === 'admin' || app.user.role === 'teacher') ? '<button role="menuitem" data-act="admin">Quản trị</button>' : ''}
+        ${app.user.role === 'student' ? '<button role="menuitem" data-act="classes">Lớp học của tôi</button>' : ''}
         <button role="menuitem" data-act="profile">Hồ sơ</button>
         <button role="menuitem" class="danger" data-act="logout">Đăng xuất</button>
       </div>
@@ -82,12 +120,16 @@ document.addEventListener('click', async (e) => {
     return go(target.dataset.go);
   }
   const act = target.dataset.act;
-  if (act === 'theme') toggleTheme();
+  if (act === 'theme' && target.tagName !== 'INPUT' && !target.classList.contains('theme-switch')) toggleTheme();
   if (act === 'menu' && menu) {
     menu.hidden = !menu.hidden;
     target.setAttribute('aria-expanded', String(!menu.hidden));
   }
-  if (act === 'admin') location.href = '/admin.html';
+  if (act === 'admin') location.href = app.user?.role === 'teacher' ? '/admin.html#/classes' : '/admin.html';
+  if (act === 'classes') {
+    menu.hidden = true;
+    go('#/classes');
+  }
   if (act === 'profile') {
     menu.hidden = true;
     go('#/profile');
@@ -97,11 +139,15 @@ document.addEventListener('click', async (e) => {
     clearDrafts(app.user?.username);
     setDraftOwner('');
     app.user = null;
+    gclassPromptChecked = false;
+    sessionStorage.removeItem('mj_dismiss_gclass_prompt');
     go('#/login');
   }
 });
 
 function onLoggedIn(userOrName, role = 'student', avatar = '', fullName = '') {
+  gclassPromptChecked = false;
+  sessionStorage.removeItem('mj_dismiss_gclass_prompt');
   if (userOrName && typeof userOrName === 'object') {
     app.user = {
       username: userOrName.username,
@@ -140,6 +186,9 @@ async function router() {
   try {
     const ctx = { view, user: app.user, arg: arg && decodeURIComponent(arg), extra, query, onLoggedIn };
     app.cleanup = (await route.view.render(ctx)) || null;
+    if (page !== 'contest' && page !== 'login') {
+      setTimeout(checkStudentClassroomPrompt, 500);
+    }
   } catch (err) {
     if (err.status === 401) {
       app.user = null;
@@ -160,3 +209,105 @@ api('/api/me')
   })
   .catch(() => {})
   .finally(router);
+
+let gclassPromptChecked = false;
+async function checkStudentClassroomPrompt() {
+  if (gclassPromptChecked) return;
+  if (!app.user || app.user.role !== 'student') return;
+
+  try {
+    const status = await api('/api/classroom/status');
+    if (status && status.connected) return;
+
+    // Chỉ chặn khi đang ở trang đăng nhập hoặc phòng thi
+    if (location.hash.startsWith('#/login') || location.hash.startsWith('#/contest')) return;
+    gclassPromptChecked = true;
+
+    if (document.querySelector('.pf-dialog-classroom-prompt')) return;
+
+    const dlg = document.createElement('dialog');
+    dlg.className = 'pf-dialog pf-dialog-classroom-prompt';
+    dlg.style.cssText = 'max-width:440px;width:calc(100vw - 32px);padding:24px;border-radius:var(--r-xl);border:1px solid var(--line);background:var(--bg2);box-shadow:0 24px 48px rgba(0,0,0,0.5);margin:auto;color:var(--fg);position:relative;outline:none;';
+    dlg.innerHTML = `
+      <button type="button" data-prompt-dismiss title="Đóng" tabindex="-1" style="position:absolute;top:16px;right:16px;width:30px;height:30px;border-radius:8px;border:none;background:transparent;color:var(--fg3);cursor:pointer;font-size:16px;display:grid;place-items:center;outline:none;transition:all .15s" onmouseover="this.style.background='var(--bg3)';this.style.color='var(--fg)'" onmouseout="this.style.background='transparent';this.style.color='var(--fg3)'">✕</button>
+
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <!-- Top: Centered Brand Logos -->
+        <div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-top:6px">
+          <!-- MiniJudge Logo -->
+          <div style="width:46px;height:46px;border-radius:12px;background:var(--bg3);border:1px solid var(--line2);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,0.15)">
+            <span class="logo-mark" style="width:30px;height:30px;display:block"></span>
+          </div>
+          <!-- Arrow -->
+          <div style="display:flex;align-items:center;gap:3px;color:var(--fg3)">
+            <span style="display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.5"></span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </div>
+          <!-- Official Google Classroom Logo -->
+          <div style="width:46px;height:46px;border-radius:12px;background:var(--bg3);border:1px solid var(--line2);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,0.15)">
+            <svg width="32" height="32" viewBox="0 0 48 48">
+              <path fill="#1e8e3e" d="M42 6H6C3.79 6 2 7.79 2 10v28c0 2.21 1.79 4 4 4h36c2.21 0 4-1.79 4-4V10c0-2.21-1.79-4-4-4z"/>
+              <path fill="#fbc02d" d="M41 9H7c-1.1 0-2 .9-2 2v26c0 1.1.9 2 2 2h34c1.1 0 2-.9 2-2V11c0-1.1-.9-2-2-2z"/>
+              <path fill="#137333" d="M39 12H9c-.55 0-1 .45-1 1v22c0 .55.45 1 1 1h30c.55 0 1-.45 1-1V13c0-.55-.45-1-1-1z"/>
+              <circle cx="24" cy="21" r="3.5" fill="#fff"/>
+              <path fill="#fff" d="M17 31c0-2.8 2.8-4.5 7-4.5s7 1.7 7 4.5v1H17v-1z"/>
+              <circle cx="16" cy="22" r="2.8" fill="#fff" opacity=".8"/>
+              <path fill="#fff" opacity=".8" d="M11 31c.4-1.8 2-3 4.5-3 1.2 0 2.2.3 3 .8-.5.7-.8 1.4-.8 2.2H11z"/>
+              <circle cx="32" cy="22" r="2.8" fill="#fff" opacity=".8"/>
+              <path fill="#fff" opacity=".8" d="M37 31h-6.7c0-.8-.3-1.5-.8-2.2.8-.5 1.8-.8 3-.8 2.5 0 4.1 1.2 4.5 3z"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Heading & Description (Centered) -->
+        <div style="text-align:center">
+          <h3 style="margin:0 0 8px 0;font-size:18px;font-weight:700;color:var(--fg);letter-spacing:-0.2px">Tự động nộp bài Google Classroom</h3>
+          <p class="faint" style="margin:0 auto;max-width:360px;font-size:13.5px;line-height:1.55">
+            Liên kết tài khoản Google để hệ thống tự động đồng bộ kết quả học tập và bài thực hành của bạn.
+          </p>
+        </div>
+
+        <!-- Action buttons (Centered) -->
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-top:4px">
+          <button type="button" class="btn-ghost" data-prompt-dismiss style="height:38px;padding:0 18px;font-size:13.5px;font-weight:500;border-radius:var(--r-sm);border:1px solid var(--line2);background:transparent;color:var(--fg2);cursor:pointer;outline:none;transition:all .15s" onmouseover="this.style.background='var(--bg3)';this.style.color='var(--fg)'" onmouseout="this.style.background='transparent';this.style.color='var(--fg2)'">
+            Để sau
+          </button>
+          <button type="button" class="btn-primary" data-prompt-connect style="height:38px;padding:0 18px;font-size:13.5px;font-weight:600;border-radius:var(--r-sm);background:#1a73e8;border:1px solid #1a73e8;color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(26,115,232,0.35);outline:none;transition:all .15s" onmouseover="this.style.background='#1557b0'" onmouseout="this.style.background='#1a73e8'">
+            <svg width="15" height="15" viewBox="0 0 24 24"><path fill="#fff" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#fff" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#fff" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#fff" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+            <span>Kết nối Google Classroom</span>
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(dlg);
+    dlg.showModal();
+
+    // Focus connect button so close button doesn't get focus outline
+    dlg.querySelector('[data-prompt-connect]')?.focus();
+
+    const dismiss = () => {
+      dlg.close();
+      dlg.remove();
+    };
+
+    dlg.querySelectorAll('[data-prompt-dismiss]').forEach(btn => btn.addEventListener('click', dismiss));
+
+    dlg.querySelector('[data-prompt-connect]')?.addEventListener('click', async () => {
+      try {
+        const { url } = await api('/api/classroom/auth-url');
+        location.href = url;
+      } catch (err) {
+        toast(`Lỗi: ${err.message}`);
+      }
+    });
+
+    dlg.addEventListener('cancel', () => {
+      dlg.remove();
+    });
+
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) dismiss();
+    });
+  } catch {}
+}

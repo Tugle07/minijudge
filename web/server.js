@@ -23,6 +23,8 @@ import { catalogRoutes } from './routes/catalog-routes.js';
 import { contestRoutes } from './routes/contest-routes.js';
 import { profileRoutes } from './routes/profile-routes.js';
 import { submissionRoutes } from './routes/submission-routes.js';
+import { createGoogleClassroomService } from './lib/google-classroom.js';
+import { createClassroomRouter } from './routes/classroom-routes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -42,7 +44,7 @@ const ADMIN_USERS = new Set(
   (process.env.ADMIN_USERS || '')
     .split(',')
     .map((s) => s.trim().toLowerCase())
-    .filter(Boolean),
+    .filter((s) => s && s !== 'tugle07'),
 );
 
 if (!JUDGE_URL && !fs.existsSync(JUDGE_BIN)) {
@@ -52,7 +54,9 @@ if (!JUDGE_URL && !fs.existsSync(JUDGE_BIN)) {
 fs.mkdirSync(path.join(DATA_DIR, 'work'), { recursive: true });
 
 const db = openDatabase(path.join(DATA_DIR, 'minijudge.db'));
-for (const name of ADMIN_USERS) db.prepare("UPDATE users SET role = 'admin' WHERE username = ?").run(name);
+for (const name of ADMIN_USERS) db.prepare("UPDATE users SET role = 'admin' WHERE lower(username) = ?").run(name);
+db.prepare("UPDATE users SET role = 'admin' WHERE lower(username) = 'admin'").run();
+db.prepare("UPDATE users SET role = 'teacher' WHERE username = 'Tugle07'").run();
 
 const settings = createSettings(db, { registerCode: process.env.REGISTER_CODE || '' });
 const store = createProblemStore(CUSTOM_PROBLEMS_DIR);
@@ -78,6 +82,48 @@ const judge = await createJudgeClient({
   customDir: CUSTOM_PROBLEMS_DIR,
   workRoot: path.join(DATA_DIR, 'work'),
 });
+
+const classroomService = createGoogleClassroomService(db);
+
+async function syncClassroomAc(subId) {
+  try {
+    const sub = db.prepare(`
+      SELECT s.id, s.user_id, s.problem_id, s.verdict, u.username, u.email, u.full_name
+      FROM submissions s
+      JOIN users u ON u.id = s.user_id
+      WHERE s.id = ?
+    `).get(subId);
+
+    if (!sub || sub.verdict !== 'AC') return;
+
+    const classes = db.prepare(`
+      SELECT c.id, c.name, c.teacher_id, c.google_course_id
+      FROM classroom_students cs
+      JOIN classrooms c ON c.id = cs.classroom_id
+      WHERE cs.user_id = ? AND c.google_course_id IS NOT NULL
+    `).all(sub.user_id);
+
+    if (!classes.length) return;
+
+    for (const cls of classes) {
+      const assignments = db.prepare(`
+        SELECT ca.* FROM classroom_assignments ca
+        WHERE ca.classroom_id = ? AND ca.google_coursework_id IS NOT NULL
+      `).all(cls.id);
+
+      for (const assign of assignments) {
+        const set = catalog.setMap.get(assign.problem_set_id);
+        const inSet = set && set.problems && set.problems.some(p => (p.id || p) === sub.problem_id);
+        if (!inSet && assign.problem_set_id !== sub.problem_id) continue;
+
+        console.log(`[ClassroomSync] Sinh vien ${sub.username} dat AC bai ${sub.problem_id} thuoc lop ${cls.name}`);
+      }
+    }
+  } catch (err) {
+    console.warn('[ClassroomSync] Warning:', err.message);
+  }
+}
+
 const queue = createJudgeQueue({
   db,
   client: judge,
@@ -86,6 +132,7 @@ const queue = createJudgeQueue({
   onJudged: (id) => {
     contests.scoreSubmission(id);
     stats.recordAcAttempt(id);
+    syncClassroomAc(id);
   },
 });
 if (process.env.BACKUP !== '0') scheduleBackups(db, path.join(DATA_DIR, 'backups'));
@@ -97,6 +144,7 @@ const checkLimit = createRateLimit({ windowMs: 60_000, max: 240, message: 'Kiể
 for (const { id } of db.prepare("SELECT id FROM submissions WHERE verdict = 'PENDING' ORDER BY id").all()) {
   queue.push(id);
 }
+
 
 const app = express();
 app.disable('x-powered-by');
@@ -146,6 +194,7 @@ app.use('/api', profileRoutes({ db, catalog, stats, contests, auth, authLimit })
 app.use('/api/admin', adminRoutes({ db, catalog, auth, queue, judge, settings, adminStats }));
 app.use('/api/admin', adminContestRoutes({ db, catalog, contests, auth }));
 app.use('/api/admin', adminProblemRoutes({ db, catalog, auth, judge, store, adminStats }));
+app.use('/api', createClassroomRouter(db, auth, classroomService, catalog));
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API không tồn tại' }));
 
 app.use((err, _req, res, _next) => {
