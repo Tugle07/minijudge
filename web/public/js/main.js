@@ -4,10 +4,10 @@ import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton
 import * as authView from './views/auth.js?v=36';
 import * as contestView from './views/contest.js?v=36';
 import * as contestsView from './views/contests.js?v=38';
-import * as homeView from './views/home.js?v=36';
+import * as homeView from './views/home.js?v=39';
 import * as problemsView from './views/problems.js?v=36';
 import * as problemView from './views/problem.js?v=36';
-import * as profileView from './views/profile.js?v=36';
+import * as profileView from './views/profile.js?v=39';
 import * as courseView from './views/course.js?v=36';
 import * as setView from './views/set.js?v=36';
 import * as classView from './views/class.js?v=36';

@@ -126,6 +126,7 @@ export async function render(ctx) {
               </div>
               
               <div style="display:flex;align-items:center;gap:14px;font-size:13px;color:var(--fg2);flex-wrap:wrap">
+                ${c.is_community ? '<span style="padding:2px 8px;border-radius:99px;background:#0284c718;color:#0284c7;border:1px solid #0284c744;font-size:12px;font-weight:700;white-space:nowrap">🌐 Lớp Cộng Đồng</span>' : ''}
                 <span style="white-space:nowrap">👥 <b>${c.student_count || 0}</b> sinh viên</span>
                 <span style="white-space:nowrap">📚 <b>${c.assignment_count || 0}</b> bài tập</span>
                 ${c.pending_count ? `<span style="padding:2px 8px;border-radius:99px;background:#f59e0b18;color:#d97706;border:1px solid #f59e0b44;font-size:12px;font-weight:700;white-space:nowrap">🔔 ${c.pending_count} chờ duyệt</span>` : ''}

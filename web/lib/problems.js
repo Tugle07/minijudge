@@ -52,28 +52,45 @@ export function canAccessCourse(courseMeta, user, db) {
     return user.username.toLowerCase() === owner;
   }
 
-  // Nếu là Sinh viên:
+  // Nếu là Sinh viên / Khách vãng lai:
   // 1. Kiểm tra allowUsers nếu có chỉ định cụ thể
   if (isUserAllowed(courseMeta.allowUsers, user)) return true;
 
-  // 2. Kiểm tra sinh viên có thuộc bất kỳ lớp nào của Giảng viên phụ trách khóa này hay không
+  const isCommunityCourse = Boolean(courseMeta.isCommunity || owner === 'admin');
+
+  // Kiểm tra xem sinh viên có đang theo học lớp chính quy nào không
+  let enrolledInTeacher = false;
+  let hasRegularClass = false;
+
   if (db && user?.id) {
     try {
-      const enrolled = db.prepare(`
-        SELECT 1 FROM classroom_students cs
+      const regularClasses = db.prepare(`
+        SELECT c.id, LOWER(u.username) as teacher_username
+        FROM classroom_students cs
         JOIN classrooms c ON c.id = cs.classroom_id
         JOIN users u ON u.id = c.teacher_id
-        WHERE LOWER(u.username) = ? AND cs.user_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
-        LIMIT 1
-      `).get(owner, user.id);
-      if (enrolled) return true;
+        WHERE cs.user_id = ?
+          AND (c.is_community = 0 OR c.is_community IS NULL)
+          AND (cs.status = 'approved' OR cs.status IS NULL)
+      `).all(user.id);
+
+      hasRegularClass = regularClasses.length > 0;
+      enrolledInTeacher = regularClasses.some((rc) => rc.teacher_username === owner);
     } catch {}
   }
 
-  // Nếu chủ khóa học là admin và không bị ẩn: cho phép xem chung
-  if (owner === 'admin') {
-    const vis = courseMeta.visibility || 'public';
-    return vis !== 'draft' && vis !== 'restricted';
+  // 2. Nếu sinh viên thuộc lớp của Giảng viên phụ trách khóa học này: LUÔN CHO PHÉP
+  if (enrolledInTeacher) return true;
+
+  // 3. Nếu đây là Khóa học Cộng đồng (isCommunity = true hoặc owner = admin):
+  // - Học sinh vãng lai / chưa có lớp chính quy: CHO PHÉP XEM để tự do luyện tập
+  // - Sinh viên ĐÃ có lớp chính quy của giảng viên khác: ẨN để tránh bị lặp 2 khóa học!
+  if (isCommunityCourse) {
+    if (!hasRegularClass) {
+      const vis = courseMeta.visibility || 'public';
+      return vis !== 'draft' && vis !== 'restricted';
+    }
+    return false;
   }
 
   return false;
@@ -92,15 +109,17 @@ export function canAccessSet(s, user, coursesMeta, db) {
   if (!s) return false;
   if (user?.role === 'admin') return true;
 
-  // Kiểm tra nếu khối bài này được giao trực tiếp cho lớp mà sinh viên đang học
+  // Kiểm tra nếu khối bài này được giao trực tiếp cho lớp mà sinh viên đang học (hoặc lớp cộng đồng)
   if (db && user?.id) {
     try {
       const assignedToClass = db.prepare(`
         SELECT 1 FROM classroom_assignments ca
-        JOIN classroom_students cs ON cs.classroom_id = ca.classroom_id
-        WHERE ca.problem_set_id = ? AND cs.user_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+        JOIN classrooms c ON c.id = ca.classroom_id
+        LEFT JOIN classroom_students cs ON cs.classroom_id = ca.classroom_id AND cs.user_id = ?
+        WHERE ca.problem_set_id = ?
+          AND ((c.is_community = 1) OR (cs.user_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)))
         LIMIT 1
-      `).get(s.id, user.id);
+      `).get(user.id, s.id, user.id);
       if (assignedToClass) return true;
     } catch {}
   }
@@ -114,6 +133,20 @@ export function canAccessSet(s, user, coursesMeta, db) {
       if (user.username.toLowerCase() !== owner) return false;
     } else {
       if (isUserAllowed(s.allowUsers, user)) return true;
+      if (owner === 'admin') {
+        let hasRegularClass = false;
+        if (db && user?.id) {
+          try {
+            hasRegularClass = Boolean(db.prepare(`
+              SELECT 1 FROM classroom_students cs
+              JOIN classrooms c ON c.id = cs.classroom_id
+              WHERE cs.user_id = ? AND (c.is_community = 0 OR c.is_community IS NULL) AND (cs.status = 'approved' OR cs.status IS NULL)
+              LIMIT 1
+            `).get(user.id));
+          } catch {}
+        }
+        if (!hasRegularClass) return true;
+      }
       if (db && user?.id) {
         try {
           const enrolled = db.prepare(`

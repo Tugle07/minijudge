@@ -254,6 +254,25 @@ function migrate(db) {
   if (csCols.size && !csCols.has('approved_at')) {
     db.exec('ALTER TABLE classroom_students ADD COLUMN approved_at INTEGER');
   }
+  const crCols = columnsOf(db, 'classrooms');
+  if (crCols.size && !crCols.has('is_community')) {
+    db.exec('ALTER TABLE classrooms ADD COLUMN is_community INTEGER NOT NULL DEFAULT 0');
+  }
+  if (crCols.size) {
+    try {
+      const commClass = db.prepare('SELECT id FROM classrooms WHERE is_community = 1').get();
+      if (!commClass) {
+        const tuanUser = db.prepare("SELECT id FROM users WHERE username = 'Tugle07' COLLATE NOCASE").get()
+          || db.prepare("SELECT id FROM users WHERE role = 'admin'").get();
+        if (tuanUser) {
+          db.prepare(`
+            INSERT INTO classrooms (name, teacher_id, class_code, semester, subject, is_community, created_at)
+            VALUES (?, ?, ?, ?, ?, 1, ?)
+          `).run('Lớp Cộng Đồng - Luyện Tập Tự Do', tuanUser.id, 'CONGDONG', 'Thường trực', 'Luyện tập chung', Date.now());
+        }
+      }
+    } catch {}
+  }
   const caCols = columnsOf(db, 'classroom_assignments');
   if (caCols.size && !caCols.has('is_timed')) {
     db.exec('ALTER TABLE classroom_assignments ADD COLUMN is_timed INTEGER NOT NULL DEFAULT 0');

@@ -70,6 +70,7 @@ export function openCourseEditor({ course = null, allSets = [], initialTab = 'ge
   let themeVal = currentMeta.theme || 'blue';
   let customColorVal = currentMeta.customColor || '';
   let isTemplateVal = Boolean(currentMeta.isTemplate);
+  let isCommunityVal = Boolean(currentMeta.isCommunity);
   let highlightsVal = (currentMeta.highlights && currentMeta.highlights.length)
     ? currentMeta.highlights.join('\n')
     : (isNew ? '' : '11 Chương bài học bám sát đề cương chuẩn UTC2\nWebsite chấm tự động 24/7 với hệ thống MiniJudge\nHơn 100 bài tập thực hành từ cơ bản đến con trỏ');
@@ -429,6 +430,11 @@ export function openCourseEditor({ course = null, allSets = [], initialTab = 'ge
                     <span>🌟 Đặt làm Khóa học Mẫu của Admin (Template)</span>
                   </label>
 
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--fg);cursor:pointer;padding:10px 12px;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-xs)" title="Khóa học cộng đồng sẽ hiển thị cho học sinh vãng lai / chưa có lớp, và tự động ẩn khi học sinh đã có lớp chính quy">
+                    <input type="checkbox" data-is-community ${isCommunityVal ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer;flex-shrink:0" />
+                    <span>🌐 Đặt làm Khóa học Cộng đồng (Học sinh vãng lai / tự do)</span>
+                  </label>
+
                   <div style="display:flex;align-items:center;justify-content:space-between">
                     <div>
                       <div style="font-size:12px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:0.03em">Khối bài trực thuộc</div>
@@ -686,6 +692,9 @@ export function openCourseEditor({ course = null, allSets = [], initialTab = 'ge
     if (e.target.matches('[data-is-template]')) {
       isTemplateVal = e.target.checked;
     }
+    if (e.target.matches('[data-is-community]')) {
+      isCommunityVal = e.target.checked;
+    }
     if (e.target.matches('[data-color-picker]')) {
       customColorVal = e.target.value;
       themeVal = 'custom';
@@ -875,6 +884,7 @@ export function openCourseEditor({ course = null, allSets = [], initialTab = 'ge
       const payload = {
         name: cleanName,
         isTemplate: isTemplateVal,
+        isCommunity: isCommunityVal,
         visibility: visibilityVal,
         allowUsers: allowUsersVal
           ? allowUsersVal.split(/[\r\n,]+/).map((s) => s.trim().toLowerCase()).filter(Boolean)

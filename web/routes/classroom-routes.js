@@ -168,12 +168,13 @@ export function createClassroomRouter(db, auth, classroomService, catalog) {
     const codePrefix = (subject ? subject.slice(0, 4).toUpperCase().replace(/[^A-Z0-9]/g, '') : 'LOP') || 'LOP';
     const randomSuffix = crypto.randomBytes(2).toString('hex').toUpperCase();
     const classCode = `${codePrefix}-${randomSuffix}`;
+    const isCommunity = req.user.role === 'admin' && Boolean(req.body?.isCommunity) ? 1 : 0;
 
     try {
       const ins = db.prepare(`
-        INSERT INTO classrooms (name, teacher_id, class_code, semester, subject, google_course_id, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(name.trim(), req.user.id, classCode, (semester || '').trim(), (subject || '').trim(), googleCourseId || null, Date.now());
+        INSERT INTO classrooms (name, teacher_id, class_code, semester, subject, google_course_id, is_community, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(name.trim(), req.user.id, classCode, (semester || '').trim(), (subject || '').trim(), googleCourseId || null, isCommunity, Date.now());
 
       const created = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(ins.lastInsertRowid);
       res.json({ ok: true, classroom: created });
@@ -378,6 +379,10 @@ export function createClassroomRouter(db, auth, classroomService, catalog) {
     const cls = db.prepare('SELECT * FROM classrooms WHERE class_code = ? COLLATE NOCASE').get(classCode.trim());
     if (!cls) return res.status(404).json({ error: 'Mã lớp không hợp lệ hoặc lớp không tồn tại' });
 
+    if (cls.is_community) {
+      return res.json({ ok: true, message: 'Lớp Cộng Đồng luôn mở tự do cho mọi thành viên luyện tập!' });
+    }
+
     const existing = db.prepare('SELECT status FROM classroom_students WHERE classroom_id = ? AND user_id = ?').get(cls.id, req.user.id);
     if (existing) {
       if (existing.status === 'approved') return res.status(400).json({ error: 'Bạn đã là thành viên chính thức của lớp này' });
@@ -396,7 +401,7 @@ export function createClassroomRouter(db, auth, classroomService, catalog) {
   // Sinh viên lấy danh sách lớp của mình (cả đã duyệt & đang chờ)
   router.get('/my-classes', requireUser, (req, res) => {
     const rows = db.prepare(`
-      SELECT c.id, c.name, c.class_code, c.subject, c.semester, cs.status, cs.joined_at, cs.requested_at,
+      SELECT c.id, c.name, c.class_code, c.subject, c.semester, c.is_community, cs.status, cs.joined_at, cs.requested_at,
              u.full_name as teacher_name, u.username as teacher_username,
              (SELECT count(1) FROM classroom_assignments WHERE classroom_id = c.id) as assignment_count
       FROM classroom_students cs
@@ -405,6 +410,30 @@ export function createClassroomRouter(db, auth, classroomService, catalog) {
       WHERE cs.user_id = ?
       ORDER BY cs.joined_at DESC
     `).all(req.user.id);
+
+    const hasRegularApprovedClass = rows.some((r) => !r.is_community && (r.status === 'approved' || !r.status));
+
+    // Nếu sinh viên CHƯA có lớp học chính quy: Tự động hiển thị Lớp Cộng Đồng
+    if (!hasRegularApprovedClass) {
+      const commClass = db.prepare(`
+        SELECT c.id, c.name, c.class_code, c.subject, c.semester, 1 as is_community,
+               'approved' as status, c.created_at as joined_at, null as requested_at,
+               u.full_name as teacher_name, u.username as teacher_username,
+               (SELECT count(1) FROM classroom_assignments WHERE classroom_id = c.id) as assignment_count
+        FROM classrooms c
+        JOIN users u ON u.id = c.teacher_id
+        WHERE c.is_community = 1
+        LIMIT 1
+      `).get();
+
+      if (commClass && !rows.some((r) => r.id === commClass.id)) {
+        rows.push(commClass);
+      }
+    } else {
+      // Đã có lớp chính quy: ẩn lớp cộng đồng để không bị lặp / rối
+      return res.json(rows.filter((r) => !r.is_community));
+    }
+
     res.json(rows);
   });
 
@@ -434,10 +463,16 @@ export function createClassroomRouter(db, auth, classroomService, catalog) {
     let isStudent = false;
 
     if (!isTeacher) {
-      const mem = db.prepare("SELECT * FROM classroom_students WHERE classroom_id = ? AND user_id = ? AND (status = 'approved' OR status IS NULL)").get(cls.id, req.user.id);
-      if (!mem) {
-        return res.status(403).json({ error: 'Bạn không có quyền truy cập lớp học này hoặc chưa được duyệt vào lớp' });
+      if (cls.is_community) {
+        isStudent = true;
+      } else {
+        const mem = db.prepare("SELECT * FROM classroom_students WHERE classroom_id = ? AND user_id = ? AND (status = 'approved' OR status IS NULL)").get(cls.id, req.user.id);
+        if (!mem) {
+          return res.status(403).json({ error: 'Bạn không có quyền truy cập lớp học này hoặc chưa được duyệt vào lớp' });
+        }
+        isStudent = true;
       }
+    }
       isStudent = true;
     }
 

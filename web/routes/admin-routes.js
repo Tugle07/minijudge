@@ -399,6 +399,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
         ? req.body.highlights.map((h) => String(h).slice(0, 120)).filter(Boolean).slice(0, 6)
         : [],
       isTemplate: req.user?.role === 'admin' ? Boolean(req.body?.isTemplate) : false,
+      isCommunity: req.user?.role === 'admin' ? Boolean(req.body?.isCommunity) : false,
     };
     saveCoursesMeta(metaMap);
 
@@ -474,6 +475,9 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       isTemplate: req.user?.role === 'admin' && req.body?.isTemplate !== undefined
         ? Boolean(req.body.isTemplate)
         : Boolean(existingMeta.isTemplate),
+      isCommunity: req.user?.role === 'admin' && req.body?.isCommunity !== undefined
+        ? Boolean(req.body.isCommunity)
+        : Boolean(existingMeta.isCommunity),
     };
     saveCoursesMeta(metaMap);
 

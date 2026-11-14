@@ -141,9 +141,11 @@ function renderClassList(classes) {
 
   return classes.map((c) => {
     const isApproved = c.status === 'approved' || !c.status;
-    const badgeHtml = isApproved
-      ? `<span style="padding:3px 10px;border-radius:6px;background:#16a34a18;color:#16a34a;border:1px solid #16a34a33;font-size:12px;font-weight:700;">✓ Đang học</span>`
-      : `<span style="padding:3px 10px;border-radius:6px;background:#f59e0b18;color:#f59e0b;border:1px solid #f59e0b33;font-size:12px;font-weight:700;">⏳ Chờ duyệt</span>`;
+    const badgeHtml = c.is_community
+      ? `<span style="padding:3px 10px;border-radius:6px;background:#0284c718;color:#0284c7;border:1px solid #0284c733;font-size:12px;font-weight:700;">🌐 Lớp Cộng Đồng</span>`
+      : isApproved
+        ? `<span style="padding:3px 10px;border-radius:6px;background:#16a34a18;color:#16a34a;border:1px solid #16a34a33;font-size:12px;font-weight:700;">✓ Đang học</span>`
+        : `<span style="padding:3px 10px;border-radius:6px;background:#f59e0b18;color:#f59e0b;border:1px solid #f59e0b33;font-size:12px;font-weight:700;">⏳ Chờ duyệt</span>`;
 
     return `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--bg3);border-radius:10px;border:1px solid var(--line);gap:12px;flex-wrap:wrap;">
@@ -151,6 +153,7 @@ function renderClassList(classes) {
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <b style="font-size:15px;color:var(--fg);">${esc(c.name)}</b>
             <span class="mono" style="padding:2px 7px;border-radius:5px;background:var(--bg2);font-size:12px;font-weight:700;color:var(--ac);border:1px solid var(--line);">${esc(c.class_code)}</span>
+            ${c.is_community ? '<span style="padding:2px 6px;border-radius:4px;background:#0284c718;color:#0284c7;font-size:11px;font-weight:600">Luyện tập tự do</span>' : ''}
           </div>
           <div class="faint" style="font-size:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <span>Giảng viên: <b>${esc(c.teacher_name || c.teacher_username)}</b></span>
