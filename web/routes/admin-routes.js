@@ -261,6 +261,99 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     res.json(courses);
   });
 
+  /* Lấy danh sách các Khóa học mẫu của Admin để gợi ý cho Giảng viên */
+  r.get('/courses/templates', (req, res) => {
+    const sets = rawSets();
+    const coursesMap = new Map();
+    for (const s of sets) {
+      const g = (s.group || '').trim();
+      if (!g) continue;
+      if (!coursesMap.has(g)) {
+        coursesMap.set(g, { name: g, sets: [] });
+      }
+      coursesMap.get(g).sets.push({ id: s.id, title: s.title, num: s.num, problemCount: s.problems.length, status: s.status });
+    }
+    const metaMap = getCoursesMeta();
+    const templates = [];
+    for (const [name, c] of coursesMap.entries()) {
+      const m = metaMap[name] || {};
+      if (m.isTemplate) {
+        templates.push({
+          name,
+          setCount: c.sets.length,
+          problemCount: c.sets.reduce((t, s) => t + s.problemCount, 0),
+          sets: c.sets,
+          meta: { ...m, isTemplate: true },
+        });
+      }
+    }
+    res.json(templates);
+  });
+
+  /* Nhân bản trọn gói 1 Khóa học mẫu (kèm toàn bộ các Khối bài tập) sang Giảng viên */
+  r.post('/courses/clone-template', (req, res) => {
+    const { templateName, newName, visibility = 'draft' } = req.body || {};
+    const cleanNewName = String(newName || '').trim().slice(0, 60);
+    if (!cleanNewName) return res.status(400).json({ error: 'Tên khóa học không được để trống' });
+    if (!templateName) return res.status(400).json({ error: 'Vui lòng chọn khóa học mẫu cần nhân bản' });
+
+    const metaMap = getCoursesMeta();
+    if (metaMap[cleanNewName]) {
+      return res.status(400).json({ error: 'Tên khóa học này đã tồn tại. Vui lòng chọn tên khác.' });
+    }
+
+    const templateMeta = metaMap[templateName];
+    if (!templateMeta || (!templateMeta.isTemplate && req.user?.role !== 'admin')) {
+      return res.status(404).json({ error: 'Không tìm thấy khóa học mẫu hợp lệ' });
+    }
+
+    const sets = rawSets();
+    const templateSets = sets.filter((s) => (s.group || '').trim() === templateName);
+    if (!templateSets.length) {
+      return res.status(404).json({ error: 'Khóa học mẫu không có khối bài tập nào để nhân bản' });
+    }
+
+    const teacherUsername = (req.user?.username || 'teacher').toLowerCase();
+    const tsKey = Date.now().toString(36);
+    const newSets = [];
+
+    templateSets.forEach((ts, idx) => {
+      // Tạo unique ID mới cho khối bài của giáo viên
+      const newSetId = `set_${teacherUsername}_${tsKey}_${idx + 1}`;
+      const cloned = {
+        ...ts,
+        id: newSetId,
+        group: cleanNewName,
+        ownerUsername: req.user?.username || 'teacher',
+        title: ts.title,
+        short: ts.short,
+        problems: Array.isArray(ts.problems) ? [...ts.problems] : [],
+        tags: Array.isArray(ts.tags) ? [...ts.tags] : [],
+        status: ts.status || 'open',
+      };
+      newSets.push(cloned);
+    });
+
+    sets.push(...newSets);
+    saveSets(sets);
+
+    metaMap[cleanNewName] = {
+      ...templateMeta,
+      ownerUsername: req.user?.username || 'teacher',
+      isTemplate: false,
+      visibility: ['public', 'unlisted', 'restricted', 'draft'].includes(visibility) ? visibility : 'draft',
+      allowUsers: [],
+    };
+    saveCoursesMeta(metaMap);
+
+    res.json({
+      ok: true,
+      name: cleanNewName,
+      clonedSetsCount: newSets.length,
+      meta: metaMap[cleanNewName],
+    });
+  });
+
   r.post('/courses', (req, res) => {
     const name = String(req.body?.name || '').trim().slice(0, 60);
     if (!name) return res.status(400).json({ error: 'Tên khóa học không được để trống' });
@@ -305,6 +398,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       highlights: Array.isArray(req.body?.highlights)
         ? req.body.highlights.map((h) => String(h).slice(0, 120)).filter(Boolean).slice(0, 6)
         : [],
+      isTemplate: req.user?.role === 'admin' ? Boolean(req.body?.isTemplate) : false,
     };
     saveCoursesMeta(metaMap);
 
@@ -377,6 +471,9 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       highlights: Array.isArray(req.body?.highlights)
         ? req.body.highlights.map((h) => String(h).slice(0, 120)).filter(Boolean).slice(0, 6)
         : (existingMeta.highlights || []),
+      isTemplate: req.user?.role === 'admin' && req.body?.isTemplate !== undefined
+        ? Boolean(req.body.isTemplate)
+        : Boolean(existingMeta.isTemplate),
     };
     saveCoursesMeta(metaMap);
 

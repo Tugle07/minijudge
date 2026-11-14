@@ -212,6 +212,11 @@ export async function render(ctx) {
                           ${esc(c.name)}
                         </button>
                         ${
+                          meta.isTemplate
+                            ? `<span class="chip-sm" style="font-size:10.5px;padding:1px 6px;border-radius:var(--r-xs);background:#8b5cf618;color:#8b5cf6;border:1px solid #8b5cf633;font-weight:700">🌟 Mẫu Admin</span>`
+                            : ''
+                        }
+                        ${
                           meta.badge
                             ? `<span class="chip-sm" style="font-size:10.5px;padding:1px 6px;border-radius:var(--r-xs);background:var(--bg3);color:var(--accent-text);border:1px solid var(--line2)">${esc(meta.badge)}</span>`
                             : ''
@@ -353,10 +358,8 @@ export async function render(ctx) {
 
     // Tạo mới
     if (t.closest('[data-new]')) {
-      openCourseEditor({
-        course: null,
+      openNewCourseChoiceModal({
         allSets,
-        initialTab: 'general',
         onSaved: () => load(),
       });
       return;
@@ -427,4 +430,193 @@ export async function render(ctx) {
   });
 
   load();
+}
+
+export async function openNewCourseChoiceModal({ allSets = [], onSaved = () => {} }) {
+  let templates = [];
+  try {
+    templates = await api('/api/admin/courses/templates');
+  } catch (err) {
+    templates = [];
+  }
+
+  // Nếu không có khóa mẫu nào, mở luôn editor tạo từ đầu
+  if (!Array.isArray(templates) || templates.length === 0) {
+    openCourseEditor({
+      course: null,
+      allSets,
+      initialTab: 'general',
+      onSaved,
+    });
+    return;
+  }
+
+  const wrap = document.createElement('div');
+  wrap.className = 'dialog-wrap';
+  wrap.style.cssText = `
+    position: fixed; inset: 0; z-index: 95;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+    display: grid; place-items: center; padding: 16px;
+  `;
+
+  wrap.innerHTML = `
+    <div class="dialog" role="dialog" aria-modal="true" style="width:min(680px, calc(100vw - 32px));max-height:88vh;overflow:hidden;display:flex;flex-direction:column;padding:24px;gap:18px;box-shadow:var(--shadow)">
+      
+      <!-- Header -->
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+        <div>
+          <div style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:0.04em">
+            <span>✨ Khởi tạo khóa học</span>
+          </div>
+          <h2 style="margin:4px 0 0 0;font-size:18px;font-weight:700;color:var(--fg);line-height:1.3">
+            Tạo Khóa Học & Lộ Trình Mới
+          </h2>
+          <div class="faint" style="font-size:13px;margin-top:2px">
+            Bạn có thể nhân bản nguyên vẹn lộ trình chuẩn do Admin chuẩn bị sẵn, hoặc tự tạo mới từ đầu.
+          </div>
+        </div>
+        <button type="button" class="btn-ghost" data-close style="width:30px;height:30px;padding:0;font-size:18px;display:grid;place-items:center;border-radius:var(--r-sm)">×</button>
+      </div>
+
+      <!-- Danh sách lựa chọn -->
+      <div style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-right:4px">
+        
+        <!-- Khối gợi ý Khóa học Mẫu của Admin -->
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="font-size:13px;font-weight:700;color:var(--fg);display:flex;align-items:center;gap:6px">
+            <span>📋 Nhân bản từ Lộ trình Mẫu của Admin (${templates.length} khóa có sẵn)</span>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px">
+            ${templates.map((t) => {
+              const meta = t.meta || {};
+              const defaultNewName = `${t.name} - Lớp của tôi`;
+              return `
+                <div style="padding:14px;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-md);display:flex;flex-direction:column;gap:10px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                    <div style="display:flex;align-items:center;gap:8px">
+                      <span class="chip-sm" style="font-weight:700;font-size:11px;background:#8b5cf618;color:#8b5cf6;border:1px solid #8b5cf633">
+                        ${esc(meta.badge || 'MẪU CHUẨN')}
+                      </span>
+                      <span style="font-size:14.5px;font-weight:700;color:var(--fg)">${esc(t.name)}</span>
+                      ${meta.tech ? `<span class="chip-sm mono" style="font-size:11px">${esc(meta.tech)}</span>` : ''}
+                    </div>
+                    <span style="font-size:12.5px;font-weight:600;color:var(--accent-text);background:var(--accent-soft);padding:2px 8px;border-radius:4px">
+                      📚 ${t.setCount} khối bài · ${t.problemCount} bài tập
+                    </span>
+                  </div>
+
+                  ${meta.sub ? `<div class="faint" style="font-size:12.5px;line-height:1.4">${esc(meta.sub)}</div>` : ''}
+
+                  <!-- Form nhân bản -->
+                  <div style="padding-top:10px;border-top:1px dashed var(--line2);display:flex;flex-direction:column;gap:8px">
+                    <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:flex-end">
+                      <div>
+                        <label style="font-size:12px;font-weight:600;color:var(--fg2);display:block;margin-bottom:4px">
+                          Đặt tên khóa học của bạn:
+                        </label>
+                        <input class="input font-mono" data-clone-name="${esc(t.name)}" value="${esc(defaultNewName)}" style="width:100%;height:32px;font-size:13px;padding:0 8px" />
+                      </div>
+                      <div>
+                        <label style="font-size:12px;font-weight:600;color:var(--fg2);display:block;margin-bottom:4px">
+                          Quyền ban đầu:
+                        </label>
+                        <select class="input" data-clone-vis="${esc(t.name)}" style="height:32px;font-size:12px;padding:0 8px">
+                          <option value="draft" selected>📝 Nháp</option>
+                          <option value="unlisted">🔗 Nội bộ</option>
+                          <option value="public">🌐 Công khai</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;margin-top:2px">
+                      <button type="button" class="btn-primary" data-do-clone="${esc(t.name)}" style="height:32px;padding:0 14px;font-size:12.5px;display:inline-flex;align-items:center;gap:6px">
+                        <span>📥 Nhân bản về Khóa của tôi</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div style="height:1px;background:var(--line);margin:4px 0"></div>
+
+        <!-- Khối tự tạo từ đầu -->
+        <div style="padding:14px;background:var(--bg);border:1px dashed var(--line2);border-radius:var(--r-md);display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div>
+            <div style="font-size:14px;font-weight:700;color:var(--fg)">➕ Tự tạo khóa học mới từ đầu (Khóa trống)</div>
+            <div class="faint" style="font-size:12.5px;margin-top:2px">Bắt đầu với một khóa học rỗng và tự thêm các khối bài tập theo ý muốn.</div>
+          </div>
+          <button type="button" class="btn-line" data-create-from-scratch style="padding:6px 14px;font-size:13px;font-weight:600;white-space:nowrap">
+            Tạo từ đầu ➔
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+  `;
+
+  const close = () => wrap.remove();
+
+  wrap.addEventListener('click', async (e) => {
+    const t = e.target;
+    if (t.closest('[data-close]') || t === wrap) {
+      close();
+      return;
+    }
+
+    // Tự tạo từ đầu
+    if (t.closest('[data-create-from-scratch]')) {
+      close();
+      openCourseEditor({
+        course: null,
+        allSets,
+        initialTab: 'general',
+        onSaved,
+      });
+      return;
+    }
+
+    // Nhân bản từ mẫu
+    const cloneBtn = t.closest('[data-do-clone]');
+    if (cloneBtn) {
+      const templateName = cloneBtn.dataset.doClone;
+      const nameInput = wrap.querySelector(`[data-clone-name="${CSS.escape(templateName)}"]`);
+      const visSelect = wrap.querySelector(`[data-clone-vis="${CSS.escape(templateName)}"]`);
+      const newName = (nameInput?.value || '').trim();
+      const visibility = visSelect?.value || 'draft';
+
+      if (!newName) {
+        toast('Vui lòng nhập tên khóa học của bạn', 'var(--wa)');
+        nameInput?.focus();
+        return;
+      }
+
+      cloneBtn.disabled = true;
+      cloneBtn.textContent = 'Đang nhân bản…';
+
+      try {
+        const res = await api('/api/admin/courses/clone-template', {
+          method: 'POST',
+          body: {
+            templateName,
+            newName,
+            visibility,
+          },
+        });
+        toast(`Đã nhân bản thành công khóa "${res.name}" với ${res.clonedSetsCount} khối bài!`);
+        close();
+        onSaved();
+      } catch (err) {
+        toast(err.message || 'Lỗi khi nhân bản khóa học', 'var(--wa)');
+        cloneBtn.disabled = false;
+        cloneBtn.textContent = '📥 Nhân bản về Khóa của tôi';
+      }
+    }
+  });
+
+  document.body.append(wrap);
 }

@@ -1152,11 +1152,11 @@ export async function render(ctx) {
   async function showNewAssignmentModal() {
     let sets = [];
     try {
-      sets = await api('/api/catalog');
+      sets = await api('/api/admin/sets');
     } catch {
-      sets = { sets: [] };
+      sets = [];
     }
-    const setList = sets.sets || [];
+    const setList = Array.isArray(sets) ? sets : (sets.sets || []);
 
     const overlay = document.createElement('div');
     overlay.className = 'overlay';

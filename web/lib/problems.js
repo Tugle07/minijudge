@@ -42,6 +42,9 @@ export function canAccessCourse(courseMeta, user, db) {
   if (!courseMeta) return true;
   if (user?.role === 'admin') return true;
 
+  // Khóa học mẫu của Admin: dành riêng cho Giảng viên nhân bản, ẩn khỏi học sinh
+  if (courseMeta.isTemplate) return false;
+
   const owner = (courseMeta.ownerUsername || 'tugle07').toLowerCase();
 
   // Nếu là Giảng viên: Chỉ xem khóa học của chính mình
@@ -79,6 +82,7 @@ export function canAccessCourse(courseMeta, user, db) {
 export function canListCourse(courseMeta, user, db) {
   if (!courseMeta) return true;
   if (user?.role === 'admin') return true;
+  if (courseMeta.isTemplate) return false;
   const vis = courseMeta.visibility || 'public';
   if (vis === 'draft' || vis === 'unlisted') return false;
   return canAccessCourse(courseMeta, user, db);
