@@ -473,8 +473,6 @@ export function createClassroomRouter(db, auth, classroomService, catalog) {
         isStudent = true;
       }
     }
-      isStudent = true;
-    }
 
     const assignments = db.prepare(`
       SELECT ca.*, ps.data as problem_set_data
