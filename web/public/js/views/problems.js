@@ -1,5 +1,5 @@
-import { api } from '../api.js?v=34';
-import { esc, SPINNER } from '../ui.js?v=34';
+import { api } from '../api.js?v=35';
+import { esc, SPINNER } from '../ui.js?v=35';
 
 const PAGE_SIZES = [30, 50, 100];
 const DIFFICULTIES = ['Dễ', 'Trung bình', 'Khó'];
