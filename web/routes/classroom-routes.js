@@ -93,12 +93,29 @@ export function createClassroomRouter(db, auth, classroomService, catalog) {
   // 3. Trạng thái kết nối Google
   router.get('/classroom/status', requireUser, (req, res) => {
     const row = db.prepare('SELECT email, updated_at, expires_at FROM google_tokens WHERE user_id = ?').get(req.user.id);
-    if (!row) return res.json({ connected: false });
+    
+    // Kiểm tra xem sinh viên có học lớp chính quy nào liên kết với Google Classroom không
+    const requiresGoogle = req.user.role === 'teacher' || req.user.role === 'admin'
+      ? true
+      : Boolean(db.prepare(`
+          SELECT 1 FROM classroom_students cs
+          JOIN classrooms c ON c.id = cs.classroom_id
+          WHERE cs.user_id = ?
+            AND (c.is_community = 0 OR c.is_community IS NULL)
+            AND (cs.status = 'approved' OR cs.status IS NULL)
+            AND c.google_course_id IS NOT NULL AND c.google_course_id != ''
+          LIMIT 1
+        `).get(req.user.id));
+
+    if (!row) {
+      return res.json({ connected: false, requiresGoogle });
+    }
     res.json({
       connected: true,
       email: row.email,
       updatedAt: row.updated_at,
-      expired: row.expires_at < Date.now()
+      expired: row.expires_at < Date.now(),
+      requiresGoogle,
     });
   });
 

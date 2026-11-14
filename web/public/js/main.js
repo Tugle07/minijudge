@@ -7,7 +7,7 @@ import * as contestsView from './views/contests.js?v=38';
 import * as homeView from './views/home.js?v=39';
 import * as problemsView from './views/problems.js?v=36';
 import * as problemView from './views/problem.js?v=36';
-import * as profileView from './views/profile.js?v=39';
+import * as profileView from './views/profile.js?v=40';
 import * as courseView from './views/course.js?v=36';
 import * as setView from './views/set.js?v=36';
 import * as classView from './views/class.js?v=36';
@@ -217,7 +217,7 @@ async function checkStudentClassroomPrompt() {
 
   try {
     const status = await api('/api/classroom/status');
-    if (status && status.connected) return;
+    if (!status || status.connected || !status.requiresGoogle) return;
 
     // Chỉ chặn khi đang ở trang đăng nhập hoặc phòng thi
     if (location.hash.startsWith('#/login') || location.hash.startsWith('#/contest')) return;

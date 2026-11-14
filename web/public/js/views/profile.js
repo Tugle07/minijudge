@@ -213,8 +213,10 @@ export async function render(ctx) {
     }
   }
 
-  const googleCard = googleStatus.connected
-    ? `
+  const showGoogleCard = Boolean(googleStatus.connected || googleStatus.requiresGoogle);
+  const googleCard = showGoogleCard
+    ? (googleStatus.connected
+        ? `
       <div style="background:color-mix(in oklch, var(--ac) 8%, transparent);border:1px solid color-mix(in oklch, var(--ac) 26%, transparent);border-radius:var(--r-md);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
         <div style="display:flex;align-items:center;gap:14px;min-width:0;flex:1">
           <div style="width:38px;height:38px;border-radius:10px;background:var(--bg3);border:1px solid var(--line2);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,0.15);flex-shrink:0">
@@ -245,7 +247,7 @@ export async function render(ctx) {
         </button>
       </div>
     `
-    : `
+        : `
       <div style="background:var(--bg3);border:1px dashed var(--line2);border-radius:var(--r-md);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
         <div style="display:flex;align-items:center;gap:14px;min-width:0;flex:1">
           <div style="width:38px;height:38px;border-radius:10px;background:var(--bg3);border:1px solid var(--line2);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,0.15);flex-shrink:0">
@@ -263,7 +265,7 @@ export async function render(ctx) {
           </div>
           <div style="min-width:0">
             <div style="font-weight:700;font-size:14.5px;color:var(--fg)">Chưa liên kết Google Classroom</div>
-            <div class="faint" style="font-size:12.5px;margin-top:2px">Liên kết tài khoản Google để hệ thống tự động nộp bài và đính kèm code minh chứng lên Google Classroom khi bạn làm xong bài tập.</div>
+            <div class="faint" style="font-size:12.5px;margin-top:2px">Lớp học của bạn yêu cầu liên kết tài khoản Google để tự động nộp bài và đính kèm code minh chứng lên Google Classroom.</div>
           </div>
         </div>
         <button class="btn-primary" data-connect-google-student style="background:#1a73e8;border:1px solid #1a73e8;color:#fff;font-size:13px;font-weight:600;height:34px;padding:0 16px;border-radius:var(--r-sm);white-space:nowrap;display:inline-flex;align-items:center;gap:8px;cursor:pointer;box-shadow:0 3px 10px rgba(26,115,232,0.3)">
@@ -271,7 +273,8 @@ export async function render(ctx) {
           <span>Kết nối Google Classroom</span>
         </button>
       </div>
-    `;
+    `)
+    : '';
 
   ctx.view.innerHTML = `
     <main class="page" style="max-width:1000px;gap:24px">
