@@ -6,6 +6,8 @@
 }
 .contest-card:hover { border-color: var(--fg3); }
 .contest-card.running { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.contest-card .btn { pointer-events: none; }
+.contest-card:hover .btn { background: var(--bg3); border-color: var(--fg3); }
 .btn.btn-go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .contest-card-top, .contest-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .contest-card-title { font-size: 18px; font-weight: 600; }

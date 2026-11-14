@@ -36,9 +36,9 @@ export async function render(ctx) {
       const [label, color] = PHASE[c.phase] || PHASE.ended;
       const when =
         c.phase === 'upcoming'
-          ? `Bắt đầu sau <b class="mono">${fmtCountdown(c.startAt - now)}</b>`
+          ? `Bắt đầu sau <b class="mono" data-countdown-start="${c.startAt}">${fmtCountdown(c.startAt - now)}</b>`
           : c.phase === 'running'
-            ? `Còn <b class="mono">${fmtCountdown(c.endAt - now)}</b>`
+            ? `Còn <b class="mono" data-countdown-end="${c.endAt}">${fmtCountdown(c.endAt - now)}</b>`
             : `Kết thúc lúc ${fmtTime(c.endAt)}`;
       const isAdmin = ctx.user?.role === 'admin';
       const cta = c.phase === 'running'
@@ -79,8 +79,51 @@ export async function render(ctx) {
     draw();
   }
   await load();
-  const tick = setInterval(draw, 1000);
-  const refresh = setInterval(() => load().catch(() => {}), 3000);
+
+  // Chỉ cập nhật văn bản đếm ngược mỗi giây, không vẽ lại toàn bộ DOM tránh nhấp nháy
+  function updateCountdowns() {
+    const now = Date.now() + offset;
+    let needsFullRedraw = false;
+
+    root.querySelectorAll('[data-countdown-start]').forEach((el) => {
+      const startAt = Number(el.dataset.countdownStart);
+      const diff = startAt - now;
+      if (diff <= 0) {
+        needsFullRedraw = true;
+      } else {
+        el.textContent = fmtCountdown(diff);
+      }
+    });
+
+    root.querySelectorAll('[data-countdown-end]').forEach((el) => {
+      const endAt = Number(el.dataset.countdownEnd);
+      const diff = endAt - now;
+      if (diff <= 0) {
+        needsFullRedraw = true;
+      } else {
+        el.textContent = fmtCountdown(diff);
+      }
+    });
+
+    if (needsFullRedraw) {
+      load().catch(() => {});
+    }
+  }
+
+  const tick = setInterval(updateCountdowns, 1000);
+  const refresh = setInterval(async () => {
+    try {
+      const fresh = await api('/api/contests');
+      const oldKeys = data?.contests?.map((c) => `${c.id}:${c.phase}:${c.allowed}:${c.finished}:${c.canSeeBoard}`).join('|');
+      const newKeys = fresh?.contests?.map((c) => `${c.id}:${c.phase}:${c.allowed}:${c.finished}:${c.canSeeBoard}`).join('|');
+      if (oldKeys !== newKeys) {
+        data = fresh;
+        offset = data.now - Date.now();
+        draw();
+      }
+    } catch {}
+  }, 4000);
+
   return () => {
     clearInterval(tick);
     clearInterval(refresh);
