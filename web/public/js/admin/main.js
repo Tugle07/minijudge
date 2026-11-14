@@ -7,7 +7,7 @@ import * as coursesPage from './courses.js?v=39';
 import * as dashPage from './dash.js';
 import * as probsPage from './probs.js';
 import * as setsPage from './sets.js';
-import * as settingsPage from './settings.js';
+import * as settingsPage from './settings.js?v=41';
 import * as subsPage from './subs.js';
 import * as usersPage from './users.js';
 
