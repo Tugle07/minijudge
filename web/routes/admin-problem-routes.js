@@ -95,6 +95,7 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
           submissions: subs.get(p.id) || 0,
           acRate: s && s.tried ? Math.round((s.solved / s.tried) * 100) : 0,
           sets: catalog.sets.filter((x) => x.problems.includes(p.id)).map((x) => ({ id: x.id, short: x.short })),
+          isLibrary: Boolean(p.isLibrary),
         };
       }),
     );
@@ -149,6 +150,7 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
           ON CONFLICT(id) DO UPDATE SET is_library = excluded.is_library, updated_at = excluded.updated_at
         `).run(id, nextState, Date.now());
       }
+      catalog.reload();
       return res.json({ ok: true, count: ids.length });
     }
 
@@ -456,6 +458,7 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
       ON CONFLICT(id) DO UPDATE SET is_library = excluded.is_library, updated_at = excluded.updated_at
     `).run(p.id, nextState, Date.now());
 
+    catalog.reload();
     res.json({ ok: true, isLibrary: Boolean(nextState) });
   });
 

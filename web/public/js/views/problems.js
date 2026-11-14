@@ -1,5 +1,5 @@
-import { api } from '../api.js?v=35';
-import { esc, SPINNER } from '../ui.js?v=35';
+import { api } from '../api.js?v=36';
+import { esc, SPINNER } from '../ui.js?v=36';
 
 const PAGE_SIZES = [30, 50, 100];
 const DIFFICULTIES = ['Dễ', 'Trung bình', 'Khó'];
@@ -53,7 +53,7 @@ function applyFilters() {
   const q = norm(state.query);
   state.filtered = sortProblems(
     state.all.filter((p) => {
-      const haystack = [p.id, p.title, ...(p.tags || []), ...(p.courses || [])].map(norm).join(' ');
+      const haystack = [p.id, p.title, ...(p.tags || []), ...(p.courses || []), p.isLibrary ? 'thư viện library' : ''].map(norm).join(' ');
       return (
         (!q || haystack.includes(q)) &&
         (!state.course || (p.courses || []).includes(state.course)) &&
@@ -94,8 +94,8 @@ function renderToolbar() {
   const courses = uniqueValues('courses');
   const tags = uniqueValues('tags');
   return `<section class="probset-toolbar" aria-label="Bộ lọc bài tập">
-    <label class="probset-search"><span class="probset-search-icon">⌕</span><input data-search type="search" value="${esc(state.query)}" placeholder="Tìm mã bài, tên bài, chủ đề…" autocomplete="off"><kbd>/</kbd></label>
-    ${selectMarkup('course', 'Khóa học', courses, state.course, 'Tất cả khóa học')}
+    <label class="probset-search"><span class="probset-search-icon">⌕</span><input data-search type="search" value="${esc(state.query)}" placeholder="Tìm mã bài, tên bài, chủ đề, thư viện…" autocomplete="off"><kbd>/</kbd></label>
+    ${selectMarkup('course', 'Khóa học', courses, state.course, 'Tất cả bài tập')}
     ${selectMarkup('difficulty', 'Độ khó', DIFFICULTIES, state.difficulty, 'Mọi độ khó')}
     ${selectMarkup('status', 'Trạng thái', ['ac', 'tried'], state.status, 'Mọi trạng thái')}
     <label class="probset-check"><input type="checkbox" data-hide ${state.hideSolved ? 'checked' : ''}><span>Ẩn bài đã giải</span></label>
@@ -120,7 +120,14 @@ function renderTable() {
           .map(
             (p) => `<tr>
     <td>${statusMarkup(p.my)}</td><td><a class="probset-id" href="#/problem/${encodeURIComponent(p.id)}${p.setId ? `?set=${encodeURIComponent(p.setId)}` : ''}">${esc(p.id)}</a></td>
-    <td><a class="probset-title" href="#/problem/${encodeURIComponent(p.id)}${p.setId ? `?set=${encodeURIComponent(p.setId)}` : ''}">${esc(p.title)}</a><div class="probset-tags">${(p.tags || []).map((t) => `<span>${esc(t)}</span>`).join('<i>·</i>')}</div></td>
+    <td>
+      <a class="probset-title" href="#/problem/${encodeURIComponent(p.id)}${p.setId ? `?set=${encodeURIComponent(p.setId)}` : ''}">${esc(p.title)}</a>
+      <div class="probset-tags">
+        ${p.isLibrary ? '<span class="probset-badge-lib">🏛️ Thư viện</span>' : ''}
+        ${(p.courses || []).filter(c => c !== 'Thư viện đề').map(c => `<span class="probset-badge-course">${esc(c)}</span>`).join('')}
+        ${(p.tags || []).map((t) => `<span>${esc(t)}</span>`).join('<i>·</i>')}
+      </div>
+    </td>
     <td>${difficultyMarkup(p.difficulty)}</td><td><span class="probset-solved">👤 ${Number(p.solved || 0).toLocaleString('vi-VN')}</span><small>${Number(p.acRate || 0)}% AC</small></td>
     <td><a class="probset-action" href="#/problem/${encodeURIComponent(p.id)}${p.setId ? `?set=${encodeURIComponent(p.setId)}` : ''}">Làm bài <span>→</span></a></td>
   </tr>`

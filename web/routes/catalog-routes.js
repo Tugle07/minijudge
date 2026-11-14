@@ -128,6 +128,9 @@ export function catalogRoutes({ db, catalog, stats, auth, settings }) {
     const list = accessibleProblems.map((p) => {
       const parentSets = catalog.sets.filter((s) => s.problems.includes(p.id) && catalog.canAccessSet(s, req.user, coursesMeta));
       const courses = [...new Set(parentSets.map((s) => (s.group || '').trim()).filter(Boolean))];
+      if (p.isLibrary && !courses.includes('Thư viện đề')) {
+        courses.push('Thư viện đề');
+      }
       const setTitles = parentSets.map((s) => s.title || s.short);
 
       let rawTags = [];
@@ -159,6 +162,7 @@ export function catalogRoutes({ db, catalog, stats, auth, settings }) {
         solved: n,
         acRate: classSize ? Math.round((n / classSize) * 100) : 0,
         my: mine.get(p.id) || '',
+        isLibrary: Boolean(p.isLibrary),
       };
     });
 

@@ -87,6 +87,20 @@ export function canListCourse(courseMeta, user, db) {
 export function canAccessSet(s, user, coursesMeta, db) {
   if (!s) return false;
   if (user?.role === 'admin') return true;
+
+  // Kiểm tra nếu khối bài này được giao trực tiếp cho lớp mà sinh viên đang học
+  if (db && user?.id) {
+    try {
+      const assignedToClass = db.prepare(`
+        SELECT 1 FROM classroom_assignments ca
+        JOIN classroom_students cs ON cs.classroom_id = ca.classroom_id
+        WHERE ca.problem_set_id = ? AND cs.user_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+        LIMIT 1
+      `).get(s.id, user.id);
+      if (assignedToClass) return true;
+    } catch {}
+  }
+
   if (s.group && coursesMeta && coursesMeta[s.group]) {
     if (!canAccessCourse(coursesMeta[s.group], user, db)) return false;
   } else {
@@ -133,6 +147,11 @@ export function canAccessProblem(p, user, catalog, coursesMeta, db) {
   const vis = p.visibility || (p.status === 'pub' ? 'public' : 'draft');
   if (vis === 'draft') return false;
   if (vis === 'restricted') return isUserAllowed(p.allowUsers, user);
+
+  // 1. Nếu bài tập thuộc Thư viện đề chung của Admin -> Cho phép truy cập
+  if (p.isLibrary) return true;
+
+  // 2. Nếu bài tập thuộc các lớp/khối mà sinh viên được truy cập
   if (catalog && catalog.sets) {
     const parentSets = catalog.sets.filter((s) => s.problems.includes(p.id));
     if (parentSets.length > 0) {
@@ -241,7 +260,7 @@ function normalizeSet(s, i) {
 export function createCatalog({ db, repoDir, customDir }) {
   const catalog = { problems: [], problemMap: new Map(), sets: [], setMap: new Map(), repoDir, customDir };
   const listSets = db.prepare('SELECT data FROM problem_sets ORDER BY position, id');
-  const listMeta = db.prepare('SELECT id, status, visibility, allow_users, tags, solution, subtasks FROM problem_meta');
+  const listMeta = db.prepare('SELECT id, status, visibility, allow_users, tags, solution, subtasks, is_library FROM problem_meta');
 
   /* Khối mới thêm vào sets.json (qua git) được nạp vào DB đúng một lần; khối Admin đã xóa không bị nạp lại. */
   const seed = JSON.parse(readIfExists(path.join(repoDir, 'sets.json')) || '[]');
@@ -283,6 +302,7 @@ export function createCatalog({ db, repoDir, customDir }) {
         status: m?.status ?? (visibility === 'draft' ? 'draft' : 'pub'),
         visibility,
         allowUsers,
+        isLibrary: m?.is_library === 1,
         tags: m?.tags ?? '',
         solution: m?.solution ?? '',
         subtasks: custom || p.fileSubtasks || defaultSubtasks(p.tests),

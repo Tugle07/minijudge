@@ -103,6 +103,8 @@ export async function render(ctx) {
         if (p.status === 'deleted') return false;
       } else if (f.status === 'deleted') {
         if (p.status !== 'deleted') return false;
+      } else if (f.status === 'library') {
+        if (p.status === 'deleted' || !p.isLibrary) return false;
       } else {
         if (p.status === 'deleted') return false;
         const v = p.visibility || (p.status === 'pub' ? 'public' : 'draft');
