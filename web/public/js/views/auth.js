@@ -89,9 +89,10 @@ export async function render(ctx) {
 
             <form class="form" novalidate>
               <div class="form-control" data-field="user">
-                <input class="input ${state.errors.user && isLogin ? 'err' : ''}" name="user" value="${esc(state.form.user)}" required placeholder=" " autocomplete="username" ${!isHero ? 'autofocus' : ''} />
-                <label class="floating-label">${waveSpans('Tên đăng nhập')}</label>
-                <fieldset class="notch-box" aria-hidden="true"><legend><span>Tên đăng nhập</span></legend></fieldset>
+                <label class="form-label">${waveSpans('Tên đăng nhập')}</label>
+                <div class="input-wrap">
+                  <input class="input ${state.errors.user && isLogin ? 'err' : ''}" name="user" value="${esc(state.form.user)}" required placeholder="vd: tuxstudy" autocomplete="username" ${!isHero ? 'autofocus' : ''} />
+                </div>
                 <div class="field-rules user-rules">
                   <span class="rule-chip" data-rule="len"><span class="rule-icon">•</span> 3–24 ký tự</span>
                   <span class="rule-chip" data-rule="chars"><span class="rule-icon">•</span> Chữ không dấu, số, _</span>
@@ -101,10 +102,11 @@ export async function render(ctx) {
               </div>
 
               <div class="form-control" data-field="pw">
-                <input class="input ${state.errors.pw && isLogin ? 'err' : ''}" type="${pwType}" name="pw" value="${esc(state.form.pw)}" required placeholder=" " autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
-                <label class="floating-label">${waveSpans('Mật khẩu')}</label>
-                <fieldset class="notch-box" aria-hidden="true"><legend><span>Mật khẩu</span></legend></fieldset>
-                <button type="button" class="pw-toggle" data-pw aria-label="Ẩn/hiện mật khẩu">${state.showPw ? 'Ẩn' : 'Hiện'}</button>
+                <label class="form-label">${waveSpans('Mật khẩu')}</label>
+                <div class="input-wrap">
+                  <input class="input ${state.errors.pw && isLogin ? 'err' : ''}" type="${pwType}" name="pw" value="${esc(state.form.pw)}" required placeholder="••••••••" autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
+                  <button type="button" class="pw-toggle" data-pw aria-label="Ẩn/hiện mật khẩu">${state.showPw ? 'Ẩn' : 'Hiện'}</button>
+                </div>
                 <div class="field-rules pw-rules">
                   <div class="pw-meter"><div class="pw-meter-bar"></div></div>
                   <div class="pw-rules-grid">
@@ -120,9 +122,10 @@ export async function render(ctx) {
 
               <div class="register-only">
                 <div class="form-control" data-field="pw2">
-                  <input class="input ${state.errors.pw2 && isLogin ? 'err' : ''}" type="${pwType}" name="pw2" value="${esc(state.form.pw2)}" placeholder=" " autocomplete="new-password" />
-                  <label class="floating-label">${waveSpans('Nhập lại mật khẩu')}</label>
-                  <fieldset class="notch-box" aria-hidden="true"><legend><span>Nhập lại mật khẩu</span></legend></fieldset>
+                  <label class="form-label">${waveSpans('Nhập lại mật khẩu')}</label>
+                  <div class="input-wrap">
+                    <input class="input ${state.errors.pw2 && isLogin ? 'err' : ''}" type="${pwType}" name="pw2" value="${esc(state.form.pw2)}" placeholder="••••••••" autocomplete="new-password" />
+                  </div>
                   <div class="field-rules pw2-rules">
                     <span class="rule-chip" data-rule="match"><span class="rule-icon">•</span> <span class="rule-text">Trùng khớp với mật khẩu trên</span></span>
                   </div>
@@ -130,10 +133,14 @@ export async function render(ctx) {
                 </div>
 
                 <div class="form-control" data-field="code">
-                  <input class="input code ${state.errors.code ? 'err' : ''}" name="code" value="${esc(state.form.code)}" placeholder=" " autocomplete="off" />
-                  <label class="floating-label">${waveSpans('Mã giới thiệu')}</label>
-                  <fieldset class="notch-box" aria-hidden="true"><legend><span>Mã giới thiệu</span></legend></fieldset>
-                  ${state.errors.code ? `<span class="err-text">${esc(state.errors.code)}</span>` : '<span class="help-text">Không bắt buộc (để trống nếu học tự do)</span>'}
+                  <div class="label-row">
+                    <label class="form-label">${waveSpans('Mã giới thiệu')}</label>
+                    <span class="label-opt">Không bắt buộc</span>
+                  </div>
+                  <div class="input-wrap">
+                    <input class="input code ${state.errors.code ? 'err' : ''}" name="code" value="${esc(state.form.code)}" placeholder="vd: TUX2025" autocomplete="off" />
+                  </div>
+                  ${state.errors.code ? `<span class="err-text">${esc(state.errors.code)}</span>` : '<span class="help-text">Để trống nếu học tự do</span>'}
                 </div>
               </div>
 

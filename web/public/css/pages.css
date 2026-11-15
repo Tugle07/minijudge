@@ -71,12 +71,15 @@
   pointer-events: none;
 }
 
-/* HERO CANVAS: Luôn khóa cứng tỷ lệ chuẩn 16:9 của bức tranh (Bất biến trên mọi thiết bị) */
+/* HERO CANVAS:
+   - Trên Desktop/Landscape: Khóa cứng tỷ lệ chuẩn 16:9 của góc nhìn thứ nhất toàn cảnh bàn làm việc (Desk, curved monitor, books, keyboard, window, poster).
+   - Trên Mobile/Portrait: Tràn viền 100% màn hình dọc (cover), canh giữa monitor & bàn phím ở nửa dưới, giữ khoảng không gian ambient tối ở trên cho tiêu đề và nút bấm (KHÔNG khoảng đen letterbox, KHÔNG đè lên màn hình).
+*/
 .hero-canvas {
   position: relative;
   width: min(100vw, calc(100dvh * 16 / 9));
   height: min(100dvh, calc(100vw * 9 / 16));
-  background-image: url('../img/hero-bg.jpg?v=110');
+  background-image: url('../img/hero-bg.jpg?v=111');
   background-size: 100% 100%;
   background-position: center center;
   background-repeat: no-repeat;
@@ -87,6 +90,49 @@
   justify-content: flex-start;
   z-index: 6;
   container-type: size;
+}
+
+@media (max-width: 768px), (orientation: portrait) {
+  .hero-container {
+    background: #030712;
+  }
+  .hero-container::before {
+    display: none;
+  }
+  .hero-canvas {
+    width: 100vw;
+    height: 100dvh;
+    background-size: cover;
+    background-position: center 72%;
+    box-shadow: none;
+  }
+  .hero-content {
+    top: max(32px, 6dvh) !important;
+    width: calc(100% - 32px) !important;
+    max-width: 420px !important;
+    gap: 8px !important;
+  }
+  .hero-brand {
+    font-size: clamp(30px, 8.5vw, 40px) !important;
+  }
+  .hero-slogan {
+    font-size: clamp(14px, 4vw, 16.5px) !important;
+  }
+  .hero-subtag {
+    font-size: clamp(11.5px, 3.2vw, 13px) !important;
+  }
+  .btn-start {
+    padding: 10px 32px !important;
+    font-size: 14.5px !important;
+    margin-top: 4px !important;
+  }
+  .hero-btn-caption {
+    font-size: 11.5px !important;
+  }
+  .hero-canvas-footer {
+    bottom: 12px !important;
+    font-size: 10.5px !important;
+  }
 }
 
 /* Cụm tiêu đề & nút bấm: Cố định 3.5% từ mép trên canvas */
@@ -255,6 +301,22 @@
   width: 110px; height: 65px;
   background: radial-gradient(circle, rgba(56, 189, 248, 0.45) 0%, rgba(255, 255, 255, 0.2) 25%, transparent 70%);
   filter: blur(14px); pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .auth-box {
+    width: calc(100% - 24px);
+    max-width: 400px;
+    padding: 28px 20px;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 22px;
+    gap: 16px;
+  }
+  .auth-box h2 {
+    font-size: 26px;
+  }
 }
 
 .auth-box-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
@@ -469,164 +531,128 @@
 }
 .auth-box .alert b { color: #f87171; }
 
-.auth-box .form { display: flex; flex-direction: column; gap: 22px; margin-top: 16px; }
+.auth-box .form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 14px;
+}
 
-/* Form Control với Floating Wave Labels & Native Transparent Notched Border */
+/* Form Control Hiện Đại: Label Độc Lập Bên Trên, Viền Ô Nhập Độc Lập Hoàn Toàn (Tuyệt đối không đè viền / không cắt viền) */
 .auth-box .form-control {
+  display: flex;
+  flex-direction: column;
   position: relative;
   width: 100%;
 }
+
+.auth-box .form-control .label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.auth-box .form-control .form-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  user-select: none;
+  transition: color 0.2s ease, text-shadow 0.2s ease;
+}
+
+.auth-box .form-control .form-label span {
+  display: inline-block;
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease;
+}
+
+.auth-box .form-control .label-opt {
+  font-size: 11.5px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* Khi focus vào ô nhập: Nhãn phát sáng cyan hiện đại và nảy nhẹ */
+.auth-box .form-control:focus-within .form-label {
+  color: #38bdf8;
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+}
+.auth-box .form-control:focus-within .form-label span {
+  transform: translateY(-1px);
+}
+
+.auth-box .form-control .input-wrap {
+  position: relative;
+  width: 100%;
+}
+
 .auth-box .form-control .input {
   width: 100%;
-  height: 52px;
-  padding: 4px 16px 0;
-  border-radius: 16px;
-  background: rgba(6, 10, 18, 0.6);
-  border: none;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: rgba(8, 13, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
   color: #ffffff;
   font-family: inherit;
   font-size: 14.5px;
   outline: none;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
-  transition: background 0.25s ease;
-}
-.auth-box .form-control .input:focus {
-  background: rgba(10, 16, 28, 0.85);
-}
-
-/* Khung viền khuyết bằng fieldset (MUI Material Pattern - 100% trong suốt, không có màu đen nền) */
-.auth-box .form-control .notch-box {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 52px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 16px;
-  pointer-events: none;
-  margin: 0;
-  padding: 0 10px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.25);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
   box-sizing: border-box;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
-}
-.auth-box .form-control .notch-box legend {
-  float: none;
-  width: auto;
-  max-width: 0.01px;
-  overflow: hidden;
-  padding: 0;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  visibility: hidden;
-  white-space: nowrap;
-  transition: max-width 0.2s cubic-bezier(0, 0, 0.2, 1);
-}
-.auth-box .form-control .notch-box legend span {
-  padding: 0 4px;
-  display: inline-block;
 }
 
-/* Nhãn ở trạng thái nghỉ: nằm bên trong ô nhập (HOÀN TOÀN TRONG SUỐT) */
-.auth-box .form-control label.floating-label {
-  position: absolute;
-  top: 17px;
-  left: 14px;
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-  z-index: 4;
-  padding: 0 4px;
-  background: transparent !important;
-  line-height: 16px;
-  transition: top 0.24s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.auth-box .form-control label.floating-label span {
-  display: inline-block;
+.auth-box .form-control .input::placeholder {
+  color: #475569;
   font-size: 13.5px;
-  color: #94a3b8;
-  min-width: 4px;
-  transition: transform 0.28s cubic-bezier(0.68, -0.55, 0.265, 1.55), color 0.22s ease, font-size 0.22s ease, text-shadow 0.22s ease;
-  transform-origin: center bottom;
 }
 
-/* KHI FOCUS HOẶC KHI ĐÃ CÓ KÝ TỰ:
-   - Viền khung tự động cắt khuyết tự nhiên bằng native legend
-   - Nhãn nằm rõ rệt ở TẦNG TRÊN (top: -10px) với bóng đổ xuống (text-shadow: 0 2px 6px...)
-   - ĐỔ BÓNG DƯỚI (DOWNWARD GLOW & SHADOW) dồn ánh sáng xanh xuống phía dưới khung nhập */
-.auth-box .form-control .input:focus ~ .notch-box {
+.auth-box .form-control .input:focus {
+  background: rgba(12, 20, 36, 0.9);
   border-color: #38bdf8;
   box-shadow: 
-    0 16px 32px -4px rgba(56, 189, 248, 0.45),
-    0 8px 16px -2px rgba(37, 99, 235, 0.35),
-    0 4px 10px rgba(0, 0, 0, 0.5);
-}
-.auth-box .form-control .input:focus ~ .notch-box legend,
-.auth-box .form-control .input:not(:placeholder-shown) ~ .notch-box legend {
-  max-width: 100%;
-  padding: 0 4px;
-}
-.auth-box .form-control .input:focus ~ label.floating-label,
-.auth-box .form-control .input:not(:placeholder-shown) ~ label.floating-label {
-  top: -10px;
-  background: transparent !important;
-}
-.auth-box .form-control .input:focus ~ label.floating-label span,
-.auth-box .form-control .input:not(:placeholder-shown) ~ label.floating-label span {
-  color: #38bdf8;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  transform: translateY(-1px);
-  text-shadow: 
-    0 2px 6px rgba(0, 0, 0, 0.95),
-    0 0 12px rgba(56, 189, 248, 0.6);
+    0 0 0 3px rgba(56, 189, 248, 0.2),
+    0 8px 24px -4px rgba(56, 189, 248, 0.4),
+    inset 0 2px 4px rgba(0, 0, 0, 0.4);
 }
 
-/* Khi đã nhập xong và blur ra ngoài: nhãn vẫn ở tầng trên, bóng đổ 3D nhẹ nhàng */
-.auth-box .form-control .input:not(:focus):not(:placeholder-shown) ~ label.floating-label span {
-  color: #7dd3fc;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.9);
-  transform: none;
+.auth-box .form-control .input.err {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25), inset 0 2px 4px rgba(0, 0, 0, 0.4) !important;
 }
 
-/* Khi có lỗi validate */
-.auth-box .form-control .input.err ~ .notch-box {
-  border-color: #ef4444;
-  box-shadow: 
-    0 16px 32px -4px rgba(239, 68, 68, 0.4),
-    0 8px 16px -2px rgba(185, 28, 28, 0.3),
-    0 4px 10px rgba(0, 0, 0, 0.5);
-}
-.auth-box .form-control .input.err ~ label.floating-label span {
+.auth-box .form-control:has(.input.err) .form-label {
   color: #f87171 !important;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 10px rgba(239, 68, 68, 0.6) !important;
 }
 
 .auth-box .form-control .pw-toggle {
   position: absolute;
-  right: 12px;
-  top: 11px;
-  height: 30px;
-  padding: 0 10px;
-  border: 0;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 8px;
-  background: transparent;
   color: #94a3b8;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  padding: 4px 10px;
   cursor: pointer;
-  transition: color 0.15s;
-  z-index: 2;
+  transition: all 0.2s ease;
 }
 .auth-box .form-control .pw-toggle:hover {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.4);
   color: #38bdf8;
+}
+
+.auth-box .form-control .input[name="pw"],
+.auth-box .form-control .input[name="pw2"] {
+  padding-right: 68px;
 }
 
 .auth-box .form-control .err-text {
