@@ -161,7 +161,7 @@
 .auth-box .form-control .input {
   width: 100%;
   height: 52px;
-  padding: 0 16px;
+  padding: 4px 16px 0;
   border-radius: 16px;
   background: rgba(6, 10, 18, 0.6);
   border: none;
@@ -190,6 +190,7 @@
   margin: 0;
   padding: 0 10px;
   box-sizing: border-box;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 .auth-box .form-control .notch-box legend {
@@ -236,11 +237,14 @@
 
 /* KHI FOCUS HOẶC KHI ĐÃ CÓ KÝ TỰ:
    - Viền khung tự động cắt khuyết tự nhiên bằng native legend
-   - Nhãn nằm chính giữa viền trên (top: -8px), HOÀN TOÀN TRONG SUỐT (KHÔNG HỀ CÓ MÀU ĐEN NỀN)
-   - Từng ký tự nảy hiệu ứng sóng wave và phát sáng xanh */
+   - Nhãn nằm rõ rệt ở TẦNG TRÊN (top: -10px) với bóng đổ xuống (text-shadow: 0 2px 6px...)
+   - ĐỔ BÓNG DƯỚI (DOWNWARD GLOW & SHADOW) dồn ánh sáng xanh xuống phía dưới khung nhập */
 .auth-box .form-control .input:focus ~ .notch-box {
   border-color: #38bdf8;
-  box-shadow: 0 0 20px rgba(56, 189, 248, 0.4), inset 0 2px 4px rgba(0, 0, 0, 0.2);
+  box-shadow: 
+    0 16px 32px -4px rgba(56, 189, 248, 0.45),
+    0 8px 16px -2px rgba(37, 99, 235, 0.35),
+    0 4px 10px rgba(0, 0, 0, 0.5);
 }
 .auth-box .form-control .input:focus ~ .notch-box legend,
 .auth-box .form-control .input:not(:placeholder-shown) ~ .notch-box legend {
@@ -249,7 +253,7 @@
 }
 .auth-box .form-control .input:focus ~ label.floating-label,
 .auth-box .form-control .input:not(:placeholder-shown) ~ label.floating-label {
-  top: -8px;
+  top: -10px;
   background: transparent !important;
 }
 .auth-box .form-control .input:focus ~ label.floating-label span,
@@ -257,26 +261,34 @@
   color: #38bdf8;
   font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0.02em;
   transform: translateY(-1px);
-  text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+  text-shadow: 
+    0 2px 6px rgba(0, 0, 0, 0.95),
+    0 0 12px rgba(56, 189, 248, 0.6);
 }
 
-/* Khi đã nhập xong và blur ra ngoài: */
+/* Khi đã nhập xong và blur ra ngoài: nhãn vẫn ở tầng trên, bóng đổ 3D nhẹ nhàng */
 .auth-box .form-control .input:not(:focus):not(:placeholder-shown) ~ label.floating-label span {
   color: #7dd3fc;
   font-size: 12px;
   font-weight: 600;
-  text-shadow: none;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.9);
   transform: none;
 }
 
 /* Khi có lỗi validate */
 .auth-box .form-control .input.err ~ .notch-box {
   border-color: #ef4444;
+  box-shadow: 
+    0 16px 32px -4px rgba(239, 68, 68, 0.4),
+    0 8px 16px -2px rgba(185, 28, 28, 0.3),
+    0 4px 10px rgba(0, 0, 0, 0.5);
 }
 .auth-box .form-control .input.err ~ label.floating-label span {
   color: #f87171 !important;
-  text-shadow: 0 0 10px rgba(239, 68, 68, 0.5) !important;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 10px rgba(239, 68, 68, 0.6) !important;
 }
 
 .auth-box .form-control .pw-toggle {
