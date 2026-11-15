@@ -1,5 +1,5 @@
 import { api } from '../api.js?v=31';
-import { esc, SPINNER, themeButton } from '../ui.js?v=31';
+import { esc, SPINNER } from '../ui.js?v=31';
 
 function waveSpans(text) {
   return text
@@ -11,7 +11,18 @@ function waveSpans(text) {
 export async function render(ctx) {
   const { allowRegister } = await api('/api/config');
   const initialTab = (ctx.page === 'register' || location.hash.includes('register')) && allowRegister ? 'register' : 'login';
-  const state = { tab: initialTab, showPw: false, loading: false, errors: {}, general: '', form: { user: '', pw: '', pw2: '', code: '' } };
+  const hasAuthTrigger = ctx.query?.get('error') || ctx.query?.get('form') === '1' || location.hash.includes('register');
+  const initialViewMode = hasAuthTrigger ? 'auth' : 'hero';
+
+  const state = {
+    viewMode: initialViewMode, // 'hero' | 'auth'
+    tab: initialTab,
+    showPw: false,
+    loading: false,
+    errors: {},
+    general: '',
+    form: { user: '', pw: '', pw2: '', code: '' }
+  };
 
   const queryErr = ctx.query?.get('error');
   if (queryErr) state.general = queryErr;
@@ -19,18 +30,46 @@ export async function render(ctx) {
   function draw() {
     const isLogin = state.tab === 'login';
     const pwType = state.showPw ? 'text' : 'password';
+    const isHero = state.viewMode === 'hero';
+
     ctx.view.innerHTML = `
-      <div class="auth">
+      <div class="auth" data-mode="${state.viewMode}">
         <header class="auth-topbar">
           <div class="brand">
             <span class="logo-mark" aria-hidden="true">⚡</span>
             <span class="logo-text">MiniJudge</span>
           </div>
-          ${themeButton()}
         </header>
 
-        <main class="auth-center">
-          <div class="auth-box" data-tab="${state.tab}">
+        <main class="auth-center" id="authCenter">
+          <!-- MÀN HÌNH 1: BỨC TRANH GIỚI THIỆU TOÀN MÀN HÌNH (HERO POSTER SHOWCASE) -->
+          <div class="hero-container ${isHero ? '' : 'hidden-state'}" id="hero">
+            <div class="hero-content">
+              <!-- Brand Display Title: Mini in white, Judge in electric cyan -->
+              <div class="hero-brand-wrap">
+                <h1 class="hero-brand">
+                  <span class="brand-mini">Mini</span><span class="brand-judge">Judge</span>
+                </h1>
+              </div>
+
+              <!-- Headings -->
+              <div class="hero-headings">
+                <h2 class="hero-slogan">Rèn luyện tư duy, chinh phục giải thuật</h2>
+                <p class="hero-subtag">Hệ thống chấm code tự động &amp; luyện tập trực tuyến</p>
+              </div>
+
+              <!-- CTA Button & Caption -->
+              <div class="hero-cta-group">
+                <button class="btn-start" id="btnStart" type="button">
+                  Bắt đầu ngay
+                </button>
+                <span class="hero-btn-caption">Đăng nhập để bắt đầu luyện tập</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- MÀN HÌNH 2: AUTH CARD MỞ RỘNG (CLICK NGOÀI SẼ QUAY LẠI) -->
+          <div class="auth-box ${isHero ? 'hidden-state' : ''}" id="authBox" data-tab="${state.tab}">
             <div class="auth-box-head">
               <div class="squircle-icon"><span class="logo-mark" aria-hidden="true"></span></div>
               <h2>${isLogin ? 'Đăng nhập' : 'Đăng ký tài khoản'}</h2>
@@ -50,30 +89,48 @@ export async function render(ctx) {
             ${state.general ? `<div class="alert" role="alert"><b>!</b><span>${esc(state.general)}</span></div>` : ''}
 
             <form class="form" novalidate>
-              <div class="form-control">
-                <input class="input ${state.errors.user ? 'err' : ''}" name="user" value="${esc(state.form.user)}" required placeholder=" " autocomplete="username" autofocus />
+              <div class="form-control" data-field="user">
+                <input class="input ${state.errors.user && isLogin ? 'err' : ''}" name="user" value="${esc(state.form.user)}" required placeholder=" " autocomplete="username" ${!isHero ? 'autofocus' : ''} />
                 <label class="floating-label">${waveSpans('Tên đăng nhập')}</label>
                 <fieldset class="notch-box" aria-hidden="true"><legend><span>Tên đăng nhập</span></legend></fieldset>
-                ${state.errors.user ? `<span class="err-text">${esc(state.errors.user)}</span>` : ''}
+                <div class="field-rules user-rules">
+                  <span class="rule-chip" data-rule="len"><span class="rule-icon">•</span> 3–24 ký tự</span>
+                  <span class="rule-chip" data-rule="chars"><span class="rule-icon">•</span> Chữ không dấu, số, _</span>
+                </div>
+                ${isLogin && state.errors.user ? `<span class="err-text">${esc(state.errors.user)}</span>` : ''}
+                ${!isLogin && state.errors.user && !['Nhập tên đăng nhập', 'invalid'].includes(state.errors.user) ? `<span class="err-text">${esc(state.errors.user)}</span>` : ''}
               </div>
 
-              <div class="form-control">
-                <input class="input ${state.errors.pw ? 'err' : ''}" type="${pwType}" name="pw" value="${esc(state.form.pw)}" required placeholder=" " autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
+              <div class="form-control" data-field="pw">
+                <input class="input ${state.errors.pw && isLogin ? 'err' : ''}" type="${pwType}" name="pw" value="${esc(state.form.pw)}" required placeholder=" " autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
                 <label class="floating-label">${waveSpans('Mật khẩu')}</label>
                 <fieldset class="notch-box" aria-hidden="true"><legend><span>Mật khẩu</span></legend></fieldset>
                 <button type="button" class="pw-toggle" data-pw aria-label="Ẩn/hiện mật khẩu">${state.showPw ? 'Ẩn' : 'Hiện'}</button>
-                ${state.errors.pw ? `<span class="err-text">${esc(state.errors.pw)}</span>` : ''}
+                <div class="field-rules pw-rules">
+                  <div class="pw-meter"><div class="pw-meter-bar"></div></div>
+                  <div class="pw-rules-grid">
+                    <span class="rule-chip" data-rule="len"><span class="rule-icon">•</span> Tối thiểu 8 ký tự</span>
+                    <span class="rule-chip" data-rule="upper"><span class="rule-icon">•</span> Tối thiểu 1 chữ in hoa</span>
+                    <span class="rule-chip" data-rule="num"><span class="rule-icon">•</span> Tối thiểu 1 chữ số</span>
+                    <span class="rule-chip" data-rule="special"><span class="rule-icon">•</span> Tối thiểu 1 ký tự đặc biệt</span>
+                  </div>
+                </div>
+                ${isLogin && state.errors.pw ? `<span class="err-text">${esc(state.errors.pw)}</span>` : ''}
+                ${!isLogin && state.errors.pw && !['Nhập mật khẩu', 'invalid'].includes(state.errors.pw) ? `<span class="err-text">${esc(state.errors.pw)}</span>` : ''}
               </div>
 
               <div class="register-only">
-                <div class="form-control">
-                  <input class="input ${state.errors.pw2 ? 'err' : ''}" type="${pwType}" name="pw2" value="${esc(state.form.pw2)}" placeholder=" " autocomplete="new-password" />
+                <div class="form-control" data-field="pw2">
+                  <input class="input ${state.errors.pw2 && isLogin ? 'err' : ''}" type="${pwType}" name="pw2" value="${esc(state.form.pw2)}" placeholder=" " autocomplete="new-password" />
                   <label class="floating-label">${waveSpans('Nhập lại mật khẩu')}</label>
                   <fieldset class="notch-box" aria-hidden="true"><legend><span>Nhập lại mật khẩu</span></legend></fieldset>
-                  ${state.errors.pw2 ? `<span class="err-text">${esc(state.errors.pw2)}</span>` : ''}
+                  <div class="field-rules pw2-rules">
+                    <span class="rule-chip" data-rule="match"><span class="rule-icon">•</span> <span class="rule-text">Trùng khớp với mật khẩu trên</span></span>
+                  </div>
+                  ${!isLogin && state.errors.pw2 && !['Nhập lại mật khẩu', 'invalid'].includes(state.errors.pw2) ? `<span class="err-text">${esc(state.errors.pw2)}</span>` : ''}
                 </div>
 
-                <div class="form-control">
+                <div class="form-control" data-field="code">
                   <input class="input code ${state.errors.code ? 'err' : ''}" name="code" value="${esc(state.form.code)}" placeholder=" " autocomplete="off" />
                   <label class="floating-label">${waveSpans('Mã giới thiệu')}</label>
                   <fieldset class="notch-box" aria-hidden="true"><legend><span>Mã giới thiệu</span></legend></fieldset>
@@ -106,9 +163,125 @@ export async function render(ctx) {
         </main>
 
         <footer class="auth-footer">
-          MiniJudge — Luyện C mỗi ngày · Kỹ thuật Lập trình & Thuật toán
+          MiniJudge — Luyện Code mỗi ngày · Kỹ thuật Lập trình & Thuật toán
         </footer>
       </div>`;
+    updateLiveRules();
+  }
+
+  function updateLiveRules() {
+    if (state.tab !== 'register') return;
+    const { user, pw, pw2 } = state.form;
+
+    // 1. Tên đăng nhập
+    const userRules = ctx.view.querySelector('.user-rules');
+    if (userRules) {
+      const u = (user || '').trim();
+      const lenOk = u.length >= 3 && u.length <= 24;
+      const charsOk = u.length > 0 && /^[A-Za-z0-9_]+$/.test(u);
+
+      const lenChip = userRules.querySelector('[data-rule="len"]');
+      const charsChip = userRules.querySelector('[data-rule="chars"]');
+
+      if (lenChip) {
+        lenChip.classList.toggle('pass', lenOk);
+        lenChip.querySelector('.rule-icon').textContent = lenOk ? '✓' : '•';
+      }
+      if (charsChip) {
+        charsChip.classList.toggle('pass', charsOk);
+        charsChip.querySelector('.rule-icon').textContent = charsOk ? '✓' : '•';
+      }
+    }
+
+    // 2. Mật khẩu
+    const pwRules = ctx.view.querySelector('.pw-rules');
+    if (pwRules) {
+      const p = pw || '';
+      const lenOk = p.length >= 8;
+      const upperOk = /[A-Z]/.test(p);
+      const numOk = /[0-9]/.test(p);
+      const specialOk = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~`]/.test(p);
+
+      const lenChip = pwRules.querySelector('[data-rule="len"]');
+      const upperChip = pwRules.querySelector('[data-rule="upper"]');
+      const numChip = pwRules.querySelector('[data-rule="num"]');
+      const specialChip = pwRules.querySelector('[data-rule="special"]');
+
+      if (lenChip) {
+        lenChip.classList.toggle('pass', lenOk);
+        lenChip.querySelector('.rule-icon').textContent = lenOk ? '✓' : '•';
+      }
+      if (upperChip) {
+        upperChip.classList.toggle('pass', upperOk);
+        upperChip.querySelector('.rule-icon').textContent = upperOk ? '✓' : '•';
+      }
+      if (numChip) {
+        numChip.classList.toggle('pass', numOk);
+        numChip.querySelector('.rule-icon').textContent = numOk ? '✓' : '•';
+      }
+      if (specialChip) {
+        specialChip.classList.toggle('pass', specialOk);
+        specialChip.querySelector('.rule-icon').textContent = specialOk ? '✓' : '•';
+      }
+
+      const score = (lenOk ? 1 : 0) + (upperOk ? 1 : 0) + (numOk ? 1 : 0) + (specialOk ? 1 : 0);
+      const bar = pwRules.querySelector('.pw-meter-bar');
+      if (bar) {
+        bar.style.width = p.length === 0 ? '0%' : `${score * 25}%`;
+        const colors = ['#f87171', '#fb923c', '#facc15', '#4ade80'];
+        bar.style.backgroundColor = colors[Math.max(0, score - 1)] || '#f87171';
+        bar.style.boxShadow = `0 0 10px ${colors[Math.max(0, score - 1)] || '#f87171'}`;
+      }
+    }
+
+    // 3. Nhập lại mật khẩu
+    const pw2Rules = ctx.view.querySelector('.pw2-rules');
+    if (pw2Rules) {
+      const p = pw || '';
+      const p2 = pw2 || '';
+      const matchOk = p.length > 0 && p2.length > 0 && p2 === p;
+      const matchChip = pw2Rules.querySelector('[data-rule="match"]');
+      if (matchChip) {
+        matchChip.classList.toggle('pass', matchOk);
+        matchChip.querySelector('.rule-icon').textContent = matchOk ? '✓' : '•';
+        const txt = matchChip.querySelector('.rule-text');
+        if (txt) {
+          txt.textContent = matchOk
+            ? 'Mật khẩu trùng khớp'
+            : 'Trùng khớp với mật khẩu trên';
+        }
+      }
+    }
+  }
+
+  function expandAuth() {
+    state.viewMode = 'auth';
+    const authWrapper = ctx.view.querySelector('.auth');
+    if (authWrapper) authWrapper.dataset.mode = 'auth';
+    const hero = ctx.view.querySelector('.hero-container');
+    const authBox = ctx.view.querySelector('.auth-box');
+    if (hero) hero.classList.add('hidden-state');
+    setTimeout(() => {
+      if (authBox) {
+        authBox.classList.remove('hidden-state');
+        const inp = authBox.querySelector('input[name="user"]');
+        if (inp) inp.focus();
+      }
+    }, 150);
+  }
+
+  function collapseAuth() {
+    if (state.viewMode !== 'auth') return;
+    const authWrapper = ctx.view.querySelector('.auth');
+    if (authWrapper) authWrapper.dataset.mode = 'hero';
+    const hero = ctx.view.querySelector('.hero-container');
+    const authBox = ctx.view.querySelector('.auth-box');
+    if (!authBox || authBox.classList.contains('hidden-state')) return;
+    state.viewMode = 'hero';
+    authBox.classList.add('hidden-state');
+    setTimeout(() => {
+      if (hero) hero.classList.remove('hidden-state');
+    }, 150);
   }
 
   function setTab(nextTab) {
@@ -152,6 +325,42 @@ export async function render(ctx) {
     if (alert) alert.remove();
     ctx.view.querySelectorAll('.err-text').forEach((el) => el.remove());
     ctx.view.querySelectorAll('.input.err').forEach((el) => el.classList.remove('err'));
+    ctx.view.querySelectorAll('.form-control.show-rules').forEach((el) => el.classList.remove('show-rules'));
+    updateLiveRules();
+    setupTiltCards();
+  }
+
+  function setupTiltCards() {
+    const cards = ctx.view.querySelectorAll('.tilt-card');
+    cards.forEach(card => {
+      const glare = card.querySelector('.tilt-card-glare');
+
+      const onMove = (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const cx = rect.width / 2;
+        const cy = rect.height / 2;
+
+        const rotateX = ((y - cy) / cy) * -11;
+        const rotateY = ((x - cx) / cx) * 11;
+
+        card.style.transform = `perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) translateY(-8px) scale3d(1.025, 1.025, 1.025)`;
+
+        if (glare) {
+          glare.style.opacity = '1';
+          glare.style.background = `radial-gradient(circle 280px at ${x}px ${y}px, rgba(255, 255, 255, 0.16), transparent 70%)`;
+        }
+      };
+
+      const onLeave = () => {
+        card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0) scale3d(1, 1, 1)';
+        if (glare) glare.style.opacity = '0';
+      };
+
+      card.addEventListener('mousemove', onMove);
+      card.addEventListener('mouseleave', onLeave);
+    });
   }
 
   function togglePw() {
@@ -166,10 +375,53 @@ export async function render(ctx) {
     const isLogin = state.tab === 'login';
     const { user, pw, pw2, code } = state.form;
     const errors = {};
-    if (!user.trim()) errors.user = 'Nhập tên đăng nhập';
-    if (!pw) errors.pw = 'Nhập mật khẩu';
-    if (!isLogin && pw2 !== pw) errors.pw2 = 'Mật khẩu nhập lại không khớp';
-    if (Object.keys(errors).length) return Object.assign(state, { errors }), draw();
+
+    if (isLogin) {
+      if (!user.trim()) errors.user = 'Nhập tên đăng nhập';
+      if (!pw) errors.pw = 'Nhập mật khẩu';
+    } else {
+      const u = user.trim();
+      const lenOk = u.length >= 3 && u.length <= 24;
+      const charsOk = u.length > 0 && /^[A-Za-z0-9_]+$/.test(u);
+      if (!lenOk || !charsOk) {
+        errors.user = 'invalid';
+      }
+
+      const pLen = pw.length;
+      const pLenOk = pLen >= 8;
+      const upperOk = /[A-Z]/.test(pw);
+      const numOk = /[0-9]/.test(pw);
+      const specialOk = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~`]/.test(pw);
+      if (!pLenOk || !upperOk || !numOk || !specialOk) {
+        errors.pw = 'invalid';
+      }
+
+      if (!pw2 || pw2 !== pw) {
+        errors.pw2 = 'invalid';
+      }
+    }
+
+    if (Object.keys(errors).length) {
+      if (!isLogin) {
+        state.general = 'Vui lòng hoàn thành đủ các yêu cầu đăng ký bên dưới';
+        const firstField = errors.user ? 'user' : (errors.pw ? 'pw' : (errors.pw2 ? 'pw2' : null));
+        draw();
+        if (firstField) {
+          setTimeout(() => {
+            const ctrl = ctx.view.querySelector(`.form-control[data-field="${firstField}"]`);
+            if (ctrl) {
+              ctrl.classList.add('show-rules');
+              ctrl.querySelector('input')?.focus();
+            }
+          }, 40);
+        }
+        return;
+      } else {
+        Object.assign(state, { errors });
+      }
+      draw();
+      return;
+    }
 
     Object.assign(state, { loading: true, errors: {}, general: '' });
     draw();
@@ -193,9 +445,74 @@ export async function render(ctx) {
       const errSpan = e.target.closest('.form-control')?.querySelector('.err-text');
       if (errSpan) errSpan.remove();
     }
+
+    if (state.tab === 'register') {
+      const ctrl = e.target.closest('.form-control');
+      if (ctrl) {
+        // Chỉ hiện điều kiện khi click vào ô đó và bắt đầu nhập (value.length > 0)
+        if (e.target.value.length > 0) {
+          ctrl.classList.add('show-rules');
+        } else {
+          ctrl.classList.remove('show-rules');
+        }
+      }
+    }
+
+    updateLiveRules();
+  }
+
+  const onFocusIn = (e) => {
+    if (!e.target.name || state.tab !== 'register') return;
+    const ctrl = e.target.closest('.form-control');
+    if (!ctrl) return;
+    // Khi click vào ô đó và đã có ký tự (đang nhập dở)
+    if (e.target.value.length > 0) {
+      ctrl.classList.add('show-rules');
+    }
+  };
+
+  const onFocusOut = (e) => {
+    if (!e.target.name || state.tab !== 'register') return;
+    const ctrl = e.target.closest('.form-control');
+    if (!ctrl) return;
+    // Đợi nhẹ để tránh mất khi click toggle ẩn/hiện mật khẩu
+    setTimeout(() => {
+      if (!ctrl.contains(document.activeElement)) {
+        ctrl.classList.remove('show-rules');
+      }
+    }, 120);
+  };
+
+  let mouseDownTarget = null;
+  const onMouseDown = (e) => {
+    mouseDownTarget = e.target;
   };
 
   const onClick = (e) => {
+    const btnStart = e.target.closest('#btnStart');
+    if (btnStart) {
+      e.preventDefault();
+      e.stopPropagation();
+      expandAuth();
+      return;
+    }
+
+    // Click ngoài vòng form là sẽ quay lại giới thiệu:
+    // CHỈ đóng khi CẢ mousedown lẫn mouseup/click đều diễn ra ở ngoài form!
+    if (state.viewMode === 'auth') {
+      const authBox = ctx.view.querySelector('.auth-box');
+      const startedInside = authBox && mouseDownTarget && authBox.contains(mouseDownTarget);
+      const endedInside = authBox && authBox.contains(e.target);
+      const onTopBar = e.target.closest('.auth-topbar');
+
+      if (authBox && !startedInside && !endedInside && !onTopBar) {
+        collapseAuth();
+        mouseDownTarget = null;
+        return;
+      }
+    }
+    mouseDownTarget = null;
+
     const tab = e.target.closest('[data-tab]');
     if (tab) {
       setTab(tab.dataset.tab);
@@ -205,18 +522,33 @@ export async function render(ctx) {
     }
   };
 
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape' && state.viewMode === 'auth') {
+      collapseAuth();
+    }
+  };
+
   const onSubmit = (e) => {
     e.preventDefault();
     if (!state.loading) submit();
   };
 
   ctx.view.addEventListener('input', onInput);
+  ctx.view.addEventListener('focusin', onFocusIn);
+  ctx.view.addEventListener('focusout', onFocusOut);
   ctx.view.addEventListener('click', onClick);
   ctx.view.addEventListener('submit', onSubmit);
+  window.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('keydown', onKeyDown);
   draw();
+
   return () => {
     ctx.view.removeEventListener('input', onInput);
+    ctx.view.removeEventListener('focusin', onFocusIn);
+    ctx.view.removeEventListener('focusout', onFocusOut);
     ctx.view.removeEventListener('click', onClick);
     ctx.view.removeEventListener('submit', onSubmit);
+    window.removeEventListener('mousedown', onMouseDown);
+    window.removeEventListener('keydown', onKeyDown);
   };
 }

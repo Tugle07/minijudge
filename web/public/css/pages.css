@@ -1,16 +1,29 @@
-/* ---------- Đăng nhập: Obsidian Glass & Electric Rim-Light ---------- */
+/* ---------- Đăng nhập: Bức tranh giới thiệu & Cinematic Backdrop ---------- */
 .auth {
   min-height: 100dvh; display: flex; flex-direction: column; position: relative; overflow-x: hidden;
-  background: radial-gradient(circle at 50% 30%, rgba(20, 38, 74, 0.45) 0%, rgba(5, 8, 17, 0.95) 60%, #050811 100%);
+  background-color: #030712;
+  background-image: 
+    linear-gradient(180deg, rgba(3, 7, 18, 0.45) 0%, rgba(3, 7, 18, 0.15) 30%, rgba(3, 7, 18, 0.65) 100%),
+    url('../img/hero-bg.jpg?v=100');
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   color: #ffffff;
+  transition: all 0.4s ease;
 }
+
+/* Lớp phủ mờ cinematic khi mở form login */
 .auth::before {
-  content: ''; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: clamp(340px, 45vw, 550px); height: 500px;
-  background: 
-    radial-gradient(circle at 10% 50%, rgba(37, 99, 235, 0.35) 0%, transparent 60%),
-    radial-gradient(circle at 90% 50%, rgba(56, 189, 248, 0.35) 0%, transparent 60%);
-  filter: blur(50px); pointer-events: none; z-index: 0;
+  content: ''; position: fixed; inset: 0;
+  backdrop-filter: blur(28px) saturate(160%) brightness(0.6);
+  -webkit-backdrop-filter: blur(28px) saturate(160%) brightness(0.6);
+  background: rgba(3, 7, 18, 0.72);
+  opacity: 0; pointer-events: none; z-index: 8;
+  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.auth[data-mode="auth"]::before {
+  opacity: 1; pointer-events: auto;
 }
 
 .auth-topbar {
@@ -26,7 +39,137 @@
 }
 .auth-topbar .logo-text { font-family: var(--font-display); font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: #ffffff; }
 
-.auth-center { flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px 16px; position: relative; z-index: 10; }
+.auth-center { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px 16px; position: relative; z-index: 10; }
+.auth[data-mode="hero"] .auth-center {
+  align-items: flex-start;
+  padding-top: clamp(10px, 3vh, 36px);
+}
+
+/* HERO SHOWCASE (FULL SCREEN INTRO - BỨC TRANH GIỚI THIỆU TOÀN MÀN HÌNH) */
+.hero-container {
+  width: 100%;
+  max-width: 860px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0;
+  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
+  position: relative;
+  z-index: 5;
+  margin: 0 auto;
+}
+.hero-container.hidden-state {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.92) translateY(-20px);
+  pointer-events: none;
+  position: absolute;
+}
+
+.hero-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  background: radial-gradient(ellipse at center, rgba(3, 7, 18, 0.75) 0%, rgba(3, 7, 18, 0.4) 55%, rgba(3, 7, 18, 0) 80%);
+  padding: 18px 32px;
+  border-radius: 32px;
+}
+
+/* 1. Brand Title: MiniJudge */
+.hero-brand-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.hero-brand {
+  font-family: var(--font-display, 'Bricolage Grotesque', sans-serif);
+  font-size: clamp(44px, 6.5vw, 66px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  margin: 0;
+  user-select: none;
+}
+.hero-brand .brand-mini {
+  color: #ffffff;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.95);
+}
+.hero-brand .brand-judge {
+  background: linear-gradient(135deg, #38bdf8 0%, #2563eb 60%, #60a5fa 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 35px rgba(56, 189, 248, 0.7));
+}
+
+/* 2. Slogan & Subtag */
+.hero-headings {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.hero-slogan {
+  font-family: var(--font-display, 'Be Vietnam Pro', sans-serif);
+  font-size: clamp(17px, 2.3vw, 24px);
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 0;
+  letter-spacing: -0.015em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+}
+.hero-subtag {
+  font-size: clamp(13px, 1.4vw, 15px);
+  color: #cbd5e1;
+  margin: 0;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+/* 3. CTA Group */
+.hero-cta-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.btn-start {
+  padding: 14px 44px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 50%, #38bdf8 100%);
+  color: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 32px -4px rgba(56, 189, 248, 0.65), inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.5);
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  text-decoration: none;
+}
+.btn-start:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 16px 42px -4px rgba(56, 189, 248, 0.85), inset 0 1.5px 2px rgba(255, 255, 255, 0.8);
+  filter: brightness(1.08);
+}
+.btn-start:active {
+  transform: translateY(1px) scale(0.98);
+}
+.hero-btn-caption {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  font-weight: 500;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
 .auth-box {
   position: relative; width: 100%; max-width: 440px;
   background: rgba(13, 18, 30, 0.75);
@@ -40,6 +183,13 @@
     inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.35),
     inset 0 0 25px rgba(255, 255, 255, 0.02);
   padding: 44px 38px; display: flex; flex-direction: column; gap: 24px;
+  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.auth-box.hidden-state {
+  opacity: 0;
+  transform: scale(0.85) translateY(40px);
+  pointer-events: none;
+  position: absolute;
 }
 .auth-box::before {
   content: ''; position: absolute; top: -1px; right: 28%;
@@ -128,6 +278,8 @@
   flex-direction: column;
   gap: 22px;
   overflow: hidden;
+  padding-top: 14px;
+  margin-top: -14px;
   transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease, transform 0.35s ease, margin-top 0.35s ease;
 }
 .auth-box[data-tab="login"] .register-only {
@@ -136,12 +288,126 @@
   pointer-events: none;
   transform: translateY(-8px);
   margin-top: -22px;
+  padding-top: 0;
 }
 .auth-box[data-tab="register"] .register-only {
-  max-height: 340px;
+  max-height: 550px;
   opacity: 1;
   transform: translateY(0);
+  margin-top: -14px;
+  padding-top: 14px;
+  overflow: visible;
+}
+
+/* ---------- Quy tắc nhập liệu trực quan (Live Requirement Chips) ---------- */
+.auth-box .field-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 0;
+  opacity: 0;
   margin-top: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: max-height 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.22s ease,
+              margin-top 0.3s ease,
+              transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.auth-box[data-tab="login"] .field-rules {
+  display: none !important;
+}
+
+/* Chỉ hiện khi click vào ô đó và bắt đầu nhập (show-rules) */
+.auth-box[data-tab="register"] .form-control.show-rules .field-rules {
+  max-height: 180px;
+  opacity: 1;
+  margin-top: 8px;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.auth-box .pw-meter {
+  height: 3px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+.auth-box .pw-meter-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: #f87171;
+  box-shadow: 0 0 8px currentColor;
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.auth-box .pw-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px 12px;
+}
+@media (max-width: 400px) {
+  .auth-box .pw-rules-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.auth-box .user-rules,
+.auth-box .pw2-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.auth-box .rule-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  transition: color 0.2s ease;
+}
+.auth-box .rule-chip .rule-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  font-size: 9px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.08);
+  color: #64748b;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+/* Thỏa mãn: Xanh lá nổi bật, phát sáng nhẹ */
+.auth-box .rule-chip.pass {
+  color: #4ade80;
+  font-weight: 600;
+}
+.auth-box .rule-chip.pass .rule-icon {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
+}
+
+/* Chưa đạt khi có nhập: Màu cảnh báo đỏ nhẹ */
+.auth-box .rule-chip.fail {
+  color: #f87171;
+}
+.auth-box .rule-chip.fail .rule-icon {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
 }
 
 .auth-box .alert {
