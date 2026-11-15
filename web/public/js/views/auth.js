@@ -4,7 +4,7 @@ import { esc, SPINNER, themeButton } from '../ui.js?v=31';
 function waveSpans(text) {
   return text
     .split('')
-    .map((ch, i) => `<span style="transition-delay:${i * 30}ms">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`)
+    .map((ch, i) => `<span style="transition-delay:${i * 15}ms">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`)
     .join('');
 }
 
@@ -13,7 +13,6 @@ export async function render(ctx) {
   const initialTab = (ctx.page === 'register' || location.hash.includes('register')) && allowRegister ? 'register' : 'login';
   const state = { tab: initialTab, showPw: false, loading: false, errors: {}, general: '', form: { user: '', pw: '', pw2: '', code: '' } };
 
-  // Check URL query error (e.g. from Google OAuth callback)
   const queryErr = ctx.query?.get('error');
   if (queryErr) state.general = queryErr;
 
@@ -73,8 +72,8 @@ export async function render(ctx) {
 
                 <div class="form-control">
                   <input class="input code ${state.errors.code ? 'err' : ''}" name="code" value="${esc(state.form.code)}" placeholder=" " autocomplete="off" />
-                  <label class="floating-label">${waveSpans('Mã giới thiệu (không bắt buộc)')}</label>
-                  ${state.errors.code ? `<span class="err-text">${esc(state.errors.code)}</span>` : ''}
+                  <label class="floating-label">${waveSpans('Mã giới thiệu')}</label>
+                  ${state.errors.code ? `<span class="err-text">${esc(state.errors.code)}</span>` : '<span class="help-text">Không bắt buộc (để trống nếu học tự do)</span>'}
                 </div>
               </div>
 
