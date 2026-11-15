@@ -126,7 +126,7 @@
 .auth-box .register-only {
   display: flex;
   flex-direction: column;
-  gap: 36px;
+  gap: 22px;
   overflow: hidden;
   transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease, transform 0.35s ease, margin-top 0.35s ease;
 }
@@ -135,7 +135,7 @@
   opacity: 0;
   pointer-events: none;
   transform: translateY(-8px);
-  margin-top: -36px;
+  margin-top: -22px;
 }
 .auth-box[data-tab="register"] .register-only {
   max-height: 340px;
@@ -151,9 +151,9 @@
 }
 .auth-box .alert b { color: #f87171; }
 
-.auth-box .form { display: flex; flex-direction: column; gap: 36px; margin-top: 26px; }
+.auth-box .form { display: flex; flex-direction: column; gap: 22px; margin-top: 16px; }
 
-/* Form Control với Floating Wave Labels */
+/* Form Control với Floating Wave Labels & Notched Border */
 .auth-box .form-control {
   position: relative;
   width: 100%;
@@ -182,31 +182,62 @@
   border-color: #ef4444;
 }
 
+/* Nhãn ở trạng thái nghỉ: nằm bên trong ô nhập */
 .auth-box .form-control label.floating-label {
   position: absolute;
-  top: 16px;
-  left: 16px;
+  top: 17px;
+  left: 14px;
   pointer-events: none;
   display: flex;
+  align-items: center;
   white-space: nowrap;
-  z-index: 3;
+  z-index: 4;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: transparent;
+  line-height: 16px;
+  transition: top 0.24s cubic-bezier(0.4, 0, 0.2, 1), background 0.15s ease;
 }
 .auth-box .form-control label.floating-label span {
   display: inline-block;
   font-size: 13.5px;
   color: #94a3b8;
   min-width: 4px;
-  transition: transform 0.26s cubic-bezier(0.68, -0.55, 0.265, 1.55), color 0.26s ease, text-shadow 0.26s ease;
-  transform-origin: left bottom;
+  transition: transform 0.28s cubic-bezier(0.68, -0.55, 0.265, 1.55), color 0.22s ease, font-size 0.22s ease, text-shadow 0.22s ease;
+  transform-origin: center bottom;
 }
 
-/* KHI FOCUS HOẶC KHI INPUT ĐÃ CÓ KÝ TỰ: BAY CAO HẲN LÊN TRÊN VIỀN 18PX - HOÀN TOÀN KHÔNG CHẠM VIỀN */
+/* KHI FOCUS HOẶC KHI ĐÃ CÓ KÝ TỰ:
+   - Nhãn nằm chính giữa viền trên (top: -8px)
+   - Background che đứt đường viền khung nhập tại vị trí chữ (Notched Border - không có viền cắt qua chữ)
+   - Từng ký tự nảy hiệu ứng sóng wave và phát sáng xanh */
+.auth-box .form-control .input:focus ~ label.floating-label,
+.auth-box .form-control .input:not(:placeholder-shown) ~ label.floating-label {
+  top: -8px;
+  background: #0c1220;
+}
 .auth-box .form-control .input:focus ~ label.floating-label span,
 .auth-box .form-control .input:not(:placeholder-shown) ~ label.floating-label span {
   color: #38bdf8;
-  transform: translateY(-48px) scale(0.85);
+  font-size: 12px;
   font-weight: 700;
-  text-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+  transform: translateY(-1px);
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+}
+
+/* Khi đã nhập xong và blur ra ngoài: nhãn vẫn giữ ở viền khuyết, màu sắc thanh lịch */
+.auth-box .form-control .input:not(:focus):not(:placeholder-shown) ~ label.floating-label span {
+  color: #7dd3fc;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: none;
+  transform: none;
+}
+
+/* Khi có lỗi validate */
+.auth-box .form-control .input.err ~ label.floating-label span {
+  color: #f87171 !important;
+  text-shadow: 0 0 10px rgba(239, 68, 68, 0.5) !important;
 }
 
 .auth-box .form-control .pw-toggle {
