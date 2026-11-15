@@ -34,13 +34,6 @@ export async function render(ctx) {
 
     ctx.view.innerHTML = `
       <div class="auth" data-mode="${state.viewMode}">
-        <header class="auth-topbar">
-          <div class="brand">
-            <span class="logo-mark" aria-hidden="true">⚡</span>
-            <span class="logo-text">MiniJudge</span>
-          </div>
-        </header>
-
         <main class="auth-center" id="authCenter">
           <!-- MÀN HÌNH 1: BỨC TRANH GIỚI THIỆU TOÀN MÀN HÌNH (HERO POSTER SHOWCASE) -->
           <div class="hero-container ${isHero ? '' : 'hidden-state'}" id="hero">
@@ -503,9 +496,7 @@ export async function render(ctx) {
       const authBox = ctx.view.querySelector('.auth-box');
       const startedInside = authBox && mouseDownTarget && authBox.contains(mouseDownTarget);
       const endedInside = authBox && authBox.contains(e.target);
-      const onTopBar = e.target.closest('.auth-topbar');
-
-      if (authBox && !startedInside && !endedInside && !onTopBar) {
+      if (authBox && !startedInside && !endedInside) {
         collapseAuth();
         mouseDownTarget = null;
         return;
