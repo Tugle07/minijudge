@@ -37,26 +37,32 @@ export async function render(ctx) {
         <main class="auth-center" id="authCenter">
           <!-- MÀN HÌNH 1: BỨC TRANH GIỚI THIỆU TOÀN MÀN HÌNH (HERO POSTER SHOWCASE) -->
           <div class="hero-container ${isHero ? '' : 'hidden-state'}" id="hero">
-            <div class="hero-content">
-              <!-- Brand Display Title: Mini in white, Judge in electric cyan -->
-              <div class="hero-brand-wrap">
-                <h1 class="hero-brand">
-                  <span class="brand-mini">Mini</span><span class="brand-judge">Judge</span>
-                </h1>
+            <div class="hero-canvas">
+              <div class="hero-content">
+                <!-- Brand Display Title: Mini in white, Judge in electric cyan -->
+                <div class="hero-brand-wrap">
+                  <h1 class="hero-brand">
+                    <span class="brand-mini">Mini</span><span class="brand-judge">Judge</span>
+                  </h1>
+                </div>
+
+                <!-- Headings -->
+                <div class="hero-headings">
+                  <h2 class="hero-slogan">Rèn luyện tư duy, chinh phục giải thuật</h2>
+                  <p class="hero-subtag">Hệ thống chấm code tự động &amp; luyện tập trực tuyến</p>
+                </div>
+
+                <!-- CTA Button & Caption -->
+                <div class="hero-cta-group">
+                  <button class="btn-start" id="btnStart" type="button">
+                    Bắt đầu ngay
+                  </button>
+                  <span class="hero-btn-caption">Đăng nhập để bắt đầu luyện tập</span>
+                </div>
               </div>
 
-              <!-- Headings -->
-              <div class="hero-headings">
-                <h2 class="hero-slogan">Rèn luyện tư duy, chinh phục giải thuật</h2>
-                <p class="hero-subtag">Hệ thống chấm code tự động &amp; luyện tập trực tuyến</p>
-              </div>
-
-              <!-- CTA Button & Caption -->
-              <div class="hero-cta-group">
-                <button class="btn-start" id="btnStart" type="button">
-                  Bắt đầu ngay
-                </button>
-                <span class="hero-btn-caption">Đăng nhập để bắt đầu luyện tập</span>
+              <div class="hero-canvas-footer">
+                MiniJudge — Luyện Code mỗi ngày · Kỹ thuật Lập trình &amp; Thuật toán
               </div>
             </div>
           </div>
@@ -154,10 +160,6 @@ export async function render(ctx) {
             </div>
           </div>
         </main>
-
-        <footer class="auth-footer">
-          MiniJudge — Luyện Code mỗi ngày · Kỹ thuật Lập trình & Thuật toán
-        </footer>
       </div>`;
     updateLiveRules();
   }
