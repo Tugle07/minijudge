@@ -29,8 +29,8 @@ export async function render(ctx) {
           <div class="auth-box">
             <div class="auth-box-head">
               <div class="squircle-icon"><span class="logo-mark" aria-hidden="true"></span></div>
-              <h2>${isLogin ? 'Chào mừng trở lại' : 'Tạo tài khoản mới'}</h2>
-              <p class="muted">${isLogin ? 'Nhập thông tin tài khoản để tiếp tục luyện tập.' : 'Tạo tài khoản mới để tham gia Lớp Cộng Đồng.'}</p>
+              <h2>${isLogin ? 'Đăng nhập' : 'Tạo tài khoản'}</h2>
+              <p class="muted">${isLogin ? 'Nhập tài khoản để tiếp tục luyện tập và chấm code trực tuyến.' : 'Tạo tài khoản mới để tham gia Lớp Cộng Đồng.'}</p>
             </div>
 
             ${
