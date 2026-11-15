@@ -126,7 +126,7 @@
 .auth-box .register-only {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 26px;
   overflow: hidden;
   transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease, transform 0.35s ease, margin-top 0.35s ease;
 }
@@ -135,7 +135,7 @@
   opacity: 0;
   pointer-events: none;
   transform: translateY(-8px);
-  margin-top: -22px;
+  margin-top: -26px;
 }
 .auth-box[data-tab="register"] .register-only {
   max-height: 280px;
@@ -151,13 +151,13 @@
 }
 .auth-box .alert b { color: #f87171; }
 
-.auth-box .form { display: flex; flex-direction: column; gap: 22px; margin-top: 6px; }
+.auth-box .form { display: flex; flex-direction: column; gap: 26px; margin-top: 10px; }
 
 /* Form Control với Floating Wave Labels */
 .auth-box .form-control {
   position: relative;
   width: 100%;
-  margin-top: 4px;
+  margin-top: 8px;
 }
 .auth-box .form-control .input {
   width: 100%;
@@ -185,11 +185,14 @@
 
 .auth-box .form-control label.floating-label {
   position: absolute;
-  top: 17px;
-  left: 16px;
+  top: 16px;
+  left: 14px;
   pointer-events: none;
   display: flex;
   white-space: nowrap;
+  padding: 0 4px;
+  border-radius: 4px;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 .auth-box .form-control label.floating-label span {
   display: inline-block;
@@ -200,13 +203,18 @@
   transform-origin: left bottom;
 }
 
-/* KHI FOCUS HOẶC KHI INPUT ĐÃ CÓ KÝ TỰ */
+/* KHI FOCUS HOẶC KHI INPUT ĐÃ CÓ KÝ TỰ: BAY HẲN LÊN TRÊN VIỀN KHÔNG BỊ CẮT */
+.auth-box .form-control .input:focus ~ label.floating-label,
+.auth-box .form-control .input:not(:placeholder-shown) ~ label.floating-label {
+  background: rgba(13, 18, 30, 0.95);
+  box-shadow: 0 0 10px rgba(13, 18, 30, 0.9);
+}
 .auth-box .form-control .input:focus ~ label.floating-label span,
 .auth-box .form-control .input:not(:placeholder-shown) ~ label.floating-label span {
   color: #38bdf8;
-  transform: translateY(-28px) scale(0.85);
+  transform: translateY(-34px) scale(0.85);
   font-weight: 700;
-  text-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
 }
 
 .auth-box .form-control .pw-toggle {
