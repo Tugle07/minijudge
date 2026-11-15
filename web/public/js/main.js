@@ -1,7 +1,7 @@
 import { api } from './api.js?v=36';
 import { clearDrafts, setDraftOwner } from './drafts.js?v=36';
 import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton, themeIcon, themeTooltip, themeText, toast } from './ui.js?v=36';
-import * as authView from './views/auth.js?v=39';
+import * as authView from './views/auth.js?v=40';
 import * as contestView from './views/contest.js?v=36';
 import * as contestsView from './views/contests.js?v=38';
 import * as homeView from './views/home.js?v=39';
@@ -19,6 +19,7 @@ const view = document.getElementById('view');
 
 const ROUTES = {
   login: { view: authView, nav: null, title: 'Đăng nhập' },
+  register: { view: authView, nav: null, title: 'Đăng ký' },
   home: { view: homeView, nav: 'home', title: 'Khóa học' },
   courses: { view: homeView, nav: 'home', title: 'Khóa học' },
   problems: { view: problemsView, nav: 'problems', title: 'Bài tập' },
@@ -184,9 +185,9 @@ async function router() {
   document.title = `${page === 'problem' && arg ? decodeURIComponent(arg) : route.title} · MiniJudge`;
 
   try {
-    const ctx = { view, user: app.user, arg: arg && decodeURIComponent(arg), extra, query, onLoggedIn };
+    const ctx = { view, page, user: app.user, arg: arg && decodeURIComponent(arg), extra, query, onLoggedIn };
     app.cleanup = (await route.view.render(ctx)) || null;
-    if (page !== 'contest' && page !== 'login') {
+    if (page !== 'contest' && page !== 'login' && page !== 'register') {
       setTimeout(checkStudentClassroomPrompt, 500);
     }
   } catch (err) {
@@ -219,8 +220,8 @@ async function checkStudentClassroomPrompt() {
     const status = await api('/api/classroom/status');
     if (!status || status.connected || !status.requiresGoogle) return;
 
-    // Chỉ chặn khi đang ở trang đăng nhập hoặc phòng thi
-    if (location.hash.startsWith('#/login') || location.hash.startsWith('#/contest')) return;
+    // Chỉ chặn khi đang ở trang đăng nhập, đăng ký hoặc phòng thi
+    if (location.hash.startsWith('#/login') || location.hash.startsWith('#/register') || location.hash.startsWith('#/contest')) return;
     gclassPromptChecked = true;
 
     if (document.querySelector('.pf-dialog-classroom-prompt')) return;
