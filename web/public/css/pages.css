@@ -153,7 +153,7 @@
 
 .auth-box .form { display: flex; flex-direction: column; gap: 22px; margin-top: 16px; }
 
-/* Form Control với Floating Wave Labels & Notched Border */
+/* Form Control với Floating Wave Labels & Native Transparent Notched Border */
 .auth-box .form-control {
   position: relative;
   width: 100%;
@@ -164,25 +164,53 @@
   padding: 0 16px;
   border-radius: 16px;
   background: rgba(6, 10, 18, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  border: none;
   color: #ffffff;
   font-family: inherit;
   font-size: 14.5px;
   outline: none;
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
-  transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+  transition: background 0.25s ease;
 }
 .auth-box .form-control .input:focus {
-  border-color: #38bdf8;
   background: rgba(10, 16, 28, 0.85);
-  box-shadow: 0 0 20px rgba(56, 189, 248, 0.4), inset 0 2px 4px rgba(0, 0, 0, 0.2);
-}
-.auth-box .form-control .input.err {
-  border-color: #ef4444;
 }
 
-/* Nhãn ở trạng thái nghỉ: nằm bên trong ô nhập */
+/* Khung viền khuyết bằng fieldset (MUI Material Pattern - 100% trong suốt, không có màu đen nền) */
+.auth-box .form-control .notch-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 52px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+  pointer-events: none;
+  margin: 0;
+  padding: 0 10px;
+  box-sizing: border-box;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.auth-box .form-control .notch-box legend {
+  float: none;
+  width: auto;
+  max-width: 0.01px;
+  overflow: hidden;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  visibility: hidden;
+  white-space: nowrap;
+  transition: max-width 0.2s cubic-bezier(0, 0, 0.2, 1);
+}
+.auth-box .form-control .notch-box legend span {
+  padding: 0 4px;
+  display: inline-block;
+}
+
+/* Nhãn ở trạng thái nghỉ: nằm bên trong ô nhập (HOÀN TOÀN TRONG SUỐT) */
 .auth-box .form-control label.floating-label {
   position: absolute;
   top: 17px;
@@ -192,11 +220,10 @@
   align-items: center;
   white-space: nowrap;
   z-index: 4;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: transparent;
+  padding: 0 4px;
+  background: transparent !important;
   line-height: 16px;
-  transition: top 0.24s cubic-bezier(0.4, 0, 0.2, 1), background 0.15s ease;
+  transition: top 0.24s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .auth-box .form-control label.floating-label span {
   display: inline-block;
@@ -208,13 +235,22 @@
 }
 
 /* KHI FOCUS HOẶC KHI ĐÃ CÓ KÝ TỰ:
-   - Nhãn nằm chính giữa viền trên (top: -8px)
-   - Background che đứt đường viền khung nhập tại vị trí chữ (Notched Border - không có viền cắt qua chữ)
+   - Viền khung tự động cắt khuyết tự nhiên bằng native legend
+   - Nhãn nằm chính giữa viền trên (top: -8px), HOÀN TOÀN TRONG SUỐT (KHÔNG HỀ CÓ MÀU ĐEN NỀN)
    - Từng ký tự nảy hiệu ứng sóng wave và phát sáng xanh */
+.auth-box .form-control .input:focus ~ .notch-box {
+  border-color: #38bdf8;
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.4), inset 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+.auth-box .form-control .input:focus ~ .notch-box legend,
+.auth-box .form-control .input:not(:placeholder-shown) ~ .notch-box legend {
+  max-width: 100%;
+  padding: 0 4px;
+}
 .auth-box .form-control .input:focus ~ label.floating-label,
 .auth-box .form-control .input:not(:placeholder-shown) ~ label.floating-label {
   top: -8px;
-  background: #0c1220;
+  background: transparent !important;
 }
 .auth-box .form-control .input:focus ~ label.floating-label span,
 .auth-box .form-control .input:not(:placeholder-shown) ~ label.floating-label span {
@@ -225,7 +261,7 @@
   text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
 }
 
-/* Khi đã nhập xong và blur ra ngoài: nhãn vẫn giữ ở viền khuyết, màu sắc thanh lịch */
+/* Khi đã nhập xong và blur ra ngoài: */
 .auth-box .form-control .input:not(:focus):not(:placeholder-shown) ~ label.floating-label span {
   color: #7dd3fc;
   font-size: 12px;
@@ -235,6 +271,9 @@
 }
 
 /* Khi có lỗi validate */
+.auth-box .form-control .input.err ~ .notch-box {
+  border-color: #ef4444;
+}
 .auth-box .form-control .input.err ~ label.floating-label span {
   color: #f87171 !important;
   text-shadow: 0 0 10px rgba(239, 68, 68, 0.5) !important;
