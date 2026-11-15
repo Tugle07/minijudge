@@ -32,18 +32,100 @@ export function createClassroomRouter(db, auth, classroomService, catalog) {
     }
   });
 
+  // 1.5. Khởi tạo đăng nhập Google
+  router.get('/auth/google/login', (req, res) => {
+    try {
+      const host = req.get('host');
+      const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : req.protocol;
+      const redirectUri = `${protocol}://${host}/api/auth/google/callback`;
+      const state = `login_${Date.now()}`;
+      const url = classroomService.getAuthUrl(state, redirectUri);
+      res.redirect(url);
+    } catch (err) {
+      res.status(500).send(`<h2>Lỗi kết nối Google:</h2><pre>${err.message}</pre><p><a href="/">Quay lại trang chủ</a></p>`);
+    }
+  });
+
   // 2. Callback OAuth2 từ Google
   router.get('/auth/google/callback', async (req, res) => {
     const { code, state, error } = req.query;
     if (error) {
-      return res.send(`<h2>Lỗi xác thực Google: ${error}</h2><p><a href="/">Quay lại trang chủ</a></p>`);
+      return res.redirect('/#/login?error=' + encodeURIComponent(error));
     }
     if (!code) {
       return res.status(400).send('Thiếu mã xác thực (code)');
     }
 
     try {
-      // Xác định user từ session hoặc state
+      const host = req.get('host');
+      const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : req.protocol;
+      const redirectUri = `${protocol}://${host}/api/auth/google/callback`;
+
+      const tokenData = await classroomService.exchangeCode(code, redirectUri);
+      const userInfo = await classroomService.getUserInfo(tokenData.access_token);
+      const expiresAt = Date.now() + (tokenData.expires_in * 1000);
+
+      // Luồng ĐĂNG NHẬP / ĐĂNG KÝ BẰNG GOOGLE (khi chưa đăng nhập)
+      if (state && state.startsWith('login_')) {
+        let user = null;
+        if (userInfo.email) {
+          const linked = db.prepare('SELECT user_id FROM google_tokens WHERE email = ?').get(userInfo.email);
+          if (linked) {
+            user = db.prepare('SELECT id, username, role, locked FROM users WHERE id = ?').get(linked.user_id);
+          }
+        }
+        if (!user && userInfo.email) {
+          const prefix = userInfo.email.split('@')[0].replace(/[^A-Za-z0-9_]/g, '');
+          user = db.prepare('SELECT id, username, role, locked FROM users WHERE username = ? COLLATE NOCASE').get(prefix);
+        }
+        if (!user) {
+          const rawPrefix = (userInfo.email ? userInfo.email.split('@')[0] : 'user').replace(/[^A-Za-z0-9_]/g, '');
+          let finalUsername = rawPrefix.slice(0, 20) || 'student';
+          let count = 1;
+          while (db.prepare('SELECT 1 FROM users WHERE username = ? COLLATE NOCASE').get(finalUsername)) {
+            finalUsername = `${rawPrefix.slice(0, 16)}_${count++}`;
+          }
+          const { hash, salt } = hashPassword(Math.random().toString(36) + Date.now());
+          const role = 'student';
+          const insertInfo = db.prepare(`
+            INSERT INTO users (username, pass_hash, salt, role, full_name, avatar, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).run(finalUsername, hash, salt, role, userInfo.name || '', userInfo.picture || '', Date.now());
+          user = { id: Number(insertInfo.lastInsertRowid), username: finalUsername, role, locked: 0 };
+        }
+
+        if (user.locked) {
+          return res.redirect('/#/login?error=' + encodeURIComponent('Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.'));
+        }
+
+        const existing = db.prepare('SELECT user_id FROM google_tokens WHERE user_id = ?').get(user.id);
+        if (existing) {
+          db.prepare(`
+            UPDATE google_tokens 
+            SET email = ?, access_token = ?, refresh_token = COALESCE(?, refresh_token), expires_at = ?, scope = ?, updated_at = ?
+            WHERE user_id = ?
+          `).run(userInfo.email || '', tokenData.access_token, tokenData.refresh_token || null, expiresAt, tokenData.scope || '', Date.now(), user.id);
+        } else {
+          db.prepare(`
+            INSERT INTO google_tokens (user_id, email, access_token, refresh_token, expires_at, scope, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).run(user.id, userInfo.email || '', tokenData.access_token, tokenData.refresh_token || null, expiresAt, tokenData.scope || '', Date.now());
+        }
+
+        if (userInfo.name || userInfo.picture) {
+          db.prepare(`
+            UPDATE users 
+            SET full_name = CASE WHEN full_name = '' THEN ? ELSE full_name END,
+                avatar = CASE WHEN avatar = '' THEN ? ELSE avatar END
+            WHERE id = ?
+          `).run(userInfo.name || '', userInfo.picture || '', user.id);
+        }
+
+        auth.startSession(res, user.id);
+        return res.redirect('/#/home');
+      }
+
+      // Xác định user từ session hoặc state kết nối Classroom
       let userId = req.user?.id;
       if (!userId && state && state.startsWith('uid_')) {
         const parts = state.split('_');
@@ -51,17 +133,8 @@ export function createClassroomRouter(db, auth, classroomService, catalog) {
       }
 
       if (!userId) {
-        return res.status(401).send('Vui lòng đăng nhập trước khi kết nối Google');
+        return res.redirect('/#/login?error=' + encodeURIComponent('Vui lòng đăng nhập trước khi kết nối Google'));
       }
-
-      // Xác định redirectUri tương ứng
-      const host = req.get('host');
-      const protocol = req.protocol;
-      const redirectUri = `${protocol}://${host}/api/auth/google/callback`;
-
-      const tokenData = await classroomService.exchangeCode(code, redirectUri);
-      const userInfo = await classroomService.getUserInfo(tokenData.access_token);
-      const expiresAt = Date.now() + (tokenData.expires_in * 1000);
 
       // Lưu vào database
       const existing = db.prepare('SELECT user_id FROM google_tokens WHERE user_id = ?').get(userId);

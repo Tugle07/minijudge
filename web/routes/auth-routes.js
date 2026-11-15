@@ -10,7 +10,7 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
 
   r.get('/config', (_req, res) => {
     res.json({
-      registerCodeRequired: Boolean(settings.registerCode),
+      registerCodeRequired: false,
       allowRegister: settings.allowRegister,
       banner: settings.banner,
       allowedLangs: settings.allowedLangs,
@@ -30,8 +30,9 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
       errors.pw = 'Mật khẩu cần từ 6 đến 128 ký tự';
     }
     const expected = settings.registerCode;
-    if (expected && String(code ?? '').trim().toUpperCase() !== expected.toUpperCase()) {
-      errors.code = 'Mã lớp không đúng';
+    const entered = String(code ?? '').trim();
+    if (entered && expected && entered.toUpperCase() !== expected.toUpperCase()) {
+      errors.code = 'Mã giới thiệu không đúng';
     }
     if (Object.keys(errors).length) return res.status(400).json({ error: 'Thông tin chưa hợp lệ', fields: errors });
 
