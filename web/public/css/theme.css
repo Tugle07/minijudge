@@ -93,10 +93,7 @@ body {
 @media (max-width: 819px) { .overview { padding: 20px 18px; } .overview .ov-stat b { font-size: 34px; } }
 
 /* Đăng nhập */
-.auth-hero { border-right: var(--bw) solid var(--ink); }
-.auth-hero h1 { font-size: clamp(36px, 3.6vw, 52px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; }
-.code-card { border: var(--bw) solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
-.auth-box h2 { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; }
+.auth-box h2 { font-size: 26px; font-weight: 800; letter-spacing: -0.025em; }
 .input, .search, .ctl { border-width: var(--bw); }
 
 /* Đề bài */
@@ -163,7 +160,7 @@ body {
   -webkit-mask: url(../img/logo-mask.png) center / contain no-repeat; mask: url(../img/logo-mask.png) center / contain no-repeat;
 }
 .logo-mark.lg { width: 48px; height: 48px; }
-.auth-hero .logo-mark { background: var(--on-accent); }
+.auth-box-head .logo-mark { background: var(--accent); }
 .logo-art {
   display: block; width: clamp(110px, 14vw, 170px); aspect-ratio: 1; background: var(--on-accent);
   -webkit-mask: url(../img/logo-mask.png) center / contain no-repeat; mask: url(../img/logo-mask.png) center / contain no-repeat;

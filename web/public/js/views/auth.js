@@ -1,34 +1,6 @@
 import { api } from '../api.js?v=31';
 import { esc, SPINNER, themeButton } from '../ui.js?v=31';
 
-const HERO_CODE = `<span style="color:var(--sp)">#include &lt;stdio.h&gt;</span>
-
-<span style="color:var(--sty)">int</span> <span style="color:var(--sfn)">main</span>(<span style="color:var(--sty)">void</span>) {
-    <span style="color:var(--sty)">long long</span> a, b;
-    <span style="color:var(--sfn)">scanf</span>(<span style="color:var(--sst)">"%lld %lld"</span>, &amp;a, &amp;b);
-    <span style="color:var(--sfn)">printf</span>(<span style="color:var(--sst)">"%lld\\n"</span>, a + b);
-    <span style="color:var(--skw)">return</span> <span style="color:var(--snu)">0</span>;
-}`;
-
-const hero = `
-  <aside class="auth-hero wide-only">
-    <div style="display:flex;align-items:center;gap:10px"><span class="logo-mark lg" aria-hidden="true"></span><span class="logo-text" style="font-size:17px">MiniJudge</span></div>
-    <div class="hero-body">
-      <span class="logo-art" role="img" aria-label="Logo MiniJudge"></span>
-      <h1>Nộp code C, nhận kết quả chấm từng test</h1>
-      <div class="code-card">
-        <div class="code-card-head"><span>p01_tong_hai_so.c</span><b class="vbadge" style="--v:var(--ac);font-size:13px">AC</b></div>
-        <pre>${HERO_CODE}</pre>
-        <div class="code-card-foot"><span>3/3 test</span><span>15 ms</span><span>1212 KB</span></div>
-      </div>
-      <ul class="hero-facts">
-        <li><b>Luyện tập</b><span>Lộ trình theo chương và bài tập theo tuần, chạy thử với test ví dụ trước khi nộp.</span></li>
-        <li><b>Cuộc thi</b><span>Thi tập trung trên lớp, chấm điểm theo subtask, giám thị theo dõi trực tiếp.</span></li>
-      </ul>
-    </div>
-    <div class="auth-foot">Kỹ thuật Lập trình C · K67</div>
-  </aside>`;
-
 export async function render(ctx) {
   const { registerCodeRequired, allowRegister } = await api('/api/config');
   const state = { tab: 'login', showPw: false, loading: false, errors: {}, general: '', form: { user: '', pw: '', pw2: '', code: '' } };
@@ -44,17 +16,23 @@ export async function render(ctx) {
     const isLogin = state.tab === 'login';
     const pwType = state.showPw ? 'text' : 'password';
     ctx.view.innerHTML = `
-      <div class="auth">${hero}
-        <main class="auth-main">
-          <div class="auth-top">
-            <span class="narrow-only" style="display:flex;align-items:center;gap:10px"><span class="logo-mark" aria-hidden="true"></span><b style="font-weight:600">MiniJudge</b></span>
-            <span></span>${themeButton()}
+      <div class="auth">
+        <header class="auth-topbar">
+          <div class="brand">
+            <span class="logo-mark" aria-hidden="true">⚡</span>
+            <span class="logo-text">MiniJudge</span>
           </div>
-          <div class="auth-center"><div class="auth-box">
-            <div style="display:flex;flex-direction:column;gap:6px">
-              <h2>${isLogin ? 'Đăng nhập' : 'Tạo tài khoản'}</h2>
-              <p class="muted" style="margin:0">${isLogin ? 'Tên đăng nhập là MSSV của bạn.' : 'Cần mã lớp do lớp trưởng cung cấp.'}</p>
+          ${themeButton()}
+        </header>
+
+        <main class="auth-center">
+          <div class="auth-box">
+            <div class="auth-box-head">
+              <div class="squircle-icon"><span class="logo-mark" aria-hidden="true"></span></div>
+              <h2>${isLogin ? 'Chào mừng trở lại' : 'Tạo tài khoản mới'}</h2>
+              <p class="muted">${isLogin ? 'Nhập thông tin tài khoản để tiếp tục luyện tập.' : 'Tạo tài khoản mới để tham gia Lớp Cộng Đồng.'}</p>
             </div>
+
             ${
               allowRegister
                 ? `<div class="segmented" role="tablist">
@@ -63,23 +41,35 @@ export async function render(ctx) {
             </div>`
                 : ''
             }
+
             ${state.general ? `<div class="alert" role="alert"><b>!</b><span>${esc(state.general)}</span></div>` : ''}
+
             <form class="form" novalidate>
-              ${field('user', 'Tên đăng nhập', input('user', { html: 'autocomplete="username" placeholder="vd. 6751071001" inputmode="text" autofocus' }), isLogin ? '' : '3–24 ký tự: chữ, số hoặc dấu _')}
+              ${field('user', 'Tên đăng nhập / MSSV', input('user', { html: 'autocomplete="username" placeholder="vd. 6751071001" inputmode="text" autofocus' }), isLogin ? '' : '3–24 ký tự: chữ, số hoặc dấu _')}
               ${field('pw', 'Mật khẩu', `<div class="pw-wrap">${input('pw', { html: `type="${pwType}" autocomplete="${isLogin ? 'current-password' : 'new-password'}" placeholder="${isLogin ? '' : 'Ít nhất 6 ký tự'}"` })}<button type="button" class="pw-toggle" data-pw aria-label="Ẩn/hiện mật khẩu">${state.showPw ? 'Ẩn' : 'Hiện'}</button></div>`)}
               ${isLogin ? '' : field('pw2', 'Nhập lại mật khẩu', input('pw2', { html: `type="${pwType}" autocomplete="new-password"` }))}
-              ${isLogin || !registerCodeRequired ? '' : field('code', 'Mã lớp', input('code', { cls: 'code', html: 'placeholder="vd. K67-XXXX" autocomplete="off"' }), 'Lấy mã từ lớp trưởng')}
+              ${isLogin || !registerCodeRequired ? '' : field('code', 'Mã lớp', input('code', { cls: 'code', html: 'placeholder="vd. K67-XXXX" autocomplete="off"' }), 'Lấy mã từ lớp trưởng (để trống nếu học tự do)')}
               <button class="btn-primary" type="submit" ${state.loading ? 'disabled' : ''} style="margin-top:4px">
                 ${state.loading ? SPINNER : ''}<span>${state.loading ? (isLogin ? 'Đang đăng nhập…' : 'Đang tạo tài khoản…') : isLogin ? 'Đăng nhập' : 'Tạo tài khoản'}</span>
+                <span aria-hidden="true" style="margin-left:4px">→</span>
               </button>
             </form>
+
             ${
               allowRegister
                 ? `<p class="switch-line">${isLogin ? 'Chưa có tài khoản?' : 'Đã có tài khoản?'} <button type="button" data-tab="${isLogin ? 'register' : 'login'}">${isLogin ? 'Tạo tài khoản' : 'Đăng nhập'}</button></p>`
                 : '<p class="switch-line">Lớp đang tạm khóa đăng ký mới. Liên hệ lớp trưởng nếu bạn chưa có tài khoản.</p>'
             }
-          </div></div>
+
+            <div class="auth-card-footer">
+              Dành cho sinh viên UTC2 và người học tự do tại <b>Lớp Cộng Đồng</b>.
+            </div>
+          </div>
         </main>
+
+        <footer class="auth-footer">
+          MiniJudge — Luyện C mỗi ngày · Kỹ thuật Lập trình & Thuật toán
+        </footer>
       </div>`;
   }
 
