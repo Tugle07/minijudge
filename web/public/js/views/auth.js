@@ -1,7 +1,5 @@
 import { api } from '../api.js?v=31';
 import { esc, SPINNER } from '../ui.js?v=31';
-import { closeBook } from './book-reader.js?v=2';
-import { MONITOR_ORIGIN, mountScene, sceneObjectsMarkup } from './login-scene.js?v=16';
 
 function waveSpans(text) {
   return text
@@ -38,18 +36,34 @@ export async function render(ctx) {
       <div class="auth" data-mode="${state.viewMode}">
         <main class="auth-center" id="authCenter">
           <!-- MÀN HÌNH 1: BỨC TRANH GIỚI THIỆU TOÀN MÀN HÌNH (HERO POSTER SHOWCASE) -->
-          <div class="hero-container ${isHero ? '' : 'is-zoomed'}" id="hero" ${isHero ? '' : 'inert'}>
-            <div class="scene" style="transform-origin:${MONITOR_ORIGIN}">
+          <div class="hero-container ${isHero ? '' : 'hidden-state'}" id="hero">
+            <div class="hero-canvas">
               <div class="hero-content">
-                <h1 class="hero-brand">
-                  <span class="brand-mini">Mini</span><span class="brand-judge">Judge</span>
-                </h1>
-                <h2 class="hero-slogan">Rèn luyện tư duy, chinh phục giải thuật</h2>
-                <p class="hero-subtag">Hệ thống chấm code tự động &amp; luyện tập trực tuyến</p>
-                <button class="btn-start" id="btnStart" type="button">Bắt đầu ngay</button>
+                <!-- Brand Display Title: Mini in white, Judge in electric cyan -->
+                <div class="hero-brand-wrap">
+                  <h1 class="hero-brand">
+                    <span class="brand-mini">Mini</span><span class="brand-judge">Judge</span>
+                  </h1>
+                </div>
+
+                <!-- Headings -->
+                <div class="hero-headings">
+                  <h2 class="hero-slogan">Rèn luyện tư duy, chinh phục giải thuật</h2>
+                  <p class="hero-subtag">Hệ thống chấm code tự động &amp; luyện tập trực tuyến</p>
+                </div>
+
+                <!-- CTA Button & Caption -->
+                <div class="hero-cta-group">
+                  <button class="btn-start" id="btnStart" type="button">
+                    Bắt đầu ngay
+                  </button>
+                  <span class="hero-btn-caption">Đăng nhập để bắt đầu luyện tập</span>
+                </div>
               </div>
-              ${sceneObjectsMarkup()}
-              <div class="hero-canvas-footer">Bấm vào sách để xem khóa học · bấm màn hình để đăng nhập</div>
+
+              <div class="hero-canvas-footer">
+                MiniJudge — Luyện Code mỗi ngày · Kỹ thuật Lập trình &amp; Thuật toán
+              </div>
             </div>
           </div>
 
@@ -75,10 +89,9 @@ export async function render(ctx) {
 
             <form class="form" novalidate>
               <div class="form-control" data-field="user">
-                <div class="input-wrap">
-                  <input class="input ${state.errors.user && isLogin ? 'err' : ''}" name="user" value="${esc(state.form.user)}" required placeholder=" " autocomplete="username" ${!isHero ? 'autofocus' : ''} />
-                  <label class="form-label">${waveSpans('Tên đăng nhập')}</label>
-                </div>
+                <input class="input ${state.errors.user && isLogin ? 'err' : ''}" name="user" value="${esc(state.form.user)}" required placeholder=" " autocomplete="username" ${!isHero ? 'autofocus' : ''} />
+                <label class="floating-label">${waveSpans('Tên đăng nhập')}</label>
+                <fieldset class="notch-box" aria-hidden="true"><legend><span>Tên đăng nhập</span></legend></fieldset>
                 <div class="field-rules user-rules">
                   <span class="rule-chip" data-rule="len"><span class="rule-icon">•</span> 3–24 ký tự</span>
                   <span class="rule-chip" data-rule="chars"><span class="rule-icon">•</span> Chữ không dấu, số, _</span>
@@ -88,11 +101,10 @@ export async function render(ctx) {
               </div>
 
               <div class="form-control" data-field="pw">
-                <div class="input-wrap">
-                  <input class="input ${state.errors.pw && isLogin ? 'err' : ''}" type="${pwType}" name="pw" value="${esc(state.form.pw)}" required placeholder=" " autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
-                  <label class="form-label">${waveSpans('Mật khẩu')}</label>
-                  <button type="button" class="pw-toggle" data-pw aria-label="Ẩn/hiện mật khẩu">${state.showPw ? 'Ẩn' : 'Hiện'}</button>
-                </div>
+                <input class="input ${state.errors.pw && isLogin ? 'err' : ''}" type="${pwType}" name="pw" value="${esc(state.form.pw)}" required placeholder=" " autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
+                <label class="floating-label">${waveSpans('Mật khẩu')}</label>
+                <fieldset class="notch-box" aria-hidden="true"><legend><span>Mật khẩu</span></legend></fieldset>
+                <button type="button" class="pw-toggle" data-pw aria-label="Ẩn/hiện mật khẩu">${state.showPw ? 'Ẩn' : 'Hiện'}</button>
                 <div class="field-rules pw-rules">
                   <div class="pw-meter"><div class="pw-meter-bar"></div></div>
                   <div class="pw-rules-grid">
@@ -108,10 +120,9 @@ export async function render(ctx) {
 
               <div class="register-only">
                 <div class="form-control" data-field="pw2">
-                  <div class="input-wrap">
-                    <input class="input ${state.errors.pw2 && isLogin ? 'err' : ''}" type="${pwType}" name="pw2" value="${esc(state.form.pw2)}" required placeholder=" " autocomplete="new-password" />
-                    <label class="form-label">${waveSpans('Nhập lại mật khẩu')}</label>
-                  </div>
+                  <input class="input ${state.errors.pw2 && isLogin ? 'err' : ''}" type="${pwType}" name="pw2" value="${esc(state.form.pw2)}" placeholder=" " autocomplete="new-password" />
+                  <label class="floating-label">${waveSpans('Nhập lại mật khẩu')}</label>
+                  <fieldset class="notch-box" aria-hidden="true"><legend><span>Nhập lại mật khẩu</span></legend></fieldset>
                   <div class="field-rules pw2-rules">
                     <span class="rule-chip" data-rule="match"><span class="rule-icon">•</span> <span class="rule-text">Trùng khớp với mật khẩu trên</span></span>
                   </div>
@@ -119,11 +130,10 @@ export async function render(ctx) {
                 </div>
 
                 <div class="form-control" data-field="code">
-                  <div class="input-wrap">
-                    <input class="input code ${state.errors.code ? 'err' : ''}" name="code" value="${esc(state.form.code)}" placeholder=" " autocomplete="off" />
-                    <label class="form-label">${waveSpans('Mã giới thiệu (không bắt buộc)')}</label>
-                  </div>
-                  ${state.errors.code ? `<span class="err-text">${esc(state.errors.code)}</span>` : '<span class="help-text">Để trống nếu học tự do</span>'}
+                  <input class="input code ${state.errors.code ? 'err' : ''}" name="code" value="${esc(state.form.code)}" placeholder=" " autocomplete="off" />
+                  <label class="floating-label">${waveSpans('Mã giới thiệu')}</label>
+                  <fieldset class="notch-box" aria-hidden="true"><legend><span>Mã giới thiệu</span></legend></fieldset>
+                  ${state.errors.code ? `<span class="err-text">${esc(state.errors.code)}</span>` : '<span class="help-text">Không bắt buộc (để trống nếu học tự do)</span>'}
                 </div>
               </div>
 
@@ -151,11 +161,8 @@ export async function render(ctx) {
           </div>
         </main>
       </div>`;
-    unmountScene();
-    unmountScene = mountScene(ctx.view.querySelector('.scene'), { onStart: expandAuth });
     updateLiveRules();
   }
-  let unmountScene = () => {};
 
   function updateLiveRules() {
     if (state.tab !== 'register') return;
@@ -248,18 +255,14 @@ export async function render(ctx) {
     if (authWrapper) authWrapper.dataset.mode = 'auth';
     const hero = ctx.view.querySelector('.hero-container');
     const authBox = ctx.view.querySelector('.auth-box');
-    /* "Camera" phóng vào màn hình, form đăng nhập hiện ra trên màn hình. */
-    if (hero) {
-      hero.classList.add('is-zoomed');
-      hero.inert = true;
-    }
+    if (hero) hero.classList.add('hidden-state');
     setTimeout(() => {
       if (authBox) {
         authBox.classList.remove('hidden-state');
         const inp = authBox.querySelector('input[name="user"]');
         if (inp) inp.focus();
       }
-    }, 380);
+    }, 150);
   }
 
   function collapseAuth() {
@@ -272,10 +275,7 @@ export async function render(ctx) {
     state.viewMode = 'hero';
     authBox.classList.add('hidden-state');
     setTimeout(() => {
-      if (hero) {
-        hero.classList.remove('is-zoomed');
-        hero.inert = false;
-      }
+      if (hero) hero.classList.remove('hidden-state');
     }, 150);
   }
 
@@ -536,8 +536,6 @@ export async function render(ctx) {
   draw();
 
   return () => {
-    unmountScene();
-    closeBook();
     ctx.view.removeEventListener('input', onInput);
     ctx.view.removeEventListener('focusin', onFocusIn);
     ctx.view.removeEventListener('focusout', onFocusOut);
