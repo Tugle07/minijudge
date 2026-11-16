@@ -301,10 +301,11 @@
     gap: 1.6vw;
   }
   .hero-brand { font-size: 11vw; }
-  .hero-slogan { font-size: 4.4vw; }
+  .hero-slogan { display: block; font-size: 4.4vw; }
   .hero-subtag { display: block; font-size: 3.4vw; }
   .btn-start { font-size: 4vw; padding: 2.6vw 8vw; margin-top: 2vw; }
   .hero-canvas-footer {
+    display: block;
     top: calc(100% + 4vw);
     bottom: auto;
     font-size: 3vw;
