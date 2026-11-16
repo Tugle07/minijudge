@@ -2,7 +2,7 @@
  * Mọi tọa độ đo theo pixel của ảnh nền (SCENE.w × SCENE.h) rồi đổi ra % nên luôn khớp vật thể
  * ở mọi tỉ lệ màn hình / mức zoom. Thay ảnh mới: chỉ cần đo lại các số dưới đây. */
 import { esc } from '../ui.js?v=31';
-import { openBook } from './book-reader.js?v=1';
+import { openBook } from './book-reader.js?v=2';
 
 export const SCENE = {
   w: 1376,

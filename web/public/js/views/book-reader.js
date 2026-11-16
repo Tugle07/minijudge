@@ -63,8 +63,8 @@ function pagesHtml(book) {
   /* StPageFlip cần số trang chẵn khi có bìa: chèn trang trắng nếu lẻ. */
   if (inner.length % 2 === 1) inner.push('<div class="book-page"><div class="book-page-in book-blank"></div></div>');
   return `
-    <div class="book-page book-cover" data-density="hard" style="--book:${color}">
-      <div class="book-cover-in">
+    <div class="book-page book-cover" data-density="hard">
+      <div class="book-cover-in" style="--book:${color}">
         <span class="book-kicker">MiniJudge · Khóa học</span>
         <h2>${esc(book.title || book.spine || '')}</h2>
         ${book.subtitle ? `<p>${esc(book.subtitle)}</p>` : ''}
@@ -72,8 +72,8 @@ function pagesHtml(book) {
       </div>
     </div>
     ${inner.join('')}
-    <div class="book-page book-cover book-back" data-density="hard" style="--book:${color}">
-      <div class="book-cover-in">
+    <div class="book-page book-cover book-back" data-density="hard">
+      <div class="book-cover-in" style="--book:${color}">
         <h2>${esc(book.spine || book.title || '')}</h2>
         <button type="button" class="btn-start" data-book-action>${esc(book.actionLabel || 'Đăng nhập để học')}</button>
       </div>

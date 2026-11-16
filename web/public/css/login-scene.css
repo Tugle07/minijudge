@@ -323,7 +323,7 @@
   display: grid;
   place-items: center;
 }
-.book-flip { width: 100%; }
+.book-flip { width: min(100%, calc(min(80dvh, 700px) * 1.5)); }
 .book-loading { color: #cbd5e1; font-size: 15px; }
 .book-close {
   position: fixed;
@@ -379,10 +379,10 @@
   color: #94a3b8;
 }
 .book-cover {
-  background: linear-gradient(135deg, var(--book) 0%, color-mix(in srgb, var(--book) 55%, #000) 100%);
   color: #fff;
 }
 .book-cover-in {
+  background: linear-gradient(135deg, var(--book) 0%, color-mix(in srgb, var(--book) 55%, #000) 100%);
   height: 100%;
   box-sizing: border-box;
   padding: 14% 12%;
