@@ -280,6 +280,23 @@
   transform: translate(-50%, 0);
 }
 
+/* Tấm nền tối phủ đúng chỗ chồng sách trong ảnh (xoá đi bằng cách che, mép làm mờ) */
+.deskshelf-backing {
+  position: absolute;
+  left: 2.6%;
+  bottom: 15.6%;
+  width: 24.5%;
+  height: 20.5%;
+  z-index: 7;
+  background: linear-gradient(180deg, #1b2530 0%, #121a22 45%, #0b0a08 100%);
+  -webkit-mask-image: radial-gradient(118% 118% at 50% 42%, #000 52%, transparent 100%);
+  mask-image: radial-gradient(118% 118% at 50% 42%, #000 52%, transparent 100%);
+  pointer-events: none;
+}
+.hero-container.is-zoomed .deskshelf-backing {
+  opacity: 0;
+}
+
 /* ---------- Kệ sách dựng đứng trên bàn ---------- */
 .deskshelf {
   position: absolute;
@@ -376,9 +393,8 @@
 .spine:hover,
 .spine:focus-visible {
   outline: none;
-  transform: translateY(-1.4cqw) scale(1.02);
-  box-shadow: 0 1.2cqw 1.8cqw rgba(0, 0, 0, 0.6), 0 0 1.6cqw rgba(56, 189, 248, 0.5), inset 0 0.08cqw 0 rgba(255, 255, 255, 0.4);
-  filter: brightness(1.12);
+  box-shadow: 0 0.5cqw 1cqw rgba(0, 0, 0, 0.55), inset 0 0 0 0.2cqw rgba(56, 189, 248, 0.95),
+    0 0 1.4cqw rgba(56, 189, 248, 0.55);
 }
 /* Mặt kệ (ván gỗ) đỡ chân sách */
 .deskshelf-plank {

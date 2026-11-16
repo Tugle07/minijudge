@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=31';
 import { esc, SPINNER } from '../ui.js?v=31';
 import { closeBook } from './book-reader.js?v=2';
-import { MONITOR_ORIGIN, mountScene, sceneObjectsMarkup } from './login-scene.js?v=6';
+import { MONITOR_ORIGIN, mountScene, sceneObjectsMarkup } from './login-scene.js?v=7';
 
 function waveSpans(text) {
   return text

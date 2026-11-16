@@ -35,7 +35,7 @@ const BOOK_LABELS = { dsa: 'Giải thuật', cpp: 'C++', oop: 'Hướng đối t
 
 /* Kệ sách dựng đứng (HTML/CSS) đặt lên mặt bàn, bên trái màn hình.
  * Vị trí & kích thước tính theo % ảnh nền, cùng hệ với mọi vật thể khác. */
-const SHELF_BOX = { left: 3.4, bottom: 17.2, width: 24, height: 30 };
+const SHELF_BOX = { left: 2.6, bottom: 17.2, width: 20, height: 30 };
 const SPINES = [
   { id: 'dsa', label: 'Giải thuật', color: '#50222a', h: 100, w: 15 },
   { id: 'cpp', label: 'C / C++', color: '#1c3146', h: 92, w: 13 },
@@ -60,6 +60,7 @@ export function sceneObjectsMarkup() {
     </div>
     <button type="button" class="scene-hot scene-hot-monitor" data-scene="monitor" style="${boxStyle(SCENE.monitor)}"
       aria-label="Ngồi vào bàn: đăng nhập"><span class="scene-tip">Ngồi vào bàn · Đăng nhập</span></button>
+    <div class="deskshelf-backing" aria-hidden="true"></div>
     <div class="deskshelf" style="${shelfStyle}">
       <div class="deskshelf-row">${spines}</div>
       <div class="deskshelf-plank" aria-hidden="true"></div>
