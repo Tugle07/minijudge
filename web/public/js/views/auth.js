@@ -1,5 +1,7 @@
 import { api } from '../api.js?v=31';
 import { esc, SPINNER } from '../ui.js?v=31';
+import { closeBook } from './book-reader.js?v=1';
+import { MONITOR_ORIGIN, mountScene, sceneObjectsMarkup } from './login-scene.js?v=1';
 
 function waveSpans(text) {
   return text
@@ -36,34 +38,18 @@ export async function render(ctx) {
       <div class="auth" data-mode="${state.viewMode}">
         <main class="auth-center" id="authCenter">
           <!-- MÀN HÌNH 1: BỨC TRANH GIỚI THIỆU TOÀN MÀN HÌNH (HERO POSTER SHOWCASE) -->
-          <div class="hero-container ${isHero ? '' : 'hidden-state'}" id="hero">
-            <div class="hero-canvas">
+          <div class="hero-container ${isHero ? '' : 'is-zoomed'}" id="hero" ${isHero ? '' : 'inert'}>
+            <div class="scene" style="transform-origin:${MONITOR_ORIGIN}">
               <div class="hero-content">
-                <!-- Brand Display Title: Mini in white, Judge in electric cyan -->
-                <div class="hero-brand-wrap">
-                  <h1 class="hero-brand">
-                    <span class="brand-mini">Mini</span><span class="brand-judge">Judge</span>
-                  </h1>
-                </div>
-
-                <!-- Headings -->
-                <div class="hero-headings">
-                  <h2 class="hero-slogan">Rèn luyện tư duy, chinh phục giải thuật</h2>
-                  <p class="hero-subtag">Hệ thống chấm code tự động &amp; luyện tập trực tuyến</p>
-                </div>
-
-                <!-- CTA Button & Caption -->
-                <div class="hero-cta-group">
-                  <button class="btn-start" id="btnStart" type="button">
-                    Bắt đầu ngay
-                  </button>
-                  <span class="hero-btn-caption">Đăng nhập để bắt đầu luyện tập</span>
-                </div>
+                <h1 class="hero-brand">
+                  <span class="brand-mini">Mini</span><span class="brand-judge">Judge</span>
+                </h1>
+                <h2 class="hero-slogan">Rèn luyện tư duy, chinh phục giải thuật</h2>
+                <p class="hero-subtag">Hệ thống chấm code tự động &amp; luyện tập trực tuyến</p>
+                <button class="btn-start" id="btnStart" type="button">Bắt đầu ngay</button>
               </div>
-
-              <div class="hero-canvas-footer">
-                MiniJudge — Luyện Code mỗi ngày · Kỹ thuật Lập trình &amp; Thuật toán
-              </div>
+              ${sceneObjectsMarkup()}
+              <div class="hero-canvas-footer">Bấm vào sách để xem khóa học · bấm màn hình để đăng nhập</div>
             </div>
           </div>
 
@@ -168,8 +154,11 @@ export async function render(ctx) {
           </div>
         </main>
       </div>`;
+    unmountScene();
+    unmountScene = mountScene(ctx.view.querySelector('.scene'), { onStart: expandAuth });
     updateLiveRules();
   }
+  let unmountScene = () => {};
 
   function updateLiveRules() {
     if (state.tab !== 'register') return;
@@ -262,14 +251,18 @@ export async function render(ctx) {
     if (authWrapper) authWrapper.dataset.mode = 'auth';
     const hero = ctx.view.querySelector('.hero-container');
     const authBox = ctx.view.querySelector('.auth-box');
-    if (hero) hero.classList.add('hidden-state');
+    /* "Camera" phóng vào màn hình, form đăng nhập hiện ra trên màn hình. */
+    if (hero) {
+      hero.classList.add('is-zoomed');
+      hero.inert = true;
+    }
     setTimeout(() => {
       if (authBox) {
         authBox.classList.remove('hidden-state');
         const inp = authBox.querySelector('input[name="user"]');
         if (inp) inp.focus();
       }
-    }, 150);
+    }, 380);
   }
 
   function collapseAuth() {
@@ -282,7 +275,10 @@ export async function render(ctx) {
     state.viewMode = 'hero';
     authBox.classList.add('hidden-state');
     setTimeout(() => {
-      if (hero) hero.classList.remove('hidden-state');
+      if (hero) {
+        hero.classList.remove('is-zoomed');
+        hero.inert = false;
+      }
     }, 150);
   }
 
@@ -543,6 +539,8 @@ export async function render(ctx) {
   draw();
 
   return () => {
+    unmountScene();
+    closeBook();
     ctx.view.removeEventListener('input', onInput);
     ctx.view.removeEventListener('focusin', onFocusIn);
     ctx.view.removeEventListener('focusout', onFocusOut);

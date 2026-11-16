@@ -1,0 +1,409 @@
+/* ---------- Trang login: khung cảnh "góc làm việc" ----------
+ * Mọi kích thước trong .scene tính theo bề ngang khung (cqw) hoặc % — KHÔNG dùng px —
+ * nên chữ, nút, điểm bấm co giãn đúng theo ảnh ở mọi tỉ lệ màn hình, mức zoom, scale Windows.
+ * Ảnh 1376×768; vùng tường trống phía trên màn hình cao ~28% ảnh (≈15.8cqw). */
+
+.hero-container {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #030712;
+  z-index: 5;
+}
+/* Nền mờ lan ra viền cho màn hình siêu rộng / siêu cao */
+.hero-container::before {
+  content: '';
+  position: absolute;
+  inset: -25px;
+  background: url('../img/hero-bg.jpg?v=111') center / cover;
+  filter: blur(50px) brightness(0.35);
+  transform: scale(1.1);
+  pointer-events: none;
+}
+
+.scene {
+  position: relative;
+  width: min(100vw, calc(100dvh * 1376 / 768));
+  aspect-ratio: 1376 / 768;
+  background: url('../img/hero-bg.jpg?v=111') center / 100% 100% no-repeat;
+  box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
+  container-type: inline-size;
+  z-index: 6;
+  transition: transform 0.6s cubic-bezier(0.65, 0, 0.35, 1), filter 0.6s ease;
+}
+/* Mở form: "camera" phóng vào màn hình (transform-origin = tâm màn hình, đặt trong HTML) */
+.hero-container.is-zoomed .scene {
+  transform: scale(2.1);
+  filter: brightness(0.8);
+}
+.hero-container.is-zoomed .hero-content,
+.hero-container.is-zoomed .hero-canvas-footer,
+.hero-container.is-zoomed .scene-hot {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Tiêu đề + nút: nằm gọn trong vùng tường phía trên màn hình */
+.hero-content {
+  position: absolute;
+  top: 2.6%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 70%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45cqw;
+  text-align: center;
+  z-index: 10;
+  transition: opacity 0.3s ease;
+}
+.hero-content > * {
+  margin: 0;
+}
+.hero-brand {
+  font-family: var(--font-display, 'Bricolage Grotesque', sans-serif);
+  font-size: 4.2cqw;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  user-select: none;
+}
+.hero-brand .brand-mini {
+  color: #fff;
+  text-shadow: 0 0.3cqw 2cqw rgba(0, 0, 0, 0.95);
+}
+.hero-brand .brand-judge {
+  background: linear-gradient(135deg, #38bdf8 0%, #2563eb 60%, #60a5fa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 2cqw rgba(56, 189, 248, 0.6));
+}
+.hero-slogan {
+  font-family: var(--font-display, 'Be Vietnam Pro', sans-serif);
+  font-size: 1.45cqw;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: -0.015em;
+  text-shadow: 0 0.15cqw 1cqw rgba(0, 0, 0, 0.95);
+}
+.hero-subtag {
+  font-size: 1cqw;
+  line-height: 1.25;
+  font-weight: 500;
+  color: #cbd5e1;
+  text-shadow: 0 0.15cqw 0.6cqw rgba(0, 0, 0, 0.85);
+}
+
+.btn-start {
+  font-size: 1.15cqw;
+  padding: 0.62cqw 2.3cqw;
+  margin-top: 0.5cqw;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 50%, #38bdf8 100%);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 0.6cqw 1.8cqw -0.3cqw rgba(56, 189, 248, 0.65), inset 0 1.5px 1.5px rgba(255, 255, 255, 0.5);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease, filter 0.3s ease;
+}
+.btn-start:hover {
+  transform: translateY(-2px) scale(1.04);
+  filter: brightness(1.08);
+}
+.btn-start:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.hero-canvas-footer {
+  position: absolute;
+  bottom: 1.2%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.8cqw;
+  color: #94a3b8;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 10;
+  transition: opacity 0.3s ease;
+}
+
+/* Khung nhỏ (laptop nhỏ, zoom lớn): bỏ dòng phụ, chữ chính to hơn để còn đọc được */
+@container (max-width: 900px) {
+  .hero-brand { font-size: 4.4cqw; }
+  .hero-slogan { font-size: 1.75cqw; }
+  .hero-subtag { display: none; }
+  .btn-start { font-size: 1.5cqw; padding: 0.8cqw 2.8cqw; }
+  .hero-canvas-footer { font-size: 1.1cqw; }
+}
+
+/* ---------- Màn hình "sống": IDE gõ lời giải rồi chấm ---------- */
+.scene-monitor {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 0.25cqw;
+  background: #0b1220;
+  box-shadow: 0 0 1.2cqw rgba(56, 189, 248, 0.25), inset 0 0 0.6cqw rgba(0, 0, 0, 0.8);
+  z-index: 7;
+  pointer-events: none;
+}
+.ide {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  font-size: 0.7cqw;
+  line-height: 1.4;
+}
+.ide-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.35cqw;
+  height: 1.3cqw;
+  padding: 0 0.6cqw;
+  background: #111827;
+  border-bottom: 1px solid #1f2937;
+}
+.ide-bar span {
+  width: 0.45cqw;
+  height: 0.45cqw;
+  border-radius: 50%;
+  background: #475569;
+}
+.ide-bar span:nth-child(1) { background: #f87171; }
+.ide-bar span:nth-child(2) { background: #fbbf24; }
+.ide-bar span:nth-child(3) { background: #4ade80; }
+.ide-bar em {
+  margin-left: auto;
+  margin-right: auto;
+  font-style: normal;
+  font-size: 0.62cqw;
+  color: #64748b;
+}
+.ide-code {
+  margin: 0;
+  padding: 0.7cqw 1.2cqw;
+  color: #cbd5e1;
+  white-space: pre;
+  overflow: hidden;
+}
+.ide-caret {
+  display: inline-block;
+  width: 0.4cqw;
+  height: 0.9cqw;
+  vertical-align: -0.15cqw;
+  background: #38bdf8;
+  animation: ide-blink 1s steps(1) infinite;
+}
+@keyframes ide-blink {
+  50% { opacity: 0; }
+}
+.tk-pp { color: #c084fc; }
+.tk-str { color: #86efac; }
+.tk-kw { color: #60a5fa; }
+.tk-fn { color: #fbbf24; }
+.tk-num { color: #f472b6; }
+.ide-term {
+  margin: 0;
+  min-height: 6.9cqw;
+  padding: 0.5cqw 1.2cqw;
+  border-top: 1px solid #1f2937;
+  background: #060b16;
+  color: #94a3b8;
+  white-space: pre;
+  overflow: hidden;
+}
+.tm-cmd { color: #e2e8f0; }
+.tm-ac { color: #4ade80; font-weight: 700; }
+
+/* ---------- Điểm bấm trên vật thể ---------- */
+.scene-hot {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 0.4cqw;
+  background: transparent;
+  cursor: pointer;
+  z-index: 8;
+  transition: box-shadow 0.25s ease, background-color 0.25s ease, opacity 0.3s ease;
+}
+.scene-hot:hover,
+.scene-hot:focus-visible {
+  outline: none;
+  background: rgba(56, 189, 248, 0.08);
+  box-shadow: 0 0 0 0.15cqw rgba(56, 189, 248, 0.9), 0 0 2cqw rgba(56, 189, 248, 0.45);
+}
+.scene-hot-monitor:hover,
+.scene-hot-monitor:focus-visible {
+  background: transparent;
+  box-shadow: 0 0 0 0.12cqw rgba(56, 189, 248, 0.6), 0 0 3cqw rgba(56, 189, 248, 0.35);
+}
+.scene-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.5cqw);
+  transform: translate(-50%, 0.3cqw);
+  padding: 0.3cqw 0.7cqw;
+  border-radius: 0.4cqw;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #e2e8f0;
+  font-size: 0.85cqw;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.scene-hot-monitor .scene-tip {
+  bottom: auto;
+  top: calc(100% + 1.2cqw);
+}
+.scene-hot:hover .scene-tip,
+.scene-hot:focus-visible .scene-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ---------- Điện thoại / màn dọc: tiêu đề nằm trên, khung cảnh đầy đủ bên dưới ---------- */
+@media (orientation: portrait), (max-width: 700px) {
+  .hero-container::before { display: none; }
+  .scene {
+    width: 100vw;
+    margin-top: 40vw;
+    box-shadow: none;
+  }
+  .hero-content {
+    top: auto;
+    bottom: calc(100% + 6vw);
+    width: 92vw;
+    gap: 1.6vw;
+  }
+  .hero-brand { font-size: 11vw; }
+  .hero-slogan { font-size: 4.4vw; }
+  .hero-subtag { display: block; font-size: 3.4vw; }
+  .btn-start { font-size: 4vw; padding: 2.6vw 8vw; margin-top: 2vw; }
+  .hero-canvas-footer {
+    top: calc(100% + 4vw);
+    bottom: auto;
+    font-size: 3vw;
+    white-space: normal;
+    width: 90vw;
+    text-align: center;
+  }
+  .scene-tip { font-size: 2.8vw; padding: 1vw 2vw; }
+}
+
+/* ---------- Sách mở dạng flip book ---------- */
+.book-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+.book-modal.open { opacity: 1; }
+.book-stage {
+  width: min(92vw, 1040px);
+  height: min(80dvh, 700px);
+  display: grid;
+  place-items: center;
+}
+.book-flip { width: 100%; }
+.book-loading { color: #cbd5e1; font-size: 15px; }
+.book-close {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  font-size: 18px;
+  cursor: pointer;
+  z-index: 61;
+}
+.book-close:hover { background: rgba(30, 41, 59, 0.95); }
+.book-page {
+  background: #fbf7ee;
+  color: #1f2937;
+  overflow: hidden;
+}
+.book-page-in {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 9% 9% 12%;
+  overflow: auto;
+  font-size: 15px;
+  line-height: 1.6;
+  box-shadow: inset 0 0 30px rgba(120, 90, 40, 0.12);
+}
+.book-page-in h3 {
+  margin: 0 0 0.8em;
+  font-size: 1.3em;
+  color: #0f172a;
+}
+.book-body p { margin: 0 0 0.8em; }
+.book-body ul { margin: 0 0 0.8em; padding-left: 1.2em; }
+.book-body code {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 0.9em;
+  background: rgba(15, 23, 42, 0.07);
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
+}
+.book-num {
+  position: absolute;
+  bottom: 4%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.book-cover {
+  background: linear-gradient(135deg, var(--book) 0%, color-mix(in srgb, var(--book) 55%, #000) 100%);
+  color: #fff;
+}
+.book-cover-in {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 14% 12%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+  box-shadow: inset 6px 0 18px rgba(0, 0, 0, 0.35);
+}
+.book-cover-in h2 { margin: 0; font-size: 28px; line-height: 1.2; }
+.book-cover-in p { margin: 0; opacity: 0.85; }
+.book-kicker { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.75; }
+.book-hint { font-size: 13px; opacity: 0.7; margin-top: 12px; }
+.book-back .btn-start { font-size: 15px; padding: 10px 26px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .hero-content,
+  .scene-hot,
+  .book-modal { transition: none; }
+  .ide-caret { animation: none; }
+}
