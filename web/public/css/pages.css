@@ -105,17 +105,17 @@
 }
 
 [data-theme="light"] .hero-canvas {
-  background-image: url('../img/hero-bg-day.jpg?v=115');
+  background-image: url('../img/hero-bg-day.jpg?v=118');
 }
 
 [data-theme="dark"] .hero-canvas {
-  background-image: url('../img/hero-bg-night.jpg?v=115');
+  background-image: url('../img/hero-bg-night.jpg?v=118');
 }
 
 /* Clickable Sun & Moon Celestial Toggle (Tọa độ chuẩn xác tại Mặt trời / Mặt trăng ngoài cửa sổ) */
 .celestial-toggle {
   position: absolute;
-  left: 5.23%;
+  left: 5.31%;
   top: 11.98%;
   transform: translate(-50%, -50%);
   width: clamp(34px, 6.2cqh, 56px);
@@ -595,15 +595,15 @@
 .auth-box .user-label,
 .auth-box .form-control label {
   position: absolute;
-  top: 0;
+  top: 50%;
   left: 15px;
   color: #e8e8e8;
   pointer-events: none;
-  transform: translateY(1rem);
-  transform-origin: left top;
+  transform: translateY(-50%);
+  transform-origin: left center;
   transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   font-size: 1rem;
-  line-height: 1.2;
+  line-height: 1;
   user-select: none;
   z-index: 2;
   white-space: nowrap;
@@ -622,6 +622,7 @@
 .auth-box .input:focus ~ .user-label,
 .auth-box .input:valid:not(:placeholder-shown) ~ .user-label,
 .auth-box .input:not(:placeholder-shown) ~ .user-label {
+  top: 0;
   transform: translateY(-50%) scale(0.8);
   background-color: #0d121e;
   padding: 0 .3em;

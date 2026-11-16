@@ -41,8 +41,8 @@ export async function render(ctx) {
 
                 <!-- Headings -->
                 <div class="hero-headings">
-                  <h2 class="hero-slogan">Rèn luyện tư duy, chinh phục giải thuật</h2>
-                  <p class="hero-subtag">Hệ thống chấm code tự động &amp; luyện tập trực tuyến</p>
+                  <h2 class="hero-slogan">Ngồi vào bàn và code đi</h2>
+                  <p class="hero-subtag">Chỉ có không ngừng luyện tập mới khiến bạn tiến bộ hằng ngày.</p>
                 </div>
 
                 <!-- CTA Button -->
