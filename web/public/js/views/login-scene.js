@@ -33,15 +33,23 @@ export const MONITOR_ORIGIN = `${pct((SCENE.monitor.x1 + SCENE.monitor.x2) / 2, 
 
 const BOOK_LABELS = { dsa: 'Giải thuật', cpp: 'C++', oop: 'Hướng đối tượng', python: 'Python' };
 
+/* Kệ sách dựng đứng (HTML/CSS) đặt lên mặt bàn, bên trái màn hình.
+ * Vị trí & kích thước tính theo % ảnh nền, cùng hệ với mọi vật thể khác. */
+const SHELF_BOX = { left: 3.4, bottom: 17.2, width: 24, height: 30 };
+const SPINES = [
+  { id: 'dsa', label: 'Giải thuật', color: '#6d1f2b', h: 100, w: 15 },
+  { id: 'cpp', label: 'C / C++', color: '#1f3b57', h: 92, w: 13 },
+  { id: 'oop', label: 'Lập trình HĐT', color: '#2a3550', h: 97, w: 14 },
+  { id: 'python', label: 'Python', color: '#7a1f49', h: 88, w: 13 },
+];
+
 export function sceneObjectsMarkup() {
-  const shelf = SCENE.shelf.map((p) => `<polygon points="${p}" />`).join('');
-  const books = SCENE.books
-    .map(
-      (b) =>
-        `<polygon class="hot-book" data-book="${b.id}" points="${b.points}" tabindex="0" role="button"
-          aria-label="Mở sách ${esc(BOOK_LABELS[b.id] || b.id)}"><title>${esc(BOOK_LABELS[b.id] || b.id)}</title></polygon>`,
-    )
-    .join('');
+  const spines = SPINES.map(
+    (s) => `<button type="button" class="spine" data-book="${s.id}"
+        style="--c:${s.color};--h:${s.h}%;--w:${s.w}cqw" aria-label="Mở sách ${esc(s.label)}">
+        <span class="spine-label">${esc(s.label)}</span></button>`,
+  ).join('');
+  const shelfStyle = `left:${SHELF_BOX.left}%;bottom:${SHELF_BOX.bottom}%;width:${SHELF_BOX.width}%;height:${SHELF_BOX.height}%`;
   return `
     <div class="scene-monitor" style="${boxStyle(SCENE.monitor)}" aria-hidden="true">
       <div class="ide">
@@ -52,21 +60,13 @@ export function sceneObjectsMarkup() {
     </div>
     <button type="button" class="scene-hot scene-hot-monitor" data-scene="monitor" style="${boxStyle(SCENE.monitor)}"
       aria-label="Ngồi vào bàn: đăng nhập"><span class="scene-tip">Ngồi vào bàn · Đăng nhập</span></button>
-    <svg class="scene-hotspots" viewBox="0 0 ${SCENE.w} ${SCENE.h}" preserveAspectRatio="none">
-      <g class="scene-shelf" aria-hidden="true">${shelf}</g>
-      ${books}
-    </svg>
-    <div class="scene-tip-float" hidden></div>
+    <div class="deskshelf" style="${shelfStyle}">
+      <div class="deskshelf-row">${spines}</div>
+      <div class="deskshelf-plank" aria-hidden="true"></div>
+    </div>
     <div class="scene-swipe-hint" aria-hidden="true">← Vuốt để nhìn quanh bàn →</div>
   `;
 }
-
-const polyCentroidTop = (points) => {
-  const pts = points.split(' ').map((p) => p.split(',').map(Number));
-  const cx = pts.reduce((s, [x]) => s + x, 0) / pts.length;
-  const top = Math.min(...pts.map(([, y]) => y));
-  return { cx, top };
-};
 
 /* Lời giải mẫu gõ trên màn hình: [lớp tô màu, đoạn chữ] */
 const CODE = [
@@ -156,33 +156,6 @@ export function mountScene(root, { onStart }) {
   };
   root.addEventListener('click', onClick);
 
-  /* Đa giác SVG không tự coi Enter/Space là click, nên xử lý tay. */
-  const onKey = (e) => {
-    const book = e.target.closest('[data-book]');
-    if (book && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault();
-      openBook(book.dataset.book, { onAction: onStart, returnFocus: book });
-    }
-  };
-  root.addEventListener('keydown', onKey);
-
-  /* Nhãn tên sách nổi lên theo đúng đỉnh đa giác (vì đa giác SVG không gắn tooltip HTML được). */
-  const tip = root.querySelector('.scene-tip-float');
-  const showTip = (e) => {
-    const poly = e.target.closest('.hot-book');
-    if (!poly || !tip) return;
-    const { cx, top } = polyCentroidTop(poly.getAttribute('points'));
-    tip.textContent = BOOK_LABELS[poly.dataset.book] || poly.dataset.book;
-    tip.style.left = `${(cx / SCENE.w) * 100}%`;
-    tip.style.top = `${(top / SCENE.h) * 100}%`;
-    tip.hidden = false;
-  };
-  const hideTip = () => tip && (tip.hidden = true);
-  root.addEventListener('pointerover', showTip);
-  root.addEventListener('pointerout', hideTip);
-  root.addEventListener('focusin', showTip);
-  root.addEventListener('focusout', hideTip);
-
   /* Màn dọc: khung cảnh rộng hơn màn hình, vuốt ngang để nhìn quanh. Mở ra thì đứng giữa màn hình cong. */
   const viewport = root.parentElement;
   const portrait = matchMedia('(max-aspect-ratio: 10/11)');
@@ -208,11 +181,6 @@ export function mountScene(root, { onStart }) {
     stopped = true;
     clearTimeout(timer);
     root.removeEventListener('click', onClick);
-    root.removeEventListener('keydown', onKey);
-    root.removeEventListener('pointerover', showTip);
-    root.removeEventListener('pointerout', hideTip);
-    root.removeEventListener('focusin', showTip);
-    root.removeEventListener('focusout', hideTip);
     portrait.removeEventListener('change', centerOnMonitor);
     window.removeEventListener('resize', onResize);
     viewport?.removeEventListener('scroll', onScroll);

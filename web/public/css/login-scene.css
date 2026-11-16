@@ -42,7 +42,7 @@
 .hero-container.is-zoomed .hero-content,
 .hero-container.is-zoomed .hero-canvas-footer,
 .hero-container.is-zoomed .scene-hot,
-.hero-container.is-zoomed .scene-hotspots,
+.hero-container.is-zoomed .deskshelf,
 .hero-container.is-zoomed .scene-tip-float {
   opacity: 0;
   pointer-events: none;
@@ -278,6 +278,87 @@
 .scene-hot:focus-visible .scene-tip {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* ---------- Kệ sách dựng đứng trên bàn ---------- */
+.deskshelf {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  z-index: 8;
+  transition: opacity 0.3s ease;
+}
+.deskshelf-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.7cqw;
+  height: 100%;
+  padding: 0 1.1cqw;
+}
+.spine {
+  position: relative;
+  width: var(--w);
+  height: var(--h);
+  padding: 0;
+  border: none;
+  border-radius: 0.25cqw 0.25cqw 0.1cqw 0.1cqw;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.28) 0, rgba(255, 255, 255, 0) 16%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0) 78%, rgba(0, 0, 0, 0.45) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 72%, #fff 10%), var(--c) 32%, color-mix(in srgb, var(--c) 60%, #000) 100%);
+  box-shadow: 0 0.5cqw 1cqw rgba(0, 0, 0, 0.55), inset 0 0.08cqw 0 rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transform-origin: bottom center;
+  transition: transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.22s ease, filter 0.22s ease;
+  overflow: hidden;
+}
+/* Đường gân trang sách ở mép phải gáy */
+.spine::after {
+  content: '';
+  position: absolute;
+  top: 6%;
+  bottom: 6%;
+  right: 0.12cqw;
+  width: 0.5cqw;
+  background: repeating-linear-gradient(180deg, rgba(240, 235, 225, 0.75) 0 0.12cqw, rgba(120, 110, 95, 0.5) 0.12cqw 0.24cqw);
+  border-radius: 1px;
+}
+.spine-label {
+  position: absolute;
+  inset: 0.5cqw 0.5cqw 0.9cqw 0.5cqw;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--font-display, 'Be Vietnam Pro', sans-serif);
+  font-weight: 700;
+  font-size: 0.95cqw;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 0.1cqw 0.3cqw rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.spine:hover,
+.spine:focus-visible {
+  outline: none;
+  transform: translateY(-1.4cqw) scale(1.02);
+  box-shadow: 0 1.2cqw 1.8cqw rgba(0, 0, 0, 0.6), 0 0 1.6cqw rgba(56, 189, 248, 0.5), inset 0 0.08cqw 0 rgba(255, 255, 255, 0.4);
+  filter: brightness(1.12);
+}
+/* Mặt kệ (ván gỗ) đỡ chân sách */
+.deskshelf-plank {
+  height: 2.4cqw;
+  margin-top: -0.3cqw;
+  border-radius: 0.3cqw;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0, rgba(0, 0, 0, 0) 30%),
+    linear-gradient(180deg, #2a1d12 0%, #170f09 100%);
+  box-shadow: 0 0.6cqw 1.2cqw rgba(0, 0, 0, 0.6);
 }
 
 /* ---------- Điểm bấm đa giác (SVG) bám đúng hình vật thể ---------- */
