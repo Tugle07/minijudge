@@ -64,7 +64,7 @@ Nội dung từng cuốn sách: chủ dự án soạn sau. Định dạng dự k
 - Bố cục **giữ như ảnh hiện tại**: cửa sổ bên trái, màn hình cong ở giữa, chồng sách trái, chậu cây, laptop phải, tranh mạch điện phải, bàn phím + chuột ở giữa dưới. Phần tường phía trên màn hình **để trống ít nhất 25% chiều cao ảnh** (chỗ đặt logo/tiêu đề).
 - **Không có chữ đọc được, không logo hãng** ở bất kỳ đâu (màn hình, laptop, sách, bàn phím).
 - Màn hình cong và màn laptop: **tắt, đen bóng** (mình phủ nội dung HTML thật lên).
-- Gáy sách: **trơn, không chữ**, 5 cuốn màu khác nhau rõ ràng (để đặt tên khóa học lên).
+- **Không vẽ sách trong ảnh nữa.** Kệ sách giờ được dựng đứng bằng HTML/CSS và phủ lên góc bàn (gáy sách đứng, tên khóa học viết dọc, có chặn sách). Vì vậy ảnh mới hãy **để trống góc bàn trái của màn hình** (chỗ chồng sách cũ): chỉ còn mặt bàn, để kệ CSS đặt lên không bị đè bởi sách trong ảnh. Chậu cây nhỏ bên cạnh thì giữ.
 - Vùng **kính cửa sổ: tô kín một màu xanh lá thuần `#00FF00`** (chroma key), không phản chiếu, không vật gì ngoài cửa sổ. Khung cửa sổ giữ nguyên. Mình sẽ cắt màu này thành trong suốt để vẽ trời phía sau.
 
 ### Ảnh cần tạo
