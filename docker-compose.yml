@@ -16,6 +16,8 @@ services:
     volumes:
       - minijudge-data:/data
       - minijudge-problems:/problems-custom
+      # Cấu hình OAuth Google (chứa client_secret) để ngoài repo; đặt GOOGLE_OAUTH_FILE trong .env.
+      - ${GOOGLE_OAUTH_FILE:-/dev/null}:/app/web/config/google-oauth.json:ro
     # Chỉ mở trên máy chủ (cho health check); người dùng vào qua Cloudflare Tunnel,
     # để không ai gọi thẳng cổng này và giả header CF-Connecting-IP.
     ports:
