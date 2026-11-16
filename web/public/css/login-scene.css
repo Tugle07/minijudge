@@ -280,17 +280,17 @@
   transform: translate(-50%, 0);
 }
 
-/* Tấm nền tối phủ đúng chỗ chồng sách trong ảnh (xoá đi bằng cách che, mép làm mờ) */
+/* Tấm nền tối phủ đúng chỗ chồng sách trong ảnh (che đi, mép mờ dần tiệp tường trên & gỗ dưới) */
 .deskshelf-backing {
   position: absolute;
-  left: 2.6%;
-  bottom: 15.6%;
-  width: 24.5%;
-  height: 20.5%;
+  left: 2%;
+  bottom: 14.8%;
+  width: 25.5%;
+  height: 22%;
   z-index: 7;
-  background: linear-gradient(180deg, #1b2530 0%, #121a22 45%, #0b0a08 100%);
-  -webkit-mask-image: radial-gradient(118% 118% at 50% 42%, #000 52%, transparent 100%);
-  mask-image: radial-gradient(118% 118% at 50% 42%, #000 52%, transparent 100%);
+  background: linear-gradient(180deg, #1a2531 0%, #121a24 38%, #1a110a 78%, #140c06 100%);
+  -webkit-mask-image: radial-gradient(130% 125% at 50% 40%, #000 28%, rgba(0, 0, 0, 0.55) 68%, transparent 100%);
+  mask-image: radial-gradient(130% 125% at 50% 40%, #000 28%, rgba(0, 0, 0, 0.55) 68%, transparent 100%);
   pointer-events: none;
 }
 .hero-container.is-zoomed .deskshelf-backing {
@@ -312,11 +312,11 @@
 .deskshelf::after {
   content: '';
   position: absolute;
-  left: -6%;
-  right: -6%;
-  bottom: -0.6cqw;
-  height: 3cqw;
-  background: radial-gradient(60% 100% at 50% 0, rgba(0, 0, 0, 0.6), transparent 72%);
+  left: -12%;
+  right: -12%;
+  bottom: -0.9cqw;
+  height: 3.6cqw;
+  background: radial-gradient(58% 100% at 50% 0, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0.3) 55%, transparent 78%);
   pointer-events: none;
   z-index: -1;
 }

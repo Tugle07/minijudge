@@ -7,7 +7,8 @@ import { openBook } from './book-reader.js?v=2';
 export const SCENE = {
   w: 1376,
   h: 768,
-  monitor: { x1: 403, y1: 222, x2: 970, y2: 487 },
+  /* Trùm sát viền trong của màn hình để không lòi ánh sáng/taskbar của ảnh ra mép. */
+  monitor: { x1: 398, y1: 218, x2: 975, y2: 495 },
   /* Khung kệ ôm chồng sách: 2 trụ đứng + đáy (toạ độ ảnh gốc). */
   shelf: [
     '60,500 76,499 76,636 58,650',
