@@ -318,50 +318,29 @@
   margin-top: 14px;
 }
 
-/* Form Control Hiện Đại: Label Độc Lập Bên Trên, Viền Ô Nhập Độc Lập Hoàn Toàn (Tuyệt đối không đè viền / không cắt viền) */
+/* Form Control: Wave Floating Label Effect */
 .auth-box .form-control {
   display: flex;
   flex-direction: column;
   position: relative;
   width: 100%;
+  margin: 18px 0 16px;
 }
 
 .auth-box .form-control .label-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
-}
-
-.auth-box .form-control .form-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #94a3b8;
-  display: flex;
-  align-items: center;
-  margin-bottom: 6px;
-  user-select: none;
-  transition: color 0.2s ease, text-shadow 0.2s ease;
-}
-
-.auth-box .form-control .form-label span {
-  display: inline-block;
-  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease;
+  position: relative;
 }
 
 .auth-box .form-control .label-opt {
+  position: absolute;
+  right: 0;
+  top: -18px;
   font-size: 11.5px;
   color: #64748b;
   font-weight: 500;
-}
-
-/* Khi focus vào ô nhập: Nhãn phát sáng cyan hiện đại và nảy nhẹ */
-.auth-box .form-control:focus-within .form-label {
-  color: #38bdf8;
-  text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
-}
-.auth-box .form-control:focus-within .form-label span {
-  transform: translateY(-1px);
 }
 
 .auth-box .form-control .input-wrap {
@@ -370,52 +349,73 @@
 }
 
 .auth-box .form-control .input {
+  background-color: transparent;
+  border: 0;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.28);
+  border-radius: 0;
+  display: block;
   width: 100%;
-  height: 48px;
-  padding: 0 16px;
-  border-radius: 14px;
-  background: rgba(8, 13, 24, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-top: 1px solid rgba(255, 255, 255, 0.22);
-  color: #ffffff;
+  padding: 12px 0 10px;
+  font-size: 16px;
   font-family: inherit;
-  font-size: 14.5px;
-  outline: none;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.25);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  color: #ffffff;
+  outline: 0;
+  box-shadow: none;
+  transition: border-bottom-color 0.25s ease;
   box-sizing: border-box;
 }
 
-.auth-box .form-control .input::placeholder {
-  color: #475569;
-  font-size: 13.5px;
-}
-
-.auth-box .form-control .input:focus {
-  background: rgba(12, 20, 36, 0.9);
-  border-color: #38bdf8;
-  box-shadow: 
-    0 0 0 3px rgba(56, 189, 248, 0.2),
-    0 8px 24px -4px rgba(56, 189, 248, 0.4),
-    inset 0 2px 4px rgba(0, 0, 0, 0.4);
+.auth-box .form-control .input:focus,
+.auth-box .form-control .input:valid,
+.auth-box .form-control .input:not(:placeholder-shown) {
+  outline: 0;
+  border-bottom-color: lightblue;
 }
 
 .auth-box .form-control .input.err {
-  border-color: #ef4444 !important;
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25), inset 0 2px 4px rgba(0, 0, 0, 0.4) !important;
+  border-bottom-color: #ef4444 !important;
 }
 
-.auth-box .form-control:has(.input.err) .form-label {
+.auth-box .form-control .form-label {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  pointer-events: none;
+  margin: 0;
+  user-select: none;
+  display: flex;
+}
+
+.auth-box .form-control .form-label span {
+  display: inline-block;
+  font-size: 16px;
+  min-width: 5px;
+  color: #94a3b8;
+  transition: 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+.auth-box .form-control .input:focus + .form-label span,
+.auth-box .form-control .input:valid + .form-label span,
+.auth-box .form-control .input:not(:placeholder-shown) + .form-label span {
+  color: lightblue;
+  transform: translateY(-28px);
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: 0 0 10px rgba(173, 216, 230, 0.45);
+}
+
+.auth-box .form-control:has(.input.err) .form-label span {
   color: #f87171 !important;
+  text-shadow: 0 0 10px rgba(248, 113, 113, 0.45);
 }
 
 .auth-box .form-control .pw-toggle {
   position: absolute;
-  right: 10px;
+  right: 0;
   top: 50%;
   transform: translateY(-50%);
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
   color: #94a3b8;
   font-size: 12px;
@@ -432,7 +432,7 @@
 
 .auth-box .form-control .input[name="pw"],
 .auth-box .form-control .input[name="pw2"] {
-  padding-right: 68px;
+  padding-right: 58px;
 }
 
 .auth-box .form-control .err-text {

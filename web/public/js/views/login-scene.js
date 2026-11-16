@@ -7,8 +7,8 @@ import { openBook } from './book-reader.js?v=2';
 export const SCENE = {
   w: 1376,
   h: 768,
-  /* Trùm sát viền trong của màn hình để không lòi ánh sáng/taskbar của ảnh ra mép. */
-  monitor: { x1: 398, y1: 218, x2: 975, y2: 495 },
+  /* Trùm kín vùng chữ sáng của màn hình (ảnh mới: màn hình còn chữ loạn) để phủ IDE lên. */
+  monitor: { x1: 390, y1: 160, x2: 983, y2: 404 },
   /* Khung kệ ôm chồng sách: 2 trụ đứng + đáy (toạ độ ảnh gốc). */
   shelf: [
     '60,500 76,499 76,636 58,650',
@@ -36,7 +36,7 @@ const BOOK_LABELS = { dsa: 'Giải thuật', cpp: 'C++', oop: 'Hướng đối t
 
 /* Kệ sách dựng đứng (HTML/CSS) đặt lên mặt bàn, bên trái màn hình.
  * Vị trí & kích thước tính theo % ảnh nền, cùng hệ với mọi vật thể khác. */
-const SHELF_BOX = { left: 2.4, bottom: 17.2, width: 24, height: 31 };
+const SHELF_BOX = { left: 12.5, bottom: 10.5, width: 13.5, height: 20 };
 const SPINES = [
   { id: 'dsa', label: 'Giải thuật', color: '#50222a', h: 87, w: 14 },
   { id: 'cpp', label: 'C / C++', color: '#1c3146', h: 80, w: 12 },
@@ -52,6 +52,8 @@ export function sceneObjectsMarkup() {
   ).join('');
   const shelfStyle = `left:${SHELF_BOX.left}%;bottom:${SHELF_BOX.bottom}%;width:${SHELF_BOX.width}%;height:${SHELF_BOX.height}%`;
   return `
+    <button type="button" class="scene-hot scene-hot-window" data-scene="daynight" style="left:0;top:0;width:16.5%;height:72%"
+      aria-label="Đổi thời gian Ngày / Đêm"><span class="scene-tip">Cửa sổ · Đổi Ngày / Đêm</span></button>
     <div class="scene-monitor" style="${boxStyle(SCENE.monitor)}" aria-hidden="true">
       <div class="ide">
         <div class="ide-bar"><span></span><span></span><span></span><em>main.c — MiniJudge</em></div>
@@ -147,7 +149,7 @@ export function mountScene(root, { onStart }) {
     play();
   }
 
-  const art = root.querySelector('.scene-art');
+  const art = root.classList?.contains('scene') ? root : (root.querySelector('.scene') || root);
   /* Khôi phục lựa chọn ngày/đêm đã lưu. */
   try {
     if (localStorage.getItem('mj-login-time') === 'day') art?.classList.add('day');

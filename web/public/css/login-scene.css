@@ -18,21 +18,29 @@
   content: '';
   position: absolute;
   inset: -25px;
-  background: url('../img/hero-bg.jpg?v=113') center / cover;
+  background: url('../img/hero-bg-night.jpg?v=116') center / cover;
   filter: blur(50px) brightness(0.35);
   transform: scale(1.1);
   pointer-events: none;
+  transition: background-image 0.4s ease, filter 0.4s ease;
+}
+.hero-container:has(.scene.day)::before {
+  background-image: url('../img/hero-bg-day.jpg?v=116');
+  filter: blur(50px) brightness(0.5);
 }
 
 .scene {
   position: relative;
   width: min(100vw, calc(100dvh * 1376 / 768));
   aspect-ratio: 1376 / 768;
-  background: url('../img/hero-bg.jpg?v=113') center / 100% 100% no-repeat;
+  background: url('../img/hero-bg-night.jpg?v=116') center / 100% 100% no-repeat;
   box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
   container-type: inline-size;
   z-index: 6;
-  transition: transform 0.6s cubic-bezier(0.65, 0, 0.35, 1), filter 0.6s ease;
+  transition: background-image 0.4s ease, transform 0.6s cubic-bezier(0.65, 0, 0.35, 1), filter 0.6s ease;
+}
+.scene.day {
+  background-image: url('../img/hero-bg-day.jpg?v=116');
 }
 /* Mở form: "camera" phóng vào màn hình (transform-origin = tâm màn hình, đặt trong HTML) */
 .hero-container.is-zoomed .scene {
@@ -252,6 +260,21 @@
 .scene-hot-monitor:focus-visible {
   background: transparent;
   box-shadow: 0 0 0 0.12cqw rgba(56, 189, 248, 0.6), 0 0 3cqw rgba(56, 189, 248, 0.35);
+}
+.scene-hot-window {
+  border-radius: 0 0 1.5cqw 0;
+  cursor: pointer;
+}
+.scene-hot-window:hover,
+.scene-hot-window:focus-visible {
+  outline: none;
+  background: rgba(253, 224, 71, 0.08);
+  box-shadow: 0 0 0 0.12cqw rgba(253, 224, 71, 0.7), 0 0 2cqw rgba(253, 224, 71, 0.4);
+}
+.scene-hot-window .scene-tip {
+  bottom: auto;
+  top: 48%;
+  left: 50%;
 }
 .scene-tip {
   position: absolute;
@@ -497,8 +520,8 @@
     --scene-w: min(218vw, 170dvh);
     position: absolute;
     left: 0;
-    /* tâm màn hình cong (46.2% chiều cao ảnh) nằm ở 58% chiều cao màn hình */
-    top: calc(58dvh - var(--scene-w) * 0.5581 * 0.462);
+    /* tâm màn hình cong (36.7% chiều cao ảnh) nằm ở 58% chiều cao màn hình */
+    top: calc(58dvh - var(--scene-w) * 0.5581 * 0.367);
     width: var(--scene-w);
     box-shadow: none;
     background: none;
@@ -508,10 +531,13 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: url('../img/hero-bg.jpg?v=113') center / 100% 100% no-repeat;
+    background: url('../img/hero-bg-night.jpg?v=116') center / 100% 100% no-repeat;
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 92%, transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 92%, transparent 100%);
     pointer-events: none;
+  }
+  .hero-container:has(.scene.day) .scene::before {
+    background-image: url('../img/hero-bg-day.jpg?v=116');
   }
   .hero-container.is-zoomed .scene { transform: scale(1.06); }
   .hero-content {
