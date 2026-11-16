@@ -3,6 +3,7 @@
  * ở mọi tỉ lệ màn hình / mức zoom. Thay ảnh mới: chỉ cần đo lại các số dưới đây. */
 import { esc } from '../ui.js?v=31';
 import { openBook } from './book-reader.js?v=2';
+import { sceneArtMarkup } from './scene-art.js?v=1';
 
 export const SCENE = {
   w: 1376,
@@ -51,6 +52,7 @@ export function sceneObjectsMarkup() {
   ).join('');
   const shelfStyle = `left:${SHELF_BOX.left}%;bottom:${SHELF_BOX.bottom}%;width:${SHELF_BOX.width}%;height:${SHELF_BOX.height}%`;
   return `
+    ${sceneArtMarkup()}
     <div class="scene-monitor" style="${boxStyle(SCENE.monitor)}" aria-hidden="true">
       <div class="ide">
         <div class="ide-bar"><span></span><span></span><span></span><em>main.c — MiniJudge</em></div>
@@ -60,7 +62,6 @@ export function sceneObjectsMarkup() {
     </div>
     <button type="button" class="scene-hot scene-hot-monitor" data-scene="monitor" style="${boxStyle(SCENE.monitor)}"
       aria-label="Ngồi vào bàn: đăng nhập"><span class="scene-tip">Ngồi vào bàn · Đăng nhập</span></button>
-    <div class="deskshelf-backing" aria-hidden="true"></div>
     <div class="deskshelf" style="${shelfStyle}">
       <div class="deskshelf-row">${spines}</div>
       <div class="deskshelf-plank" aria-hidden="true"></div>
