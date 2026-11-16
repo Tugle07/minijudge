@@ -105,11 +105,11 @@
 }
 
 [data-theme="light"] .hero-canvas {
-  background-image: url('../img/hero-bg-day.jpg?v=118');
+  background-image: url('../img/hero-bg-day.jpg?v=120');
 }
 
 [data-theme="dark"] .hero-canvas {
-  background-image: url('../img/hero-bg-night.jpg?v=118');
+  background-image: url('../img/hero-bg-night.jpg?v=120');
 }
 
 /* Clickable Sun & Moon Celestial Toggle (Tọa độ chuẩn xác tại Mặt trời / Mặt trăng ngoài cửa sổ) */
