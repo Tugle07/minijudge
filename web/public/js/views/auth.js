@@ -54,6 +54,12 @@ export async function render(ctx) {
                 </div>
               </div>
 
+              <!-- Nút chuyển đổi Ngày / Đêm tinh tế -->
+              <button class="hero-theme-toggle" id="btnHeroTheme" type="button" aria-label="Đổi giao diện Ngày/Đêm">
+                <span class="theme-icon-sun">☀️ Ban ngày</span>
+                <span class="theme-icon-moon">🌙 Buổi tối</span>
+              </button>
+
               <div class="hero-canvas-footer">
                 MiniJudge — Luyện Code mỗi ngày · Kỹ thuật Lập trình &amp; Thuật toán
               </div>
@@ -473,6 +479,17 @@ export async function render(ctx) {
   };
 
   const onClick = (e) => {
+    const btnHeroTheme = e.target.closest('#btnHeroTheme');
+    if (btnHeroTheme) {
+      e.preventDefault();
+      e.stopPropagation();
+      const current = document.documentElement.dataset.theme || 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem('mj-theme-v2', next); } catch {}
+      return;
+    }
+
     const btnStart = e.target.closest('#btnStart');
     if (btnStart) {
       e.preventDefault();

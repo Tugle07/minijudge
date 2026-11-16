@@ -56,12 +56,23 @@
   content: '';
   position: absolute;
   inset: -25px;
-  background-image: url('../img/hero-bg.jpg?v=110');
+  background-image: url('../img/hero-bg-night.jpg?v=112');
   background-size: cover;
   background-position: center center;
   filter: blur(50px) brightness(0.35);
   transform: scale(1.1);
   pointer-events: none;
+  transition: background-image 0.4s ease, filter 0.4s ease;
+}
+
+[data-theme="light"] .hero-container::before {
+  background-image: url('../img/hero-bg-day.jpg?v=112');
+  filter: blur(50px) brightness(0.65);
+}
+
+[data-theme="dark"] .hero-container::before {
+  background-image: url('../img/hero-bg-night.jpg?v=112');
+  filter: blur(50px) brightness(0.35);
 }
 
 .hero-container.hidden-state {
@@ -76,7 +87,7 @@
   position: relative;
   width: min(100vw, calc(100dvh * 16 / 9));
   height: min(100dvh, calc(100vw * 9 / 16));
-  background-image: url('../img/hero-bg.jpg?v=110');
+  background-image: url('../img/hero-bg-night.jpg?v=112');
   background-size: 100% 100%;
   background-position: center center;
   background-repeat: no-repeat;
@@ -87,7 +98,62 @@
   justify-content: flex-start;
   z-index: 6;
   container-type: size;
+  transition: background-image 0.4s ease;
 }
+
+[data-theme="light"] .hero-canvas {
+  background-image: url('../img/hero-bg-day.jpg?v=112');
+}
+
+[data-theme="dark"] .hero-canvas {
+  background-image: url('../img/hero-bg-night.jpg?v=112');
+}
+
+/* Nút chuyển đổi Ngày / Đêm trên Hero */
+.hero-theme-toggle {
+  position: absolute;
+  top: clamp(8px, 1.5cqh, 20px);
+  right: clamp(12px, 2cqw, 28px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(13, 18, 30, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #e2e8f0;
+  font-size: clamp(11px, 1cqw, 13px);
+  font-weight: 600;
+  cursor: pointer;
+  z-index: 20;
+  transition: all 0.25s ease;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+.hero-theme-toggle:hover {
+  background: rgba(13, 18, 30, 0.88);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #38bdf8;
+  transform: translateY(-1px);
+}
+[data-theme="light"] .hero-theme-toggle {
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  color: #0f172a;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+}
+[data-theme="light"] .hero-theme-toggle:hover {
+  background: #ffffff;
+  border-color: #0284c7;
+  color: #0284c7;
+}
+[data-theme="light"] .hero-theme-toggle .theme-icon-sun { display: none; }
+[data-theme="light"] .hero-theme-toggle .theme-icon-moon { display: inline-flex; align-items: center; gap: 4px; }
+[data-theme="dark"] .hero-theme-toggle .theme-icon-sun { display: inline-flex; align-items: center; gap: 4px; }
+[data-theme="dark"] .hero-theme-toggle .theme-icon-moon { display: none; }
+:root:not([data-theme="light"]) .hero-theme-toggle .theme-icon-sun { display: inline-flex; align-items: center; gap: 4px; }
+:root:not([data-theme="light"]) .hero-theme-toggle .theme-icon-moon { display: none; }
 
 /* Cụm tiêu đề & nút bấm: Cố định 3.5% từ mép trên canvas */
 .hero-content {
