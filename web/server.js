@@ -55,7 +55,6 @@ fs.mkdirSync(path.join(DATA_DIR, 'work'), { recursive: true });
 
 const db = openDatabase(path.join(DATA_DIR, 'minijudge.db'));
 for (const name of ADMIN_USERS) db.prepare("UPDATE users SET role = 'admin' WHERE lower(username) = ?").run(name);
-db.prepare("UPDATE users SET role = 'admin' WHERE lower(username) = 'admin'").run();
 db.prepare("UPDATE users SET role = 'teacher' WHERE username = 'Tugle07'").run();
 
 const settings = createSettings(db, { registerCode: process.env.REGISTER_CODE || '' });
@@ -187,7 +186,7 @@ app.use((req, res, next) => {
 });
 
 app.use('/api', authRoutes({ db, auth, authLimit, settings, adminUsers: ADMIN_USERS }));
-app.use('/api', createClassroomRouter(db, auth, classroomService, catalog));
+app.use('/api', createClassroomRouter(db, auth, classroomService, catalog, settings));
 app.use('/api', catalogRoutes({ db, catalog, stats, auth, settings }));
 app.use('/api', contestRoutes({ db, catalog, contests, auth, queue, settings, submitLimit }));
 app.use('/api', submissionRoutes({ db, catalog, stats, auth, queue, judge, settings, submitLimit, runLimit, checkLimit }));
@@ -195,7 +194,6 @@ app.use('/api', profileRoutes({ db, catalog, stats, contests, auth, authLimit })
 app.use('/api/admin', adminRoutes({ db, catalog, auth, queue, judge, settings, adminStats }));
 app.use('/api/admin', adminContestRoutes({ db, catalog, contests, auth }));
 app.use('/api/admin', adminProblemRoutes({ db, catalog, auth, judge, store, adminStats }));
-app.use('/api', createClassroomRouter(db, auth, classroomService, catalog));
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API không tồn tại' }));
 
 app.use((err, _req, res, _next) => {

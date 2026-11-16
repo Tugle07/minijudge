@@ -221,6 +221,12 @@ function migrate(db) {
   if (!users.has('last_seen')) db.exec('ALTER TABLE users ADD COLUMN last_seen INTEGER');
   if (!users.has('full_name')) db.exec("ALTER TABLE users ADD COLUMN full_name TEXT NOT NULL DEFAULT ''");
   if (!users.has('avatar')) db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''");
+  /* Email Google đã xác minh: dùng để khớp đăng nhập Google và đồng bộ sinh viên từ Classroom. */
+  if (!users.has('email')) {
+    db.exec("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''");
+    db.exec("UPDATE users SET email = lower((SELECT g.email FROM google_tokens g WHERE g.user_id = users.id)) WHERE EXISTS (SELECT 1 FROM google_tokens g WHERE g.user_id = users.id AND g.email <> '')");
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email <> ''");
   const meta = columnsOf(db, 'problem_meta');
   if (meta.size && !meta.has('subtasks')) db.exec('ALTER TABLE problem_meta ADD COLUMN subtasks TEXT');
   if (meta.size && !meta.has('visibility')) db.exec("ALTER TABLE problem_meta ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'");

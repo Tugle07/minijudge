@@ -169,4 +169,23 @@ describe('MiniJudge API', () => {
     assert.equal((await other(`/api/submissions/${mine.data[0].id}`)).status, 404);
     assert.equal((await other('/api/submissions')).data.length, 0);
   });
+
+  test('callback Google từ chối state giả (không có cookie khớp)', async () => {
+    for (const state of ['login_123', 'uid_1_123', 'link_abc']) {
+      const res = await fetch(`${BASE}/api/auth/google/callback?code=x&state=${state}`, {
+        redirect: 'manual',
+        headers: { Cookie: `g_oauth=link_khac` },
+      });
+      assert.equal(res.status, 302);
+      assert.match(res.headers.get('location'), /^\/#\/login\?error=/);
+    }
+  });
+
+  test('tên đăng nhập "admin" đăng ký mới không tự thành Admin', async () => {
+    const a = client();
+    const reg = await a('/api/register', { method: 'POST', body: { username: 'admin', password: 'matkhau-test', code: CODE } });
+    assert.equal(reg.status, 201);
+    assert.equal(reg.data.role, 'student');
+    assert.equal((await a('/api/admin/settings')).status, 403);
+  });
 });
