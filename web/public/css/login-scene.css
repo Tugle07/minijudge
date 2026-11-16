@@ -287,7 +287,21 @@
   flex-direction: column;
   justify-content: flex-end;
   z-index: 8;
+  /* Hoà vào khung cảnh tối, trầm: giảm sáng & độ bão hoà, ngả lạnh một chút */
+  filter: brightness(0.78) saturate(0.82) contrast(1.02);
   transition: opacity 0.3s ease;
+}
+/* Bóng tiếp đất mềm dưới chân kệ để đứng trên bàn, không bị lơ lửng */
+.deskshelf::after {
+  content: '';
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  bottom: -0.6cqw;
+  height: 3cqw;
+  background: radial-gradient(60% 100% at 50% 0, rgba(0, 0, 0, 0.6), transparent 72%);
+  pointer-events: none;
+  z-index: -1;
 }
 .deskshelf-row {
   position: relative;
@@ -317,24 +331,28 @@
   border: none;
   border-radius: 0.25cqw 0.25cqw 0.1cqw 0.1cqw;
   background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.28) 0, rgba(255, 255, 255, 0) 16%),
-    linear-gradient(90deg, rgba(0, 0, 0, 0) 78%, rgba(0, 0, 0, 0.45) 100%),
-    linear-gradient(180deg, color-mix(in srgb, var(--c) 72%, #fff 10%), var(--c) 32%, color-mix(in srgb, var(--c) 60%, #000) 100%);
-  box-shadow: 0 0.5cqw 1cqw rgba(0, 0, 0, 0.55), inset 0 0.08cqw 0 rgba(255, 255, 255, 0.35);
+    /* ánh sáng xanh lạnh hắt từ sau màn hình vào mép phải gáy sách */
+    linear-gradient(90deg, rgba(0, 0, 0, 0) 55%, rgba(56, 189, 248, 0.16) 100%),
+    /* mép trái tối (bóng giữa các cuốn) */
+    linear-gradient(90deg, rgba(255, 255, 255, 0.1) 0, rgba(255, 255, 255, 0) 12%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0) 80%, rgba(0, 0, 0, 0.5) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 82%, #fff 6%), var(--c) 40%, color-mix(in srgb, var(--c) 55%, #000) 100%);
+  box-shadow: 0 0.5cqw 1cqw rgba(0, 0, 0, 0.55), inset 0 0.08cqw 0 rgba(255, 255, 255, 0.18);
   cursor: pointer;
   transform-origin: bottom center;
   transition: transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.22s ease, filter 0.22s ease;
   overflow: hidden;
 }
-/* Đường gân trang sách ở mép phải gáy */
+/* Đường gân trang sách ở mép phải gáy (dịu, không chói) */
 .spine::after {
   content: '';
   position: absolute;
   top: 6%;
   bottom: 6%;
   right: 0.12cqw;
-  width: 0.5cqw;
-  background: repeating-linear-gradient(180deg, rgba(240, 235, 225, 0.75) 0 0.12cqw, rgba(120, 110, 95, 0.5) 0.12cqw 0.24cqw);
+  width: 0.45cqw;
+  opacity: 0.6;
+  background: repeating-linear-gradient(180deg, rgba(210, 205, 195, 0.5) 0 0.12cqw, rgba(90, 82, 70, 0.4) 0.12cqw 0.24cqw);
   border-radius: 1px;
 }
 .spine-label {

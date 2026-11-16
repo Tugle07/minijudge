@@ -37,10 +37,10 @@ const BOOK_LABELS = { dsa: 'Giải thuật', cpp: 'C++', oop: 'Hướng đối t
  * Vị trí & kích thước tính theo % ảnh nền, cùng hệ với mọi vật thể khác. */
 const SHELF_BOX = { left: 3.4, bottom: 17.2, width: 24, height: 30 };
 const SPINES = [
-  { id: 'dsa', label: 'Giải thuật', color: '#6d1f2b', h: 100, w: 15 },
-  { id: 'cpp', label: 'C / C++', color: '#1f3b57', h: 92, w: 13 },
-  { id: 'oop', label: 'Lập trình HĐT', color: '#2a3550', h: 97, w: 14 },
-  { id: 'python', label: 'Python', color: '#7a1f49', h: 88, w: 13 },
+  { id: 'dsa', label: 'Giải thuật', color: '#50222a', h: 100, w: 15 },
+  { id: 'cpp', label: 'C / C++', color: '#1c3146', h: 92, w: 13 },
+  { id: 'oop', label: 'Lập trình HĐT', color: '#232c42', h: 97, w: 14 },
+  { id: 'python', label: 'Python', color: '#55203c', h: 88, w: 13 },
 ];
 
 export function sceneObjectsMarkup() {
