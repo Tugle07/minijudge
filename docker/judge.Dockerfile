@@ -15,7 +15,8 @@ RUN make && chmod -R a+rX /app/build
 
 COPY problems /app/problems
 COPY judge/package.json judge/worker.js judge/judge-runner.js judge/
-RUN chmod -R a+rX /app/problems
+# Chỉ root (judge) đọc được đề + đáp án; bài nộp chạy bằng UID sandbox không vào được.
+RUN chown -R root:root /app/problems && chmod 0700 /app/problems
 
 ENV PORT=4000 \
     PROBLEMS_DIR=/app/problems \

@@ -7,6 +7,17 @@ import { createRunner, ID_RE } from './judge-runner.js';
  * POST /run   {source, input, timeMs}  → chạy thử với input tự nhập
  * POST /check {source}                 → chỉ kiểm tra cú pháp (gcc -fsyntax-only), không chạy code */
 const PORT = Number(process.env.PORT || 4000);
+
+/* Đề tạo trên trang Admin do container web (user node, gid 1000) ghi, thư mục gốc để 0750.
+ * Judge (root nhưng không có CAP_DAC_OVERRIDE) đọc qua nhóm này; bài nộp đã bỏ mọi nhóm nên không đọc được. */
+if (typeof process.getuid === 'function' && process.getuid() === 0) {
+  const gid = Number(process.env.PROBLEMS_GID || 1000);
+  try {
+    process.setgroups([gid]);
+  } catch (e) {
+    console.error('Khong dat duoc nhom doc de:', e.message);
+  }
+}
 const MAX_BODY_BYTES = 256 * 1024;
 
 const runner = createRunner({

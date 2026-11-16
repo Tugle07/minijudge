@@ -26,17 +26,58 @@ static void set_limit(int resource, rlim_t value) {
     setrlimit(resource, &rl);
 }
 
+static uid_t sandbox_uid(void) {
+    const char *env = getenv("MJ_SANDBOX_UID");
+    long uid = env ? strtol(env, NULL, 10) : SANDBOX_UID;
+    if (uid <= 0 || uid > 65534) uid = SANDBOX_UID;
+    return (uid_t)uid;
+}
+
 /* Khi judge chạy bằng root (container judge), hạ quyền bài nộp xuống "nobody" và cấm tạo
  * tiến trình con: bài nộp không đọc/sửa được file của judge và không để lại tiến trình ngầm. */
 static int drop_privileges(void) {
     if (getuid() != 0) return 0;
     /* Mỗi luồng chấm song song dùng UID riêng (MJ_SANDBOX_UID) vì RLIMIT_NPROC tính theo UID. */
-    const char *env = getenv("MJ_SANDBOX_UID");
-    long uid = env ? strtol(env, NULL, 10) : SANDBOX_UID;
-    if (uid <= 0 || uid > 65534) uid = SANDBOX_UID;
+    uid_t uid = sandbox_uid();
     set_limit(RLIMIT_NPROC, 1);
     if (setgroups(0, NULL) != 0 || setgid((gid_t)uid) != 0 || setuid((uid_t)uid) != 0) return -1;
     return getuid() == 0 ? -1 : 0;
+}
+
+#define COMPILE_CPU_SEC 20
+#define COMPILE_WALL_MS 30000
+
+int judge_shell(const char *cmd) {
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        setpgid(0, 0);
+        set_limit(RLIMIT_CPU, COMPILE_CPU_SEC);
+        set_limit(RLIMIT_FSIZE, 64u * 1024 * 1024);
+        set_limit(RLIMIT_CORE, 0);
+        if (getuid() == 0) {
+            uid_t uid = sandbox_uid();
+            if (setgroups(0, NULL) != 0 || setgid((gid_t)uid) != 0 || setuid(uid) != 0 || getuid() == 0) _exit(126);
+        }
+        execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
+        _exit(127);
+    }
+    long long start = now_ms();
+    int status = 0;
+    for (;;) {
+        pid_t w = waitpid(pid, &status, WNOHANG);
+        if (w == pid) break;
+        if (w < 0) return -1;
+        if (now_ms() - start > COMPILE_WALL_MS) {
+            kill(-pid, SIGKILL);
+            waitpid(pid, &status, 0);
+            return -1;
+        }
+        struct timespec ts = {0, 10 * 1000000};
+        nanosleep(&ts, NULL);
+    }
+    kill(-pid, SIGKILL);
+    return (WIFEXITED(status) && WEXITSTATUS(status) == 0) ? 0 : -1;
 }
 
 /* Bản Linux (dùng cho web server trong Docker): fork + setrlimit + wait4. */

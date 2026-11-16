@@ -50,6 +50,12 @@ int judge_compile(const char *source, const char *exe, const char *log_path, cha
 int judge_run(const char *exe, const char *in_path, const char *out_path,
               const judge_limits_t *lim, run_result_t *r);
 
+/* Chạy lệnh biên dịch (qua shell). Bản Linux khi chạy bằng root: hạ quyền xuống UID sandbox
+ * (MJ_SANDBOX_UID), bỏ mọi nhóm phụ, giới hạn CPU/thời gian/kích thước file, để mã nguồn không
+ * dùng #include đọc được file của judge (đáp án test) và không treo luồng chấm.
+ * Trả về 0 nếu lệnh thoát thành công. */
+int judge_shell(const char *cmd);
+
 int judge_compare_files(const char *expected, const char *actual);
 
 /* 0 (mặc định): dừng ở test sai đầu tiên. 1: chạy hết mọi test (chấm điểm theo subtask). */

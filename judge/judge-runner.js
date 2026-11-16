@@ -6,6 +6,15 @@ import path from 'node:path';
 const JUDGE_TIMEOUT_MS = 120_000;
 export const ID_RE = /^[A-Za-z0-9_]{1,15}$/;
 
+const IS_ROOT = typeof process.getuid === 'function' && process.getuid() === 0;
+/* UID dùng cho kiểm tra cú pháp (gcc -fsyntax-only): không phải root, không nhóm phụ → #include không đọc được đề/đáp án. */
+const CHECK_UID = '59999';
+
+/* Khi chạy bằng root (container judge): chạy lệnh dưới UID sandbox, bỏ mọi nhóm phụ. */
+function sandboxed(cmd, args) {
+  return IS_ROOT ? ['setpriv', ['--reuid', CHECK_UID, '--regid', CHECK_UID, '--clear-groups', '--', cmd, ...args]] : [cmd, args];
+}
+
 /* Log gcc chứa đường dẫn thư mục tạm (vd C:\...\work\<uuid>/main.c) → rút gọn thành main.c. */
 function stripPaths(log, dir) {
   const variants = new Set([dir, dir.replace(/\\/g, '/'), dir.replace(/\//g, '\\')]);
@@ -19,6 +28,9 @@ function invoke(judgeBin, workRoot, files, buildArgs, env) {
   return new Promise((resolve) => {
     const dir = path.join(workRoot, crypto.randomUUID());
     fs.mkdirSync(dir, { recursive: true, mode: 0o755 });
+    /* Trình biên dịch chạy bằng UID sandbox nên cần ghi được file chạy + log vào đây;
+     * không cho liệt kê (tên thư mục là UUID ngẫu nhiên, /work cũng không liệt kê được). */
+    if (IS_ROOT) fs.chmodSync(dir, 0o733);
     const paths = {};
     for (const [name, content] of Object.entries(files)) {
       paths[name] = path.join(dir, name);
@@ -72,21 +84,21 @@ function syntaxCheck(workRoot, source, lang = 'c') {
       });
     } else if (filename.endsWith('.cpp14')) {
       const gpp = process.env.MJ_GXX || 'g++';
-      execFile(gpp, ['-x', 'c++', '-std=c++14', '-Wall', '-fsyntax-only', '-fdiagnostics-color=never', filename], opts, (err, _out, stderr) => {
+      execFile(...sandboxed(gpp, ['-x', 'c++', '-std=c++14', '-Wall', '-fsyntax-only', '-fdiagnostics-color=never', filename]), opts, (err, _out, stderr) => {
         fs.rmSync(dir, { recursive: true, force: true });
         if (err && err.code === 'ENOENT') return resolve({ ok: false, log: '' });
         resolve({ ok: !err, log: stripPaths(String(stderr || ''), dir).slice(0, 16384) });
       });
     } else if (filename.endsWith('.cpp')) {
       const gpp = process.env.MJ_GXX || 'g++';
-      execFile(gpp, ['-x', 'c++', '-std=c++17', '-Wall', '-fsyntax-only', '-fdiagnostics-color=never', filename], opts, (err, _out, stderr) => {
+      execFile(...sandboxed(gpp, ['-x', 'c++', '-std=c++17', '-Wall', '-fsyntax-only', '-fdiagnostics-color=never', filename]), opts, (err, _out, stderr) => {
         fs.rmSync(dir, { recursive: true, force: true });
         if (err && err.code === 'ENOENT') return resolve({ ok: false, log: '' });
         resolve({ ok: !err, log: stripPaths(String(stderr || ''), dir).slice(0, 16384) });
       });
     } else {
       const gcc = process.env.MJ_GCC || 'gcc';
-      execFile(gcc, ['-std=c11', '-Wall', '-fsyntax-only', '-fdiagnostics-color=never', filename], opts, (err, _out, stderr) => {
+      execFile(...sandboxed(gcc, ['-std=c11', '-Wall', '-fsyntax-only', '-fdiagnostics-color=never', filename]), opts, (err, _out, stderr) => {
         fs.rmSync(dir, { recursive: true, force: true });
         if (err && err.code === 'ENOENT') return resolve({ ok: false, log: '' });
         resolve({ ok: !err, log: stripPaths(String(stderr || ''), dir).slice(0, 16384) });
@@ -101,6 +113,8 @@ const slotEnv = (slot) => (slot == null ? {} : { MJ_SANDBOX_UID: String(60000 + 
 /* origin: 'repo' (problemsDir, đề trong git) hoặc 'custom' (customDir, đề tạo trên trang Admin). */
 export function createRunner({ judgeBin, problemsDir, customDir, workRoot }) {
   fs.mkdirSync(workRoot, { recursive: true, mode: 0o755 });
+  /* Bài nộp (UID sandbox) không được liệt kê /work để tìm thư mục chấm của người khác. */
+  if (IS_ROOT) fs.chmodSync(workRoot, 0o1733);
   return {
     /* all = true: chạy hết mọi test thay vì dừng ở test sai đầu tiên (chấm điểm theo subtask). */
     judge: (problemId, source, { slot, origin, all, lang } = {}) => {

@@ -56,7 +56,7 @@ int judge_compile(const char *source, const char *exe, const char *log_path, cha
 #endif
         snprintf(cmd, sizeof cmd, "g++ -x c++ -std=c++14 -O2 -Wall %s -o \"%s\" \"%s\" -lm 2> \"%s\"", extra, exe,
                  source, log_path);
-        int rc = system(cmd);
+        int rc = judge_shell(cmd);
         if (log_out) *log_out = mj_read_file(log_path, NULL);
         return (rc == 0 && mj_file_exists(exe)) ? 0 : -1;
     } else if (lang == LANG_CPP) {
@@ -67,7 +67,7 @@ int judge_compile(const char *source, const char *exe, const char *log_path, cha
 #endif
         snprintf(cmd, sizeof cmd, "g++ -x c++ -std=c++17 -O2 -Wall %s -o \"%s\" \"%s\" -lm 2> \"%s\"", extra, exe,
                  source, log_path);
-        int rc = system(cmd);
+        int rc = judge_shell(cmd);
         if (log_out) *log_out = mj_read_file(log_path, NULL);
         return (rc == 0 && mj_file_exists(exe)) ? 0 : -1;
     } else if (lang == LANG_PYPY) {
@@ -130,7 +130,7 @@ int judge_compile(const char *source, const char *exe, const char *log_path, cha
 #endif
         snprintf(cmd, sizeof cmd, "gcc -std=c11 -O2 -Wall %s -o \"%s\" \"%s\" -lm 2> \"%s\"", extra, exe,
                  source, log_path);
-        int rc = system(cmd);
+        int rc = judge_shell(cmd);
         if (log_out) *log_out = mj_read_file(log_path, NULL);
         return (rc == 0 && mj_file_exists(exe)) ? 0 : -1;
     }

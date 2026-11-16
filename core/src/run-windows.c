@@ -1,6 +1,7 @@
 #ifdef _WIN32
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <windows.h>
 
 #include "judge.h"
@@ -169,6 +170,10 @@ cleanup:
     if (hout != INVALID_HANDLE_VALUE) CloseHandle(hout);
     if (herr != INVALID_HANDLE_VALUE) CloseHandle(herr);
     return rc;
+}
+
+int judge_shell(const char *cmd) {
+    return system(cmd) == 0 ? 0 : -1;
 }
 
 #else

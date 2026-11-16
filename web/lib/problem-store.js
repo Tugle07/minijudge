@@ -18,6 +18,10 @@ const preview = (file) => {
 /* Đọc/ghi bài tự tạo (custom) theo đúng định dạng thư mục mà judge-cli và bản console đọc. */
 export function createProblemStore(customDir) {
   fs.mkdirSync(customDir, { recursive: true });
+  /* Chỉ chủ (web) và nhóm (judge) vào được; bài nộp chạy bằng UID khác không đọc được test/đáp án. */
+  try {
+    fs.chmodSync(customDir, 0o750);
+  } catch {}
   const dirOf = (id) => {
     if (!ID_RE.test(id)) throw Object.assign(new Error('Mã bài không hợp lệ'), { status: 400 });
     return path.join(customDir, id);
