@@ -18,7 +18,7 @@
   content: '';
   position: absolute;
   inset: -25px;
-  background: url('../img/hero-bg.jpg?v=111') center / cover;
+  background: url('../img/hero-bg.jpg?v=112') center / cover;
   filter: blur(50px) brightness(0.35);
   transform: scale(1.1);
   pointer-events: none;
@@ -28,7 +28,7 @@
   position: relative;
   width: min(100vw, calc(100dvh * 1376 / 768));
   aspect-ratio: 1376 / 768;
-  background: url('../img/hero-bg.jpg?v=111') center / 100% 100% no-repeat;
+  background: url('../img/hero-bg.jpg?v=112') center / 100% 100% no-repeat;
   box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
   container-type: inline-size;
   z-index: 6;
@@ -493,7 +493,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: url('../img/hero-bg.jpg?v=111') center / 100% 100% no-repeat;
+    background: url('../img/hero-bg.jpg?v=112') center / 100% 100% no-repeat;
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 92%, transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 92%, transparent 100%);
     pointer-events: none;
