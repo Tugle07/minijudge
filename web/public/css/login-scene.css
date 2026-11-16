@@ -290,12 +290,24 @@
   transition: opacity 0.3s ease;
 }
 .deskshelf-row {
+  position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   gap: 0.7cqw;
   height: 100%;
-  padding: 0 1.1cqw;
+  padding: 0 1.6cqw;
+}
+/* Hai chặn sách kim loại tối hai đầu kệ */
+.deskshelf-row::before,
+.deskshelf-row::after {
+  content: '';
+  align-self: flex-end;
+  width: 0.7cqw;
+  height: 86%;
+  border-radius: 0.2cqw 0.2cqw 0 0;
+  background: linear-gradient(90deg, #3b434f, #11151c 70%, #060a0f);
+  box-shadow: 0 0.5cqw 0.9cqw rgba(0, 0, 0, 0.55), inset 0 0.08cqw 0 rgba(255, 255, 255, 0.25);
 }
 .spine {
   position: relative;
