@@ -36,12 +36,12 @@ const BOOK_LABELS = { dsa: 'Giải thuật', cpp: 'C++', oop: 'Hướng đối t
 
 /* Kệ sách dựng đứng (HTML/CSS) đặt lên mặt bàn, bên trái màn hình.
  * Vị trí & kích thước tính theo % ảnh nền, cùng hệ với mọi vật thể khác. */
-const SHELF_BOX = { left: 2.6, bottom: 17.2, width: 20, height: 30 };
+const SHELF_BOX = { left: 2.4, bottom: 17.2, width: 24, height: 31 };
 const SPINES = [
-  { id: 'dsa', label: 'Giải thuật', color: '#50222a', h: 100, w: 15 },
-  { id: 'cpp', label: 'C / C++', color: '#1c3146', h: 92, w: 13 },
-  { id: 'oop', label: 'Lập trình HĐT', color: '#232c42', h: 97, w: 14 },
-  { id: 'python', label: 'Python', color: '#55203c', h: 88, w: 13 },
+  { id: 'dsa', label: 'Giải thuật', color: '#50222a', h: 87, w: 14 },
+  { id: 'cpp', label: 'C / C++', color: '#1c3146', h: 80, w: 12 },
+  { id: 'oop', label: 'Lập trình HĐT', color: '#232c42', h: 84, w: 13 },
+  { id: 'python', label: 'Python', color: '#55203c', h: 77, w: 12 },
 ];
 
 export function sceneObjectsMarkup() {
@@ -62,7 +62,12 @@ export function sceneObjectsMarkup() {
     <button type="button" class="scene-hot scene-hot-monitor" data-scene="monitor" style="${boxStyle(SCENE.monitor)}"
       aria-label="Ngồi vào bàn: đăng nhập"><span class="scene-tip">Ngồi vào bàn · Đăng nhập</span></button>
     <div class="deskshelf" style="${shelfStyle}">
-      <div class="deskshelf-back" aria-hidden="true"></div>
+      <div class="deskshelf-box" aria-hidden="true">
+        <div class="shelf-side shelf-side-l"></div>
+        <div class="shelf-side shelf-side-r"></div>
+        <div class="shelf-back"></div>
+        <div class="shelf-top"></div>
+      </div>
       <div class="deskshelf-row">${spines}</div>
       <div class="deskshelf-plank" aria-hidden="true"></div>
     </div>

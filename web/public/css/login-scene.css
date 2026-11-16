@@ -303,20 +303,47 @@
   pointer-events: none;
   z-index: -1;
 }
-/* Tấm lưng kệ (đặc) — che chồng sách cũ trong ảnh; mép hai bên & đáy bị chặn sách và sách che,
- * chỉ hở mép trên nên không tạo quầng mờ. */
-.deskshelf-back {
+/* Hộp kệ 3D (nóc + 2 hông + lưng) — khối đặc che hẳn chồng sách trong ảnh phía sau. */
+.deskshelf-box { position: absolute; inset: 0; z-index: 0; }
+/* Lưng trong: trùm rộng để không lòi chồng sách; mép bị hông & nóc che. */
+.shelf-back {
   position: absolute;
-  left: 1.8cqw;
-  right: 1.8cqw;
-  bottom: 1.4cqw;
-  top: 7%;
-  border-radius: 0.4cqw 0.4cqw 0 0;
+  left: 0.5cqw;
+  right: 0.5cqw;
+  bottom: 0.6cqw;
+  top: 10%;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0) 14%),
-    linear-gradient(180deg, #241a12 0%, #17110b 55%, #0d0906 100%);
-  box-shadow: inset 0 0 1.6cqw rgba(0, 0, 0, 0.75);
-  z-index: 0;
+    radial-gradient(120% 90% at 50% 20%, rgba(70, 90, 110, 0.12), rgba(0, 0, 0, 0) 60%),
+    linear-gradient(180deg, #211811 0%, #15100a 55%, #0b0805 100%);
+  box-shadow: inset 0 0 2cqw rgba(0, 0, 0, 0.85);
+}
+/* Hai hông dày (mặt trong sáng hơn → cảm giác khối 3D) */
+.shelf-side {
+  position: absolute;
+  bottom: 0.4cqw;
+  top: 7%;
+  width: 1.5cqw;
+}
+.shelf-side-l {
+  left: 0;
+  background: linear-gradient(90deg, #0c0906 0%, #2a1e14 72%, #3a2a1b 100%);
+  border-radius: 0.3cqw 0 0 0;
+}
+.shelf-side-r {
+  right: 0;
+  background: linear-gradient(270deg, #0c0906 0%, #2a1e14 72%, #3a2a1b 100%);
+  border-radius: 0 0.3cqw 0 0;
+}
+/* Nóc kệ: tấm ván nghiêng về phía người nhìn (hình thang) → thấy mặt trên, ra chất 3D */
+.shelf-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 3%;
+  height: 2.4cqw;
+  clip-path: polygon(4% 0, 96% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, #4a3522 0%, #38281a 58%, #1c140c 72%, #0d0906 100%);
+  box-shadow: 0 0.5cqw 0.9cqw rgba(0, 0, 0, 0.6);
 }
 .deskshelf-row {
   position: relative;
@@ -326,18 +353,7 @@
   justify-content: center;
   gap: 0.7cqw;
   height: 100%;
-  padding: 0 1.6cqw;
-}
-/* Hai chặn sách kim loại tối hai đầu kệ */
-.deskshelf-row::before,
-.deskshelf-row::after {
-  content: '';
-  align-self: flex-end;
-  width: 0.7cqw;
-  height: 86%;
-  border-radius: 0.2cqw 0.2cqw 0 0;
-  background: linear-gradient(90deg, #3b434f, #11151c 70%, #060a0f);
-  box-shadow: 0 0.5cqw 0.9cqw rgba(0, 0, 0, 0.55), inset 0 0.08cqw 0 rgba(255, 255, 255, 0.25);
+  padding: 0 2.2cqw;
 }
 .spine {
   position: relative;
