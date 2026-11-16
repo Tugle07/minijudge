@@ -73,6 +73,8 @@ Nội dung từng cuốn sách: chủ dự án soạn sau. Định dạng dự k
 |---|---|
 | `room-night.png` | Cảnh đêm (như hiện tại): đèn hắt xanh sau màn hình, ánh sáng lạnh |
 | `room-day.png` | **Cùng bố cục, cùng góc máy** (dùng chức năng sửa ảnh/img2img từ `room-night.png`), ánh nắng ấm chiếu từ cửa sổ bên trái, đèn hắt tắt |
+| `room-night-portrait.png` *(nên có)* | Bản **dọc 1440×2560** cho điện thoại: cùng phong cách và đồ vật, sắp xếp lại theo chiều dọc — cửa sổ + tranh ở trên, màn hình cong ở giữa (rộng ~85% khung), chồng sách + chậu cây bên trái và laptop bên phải ở dưới, bàn phím sát đáy. Phần tường trên cùng trống ~25% cho tiêu đề. Cùng quy cách: màn hình tắt, gáy sách trơn, kính cửa sổ `#00FF00`. Có ảnh này thì điện thoại thấy hết đồ vật mà không cần vuốt ngang |
+| `room-day-portrait.png` *(nên có)* | Bản ngày của ảnh dọc trên (sửa từ `room-night-portrait.png`) |
 | `sky-night.png` *(tùy chọn)* | Bầu trời đêm + đường chân trời thành phố có đèn, 1600×1600, để đặt sau cửa sổ |
 | `sky-day.png` *(tùy chọn)* | Bầu trời ban ngày + cùng đường chân trời, 1600×1600 |
 
