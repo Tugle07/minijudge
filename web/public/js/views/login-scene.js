@@ -52,7 +52,6 @@ export function sceneObjectsMarkup() {
   ).join('');
   const shelfStyle = `left:${SHELF_BOX.left}%;bottom:${SHELF_BOX.bottom}%;width:${SHELF_BOX.width}%;height:${SHELF_BOX.height}%`;
   return `
-    <div class="deskshelf-backing" aria-hidden="true"></div>
     <div class="scene-monitor" style="${boxStyle(SCENE.monitor)}" aria-hidden="true">
       <div class="ide">
         <div class="ide-bar"><span></span><span></span><span></span><em>main.c — MiniJudge</em></div>
@@ -63,6 +62,7 @@ export function sceneObjectsMarkup() {
     <button type="button" class="scene-hot scene-hot-monitor" data-scene="monitor" style="${boxStyle(SCENE.monitor)}"
       aria-label="Ngồi vào bàn: đăng nhập"><span class="scene-tip">Ngồi vào bàn · Đăng nhập</span></button>
     <div class="deskshelf" style="${shelfStyle}">
+      <div class="deskshelf-back" aria-hidden="true"></div>
       <div class="deskshelf-row">${spines}</div>
       <div class="deskshelf-plank" aria-hidden="true"></div>
     </div>
