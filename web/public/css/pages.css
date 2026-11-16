@@ -56,7 +56,7 @@
   content: '';
   position: absolute;
   inset: -25px;
-  background-image: url('../img/hero-bg-night.jpg?v=114');
+  background-image: url('../img/hero-bg-night.jpg?v=115');
   background-size: cover;
   background-position: center center;
   filter: blur(50px) brightness(0.35);
@@ -66,12 +66,12 @@
 }
 
 [data-theme="light"] .hero-container::before {
-  background-image: url('../img/hero-bg-day.jpg?v=114');
+  background-image: url('../img/hero-bg-day.jpg?v=115');
   filter: blur(50px) brightness(0.65);
 }
 
 [data-theme="dark"] .hero-container::before {
-  background-image: url('../img/hero-bg-night.jpg?v=114');
+  background-image: url('../img/hero-bg-night.jpg?v=115');
   filter: blur(50px) brightness(0.35);
 }
 
@@ -90,7 +90,7 @@
   aspect-ratio: 16 / 9;
   max-width: 100vw;
   max-height: 100dvh;
-  background-image: url('../img/hero-bg-night.jpg?v=114');
+  background-image: url('../img/hero-bg-night.jpg?v=115');
   background-size: 100% 100%;
   background-position: center center;
   background-repeat: no-repeat;
@@ -105,11 +105,11 @@
 }
 
 [data-theme="light"] .hero-canvas {
-  background-image: url('../img/hero-bg-day.jpg?v=114');
+  background-image: url('../img/hero-bg-day.jpg?v=115');
 }
 
 [data-theme="dark"] .hero-canvas {
-  background-image: url('../img/hero-bg-night.jpg?v=114');
+  background-image: url('../img/hero-bg-night.jpg?v=115');
 }
 
 /* Clickable Sun & Moon Celestial Toggle (Tọa độ chuẩn xác tại Mặt trời / Mặt trăng ngoài cửa sổ) */
