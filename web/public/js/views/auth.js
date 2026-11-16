@@ -54,10 +54,12 @@ export async function render(ctx) {
                 </div>
               </div>
 
-              <!-- Nút chuyển đổi Ngày / Đêm tinh tế -->
-              <button class="hero-theme-toggle" id="btnHeroTheme" type="button" aria-label="Đổi giao diện Ngày/Đêm">
-                <span class="theme-icon-sun">☀️ Ban ngày</span>
-                <span class="theme-icon-moon">🌙 Buổi tối</span>
+              <!-- Tương tác trực tiếp: Click vào Mặt trời (ban ngày) hoặc Mặt trăng (buổi tối) ngoài cửa sổ để đổi thời khắc -->
+              <button class="celestial-toggle" id="btnCelestial" type="button" aria-label="Chuyển đổi Ngày / Đêm">
+                <span class="celestial-tooltip">
+                  <span class="tooltip-sun">Chuyển sang Ban ngày ☀️</span>
+                  <span class="tooltip-moon">Chuyển sang Buổi tối 🌙</span>
+                </span>
               </button>
 
               <div class="hero-canvas-footer">
@@ -479,8 +481,8 @@ export async function render(ctx) {
   };
 
   const onClick = (e) => {
-    const btnHeroTheme = e.target.closest('#btnHeroTheme');
-    if (btnHeroTheme) {
+    const btnCelestial = e.target.closest('#btnCelestial, #btnHeroTheme');
+    if (btnCelestial) {
       e.preventDefault();
       e.stopPropagation();
       const current = document.documentElement.dataset.theme || 'dark';

@@ -56,7 +56,7 @@
   content: '';
   position: absolute;
   inset: -25px;
-  background-image: url('../img/hero-bg-night.jpg?v=112');
+  background-image: url('../img/hero-bg-night.jpg?v=113');
   background-size: cover;
   background-position: center center;
   filter: blur(50px) brightness(0.35);
@@ -66,12 +66,12 @@
 }
 
 [data-theme="light"] .hero-container::before {
-  background-image: url('../img/hero-bg-day.jpg?v=112');
+  background-image: url('../img/hero-bg-day.jpg?v=113');
   filter: blur(50px) brightness(0.65);
 }
 
 [data-theme="dark"] .hero-container::before {
-  background-image: url('../img/hero-bg-night.jpg?v=112');
+  background-image: url('../img/hero-bg-night.jpg?v=113');
   filter: blur(50px) brightness(0.35);
 }
 
@@ -87,7 +87,7 @@
   position: relative;
   width: min(100vw, calc(100dvh * 16 / 9));
   height: min(100dvh, calc(100vw * 9 / 16));
-  background-image: url('../img/hero-bg-night.jpg?v=112');
+  background-image: url('../img/hero-bg-night.jpg?v=113');
   background-size: 100% 100%;
   background-position: center center;
   background-repeat: no-repeat;
@@ -102,58 +102,101 @@
 }
 
 [data-theme="light"] .hero-canvas {
-  background-image: url('../img/hero-bg-day.jpg?v=112');
+  background-image: url('../img/hero-bg-day.jpg?v=113');
 }
 
 [data-theme="dark"] .hero-canvas {
-  background-image: url('../img/hero-bg-night.jpg?v=112');
+  background-image: url('../img/hero-bg-night.jpg?v=113');
 }
 
-/* Nút chuyển đổi Ngày / Đêm trên Hero */
-.hero-theme-toggle {
+/* Clickable Sun & Moon Celestial Toggle (Tọa độ chuẩn xác tại Mặt trời / Mặt trăng ngoài cửa sổ) */
+.celestial-toggle {
   position: absolute;
-  top: clamp(8px, 1.5cqh, 20px);
-  right: clamp(12px, 2cqw, 28px);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(13, 18, 30, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  color: #e2e8f0;
-  font-size: clamp(11px, 1cqw, 13px);
-  font-weight: 600;
+  left: 5.23%;
+  top: 11.98%;
+  transform: translate(-50%, -50%);
+  width: clamp(40px, 4.2cqw, 62px);
+  height: clamp(40px, 4.2cqw, 62px);
+  border-radius: 50%;
+  background: transparent;
+  border: 0;
   cursor: pointer;
-  z-index: 20;
-  transition: all 0.25s ease;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  z-index: 25;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.hero-theme-toggle:hover {
+
+.celestial-toggle:hover {
+  transform: translate(-50%, -50%) scale(1.15);
+}
+
+/* Vòng hào quang tinh tế khi hover */
+.celestial-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  transition: all 0.3s ease;
+  pointer-events: none;
+}
+
+.celestial-toggle:hover::after {
+  border-color: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.75), inset 0 0 14px rgba(255, 255, 255, 0.35);
+}
+
+[data-theme="light"] .celestial-toggle:hover::after {
+  border-color: rgba(251, 191, 36, 0.8);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.85), inset 0 0 14px rgba(251, 191, 36, 0.45);
+}
+
+/* Tooltip gợi ý tương tác */
+.celestial-toggle .celestial-tooltip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
   background: rgba(13, 18, 30, 0.88);
-  border-color: rgba(56, 189, 248, 0.5);
-  color: #38bdf8;
-  transform: translateY(-1px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 4px 11px;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  z-index: 30;
 }
-[data-theme="light"] .hero-theme-toggle {
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(0, 0, 0, 0.15);
+
+.celestial-toggle:hover .celestial-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+[data-theme="light"] .celestial-toggle .celestial-tooltip {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(0, 0, 0, 0.12);
   color: #0f172a;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
-[data-theme="light"] .hero-theme-toggle:hover {
-  background: #ffffff;
-  border-color: #0284c7;
-  color: #0284c7;
-}
-[data-theme="light"] .hero-theme-toggle .theme-icon-sun { display: none; }
-[data-theme="light"] .hero-theme-toggle .theme-icon-moon { display: inline-flex; align-items: center; gap: 4px; }
-[data-theme="dark"] .hero-theme-toggle .theme-icon-sun { display: inline-flex; align-items: center; gap: 4px; }
-[data-theme="dark"] .hero-theme-toggle .theme-icon-moon { display: none; }
-:root:not([data-theme="light"]) .hero-theme-toggle .theme-icon-sun { display: inline-flex; align-items: center; gap: 4px; }
-:root:not([data-theme="light"]) .hero-theme-toggle .theme-icon-moon { display: none; }
+
+[data-theme="light"] .celestial-toggle .tooltip-sun { display: none; }
+[data-theme="light"] .celestial-toggle .tooltip-moon { display: inline; }
+[data-theme="dark"] .celestial-toggle .tooltip-sun { display: inline; }
+[data-theme="dark"] .celestial-toggle .tooltip-moon { display: none; }
+:root:not([data-theme="light"]) .celestial-toggle .tooltip-sun { display: inline; }
+:root:not([data-theme="light"]) .celestial-toggle .tooltip-moon { display: none; }
 
 /* Cụm tiêu đề & nút bấm: Cố định 3.5% từ mép trên canvas */
 .hero-content {
