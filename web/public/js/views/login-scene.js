@@ -3,7 +3,7 @@
  * ở mọi tỉ lệ màn hình / mức zoom. Thay ảnh mới: chỉ cần đo lại các số dưới đây. */
 import { esc } from '../ui.js?v=31';
 import { openBook } from './book-reader.js?v=2';
-import { sceneArtMarkup } from './scene-art.js?v=2';
+import { sceneArtMarkup } from './scene-art.js?v=3';
 
 export const SCENE = {
   w: 1376,
