@@ -137,23 +137,17 @@
   transition: opacity 0.3s ease;
 }
 
-/* Khung nhỏ (laptop nhỏ, zoom lớn): bỏ dòng phụ, chữ chính to hơn để còn đọc được */
-@container (max-width: 900px) {
-  .hero-brand { font-size: 4.4cqw; }
-  .hero-slogan { font-size: 1.75cqw; }
-  .hero-subtag { display: none; }
-  .btn-start { font-size: 1.5cqw; padding: 0.8cqw 2.8cqw; }
-  .hero-canvas-footer { font-size: 1.1cqw; }
-}
-
-/* Khung rất nhỏ (scale 300%+): chỉ giữ logo + nút, phóng to để còn đọc và bấm được */
-@container (max-width: 560px) {
-  .hero-content { gap: 0.8cqw; }
-  .hero-brand { font-size: 5.4cqw; }
-  .hero-slogan { display: none; }
-  .btn-start { font-size: 2.6cqw; padding: 1.2cqw 4.4cqw; margin-top: 0.6cqw; }
-  .hero-canvas-footer { display: none; }
-  .scene-tip { font-size: 2.2cqw; padding: 0.6cqw 1.4cqw; }
+/* Thiết bị cảm ứng nhỏ thật sự (điện thoại xoay ngang): chữ to hơn để đọc và bấm được.
+ * KHÔNG áp dụng cho máy tính zoom/scale lớn: ở đó màn hình vật lý không đổi nên giữ đúng tỉ lệ như 100%. */
+@media (pointer: coarse) {
+  @container (max-width: 900px) {
+    .hero-brand { font-size: 4.6cqw; }
+    .hero-slogan { font-size: 1.8cqw; }
+    .hero-subtag { display: none; }
+    .btn-start { font-size: 1.6cqw; padding: 0.8cqw 2.8cqw; }
+    .hero-canvas-footer { display: none; }
+    .scene-tip { font-size: 1.8cqw; padding: 0.5cqw 1.1cqw; }
+  }
 }
 
 /* ---------- Màn hình "sống": IDE gõ lời giải rồi chấm ---------- */
@@ -288,15 +282,20 @@
  * Chỉ dựa vào tỉ lệ khung, KHÔNG dựa vào bề rộng: zoom/scale 300%+ trên máy tính làm khung hẹp
  * nhưng vẫn nằm ngang, khi đó giữ bố cục chữ trên tường. */
 @media (max-aspect-ratio: 10/11) {
-  .hero-container::before { display: none; }
+  /* Khung cảnh rộng 140% màn hình, dịch phải để khung nhìn chạy từ ~4% đến ~75% ảnh:
+   * thấy đủ cửa sổ, chồng sách, chậu cây, màn hình. */
   .scene {
-    width: 100vw;
+    --shift: 14.4vw;
+    width: 140vw;
+    flex: none;
+    translate: var(--shift) 0;
     margin-top: 40vw;
     box-shadow: none;
   }
   .hero-content {
     top: auto;
     bottom: calc(100% + 6vw);
+    left: calc(50% - var(--shift));
     width: 92vw;
     gap: 1.6vw;
   }
@@ -306,14 +305,15 @@
   .btn-start { font-size: 4vw; padding: 2.6vw 8vw; margin-top: 2vw; }
   .hero-canvas-footer {
     display: block;
-    top: calc(100% + 4vw);
+    top: calc(100% + 5vw);
     bottom: auto;
+    left: calc(50% - var(--shift));
     font-size: 3vw;
     white-space: normal;
     width: 90vw;
     text-align: center;
   }
-  .scene-tip { font-size: 2.8vw; padding: 1vw 2vw; }
+  .scene-tip { font-size: 3vw; padding: 1vw 2vw; }
 }
 
 /* Form đăng nhập: khung thấp (zoom lớn, điện thoại xoay ngang) thì cuộn được, gọn hơn */
