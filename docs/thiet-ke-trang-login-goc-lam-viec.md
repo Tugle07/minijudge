@@ -61,7 +61,13 @@ Nội dung từng cuốn sách: chủ dự án soạn sau. Định dạng dự k
 ### Quy cách chung
 
 - **2560×1440 (16:9)**, PNG (mình sẽ tự nén ra WebP 1920 và 2560).
-- Bố cục **giữ như ảnh hiện tại**: cửa sổ bên trái, màn hình cong ở giữa, chồng sách trái, chậu cây, laptop phải, tranh mạch điện phải, bàn phím + chuột ở giữa dưới. Phần tường phía trên màn hình **để trống ít nhất 25% chiều cao ảnh** (chỗ đặt logo/tiêu đề).
+- Bố cục **giữ như ảnh hiện tại**: cửa sổ bên trái, màn hình cong ở giữa, chậu cây, laptop phải, tranh mạch điện phải, bàn phím + chuột ở giữa dưới. **Góc bàn trái để trống** (không có sách — kệ sách là HTML phủ lên). Phần tường phía trên màn hình **để trống ít nhất 25% chiều cao ảnh** (chỗ đặt logo/tiêu đề).
+
+> ⚠️ **3 điều kiện sống còn để ghép không lộ mép** (đây là lý do phải làm ảnh mới):
+> 1. **Màn hình chính TẮT HẲN, đen phẳng** (không có code, không phản chiếu chữ) — mình phủ IDE thật lên đúng ô này.
+> 2. **Góc bàn trái trống trơn** (chỉ mặt bàn) — mình đặt kệ sách HTML lên.
+> 3. **Ô kính cửa sổ tô kín xanh `#00FF00`** — mình cắt ra để ghép trời ngày/đêm.
+> Và: **nét cao (2560×1440), không logo hãng, không chữ đọc được** ở bất kỳ đâu.
 - **Không có chữ đọc được, không logo hãng** ở bất kỳ đâu (màn hình, laptop, sách, bàn phím).
 - Màn hình cong và màn laptop: **tắt, đen bóng** (mình phủ nội dung HTML thật lên).
 - **Không vẽ sách trong ảnh nữa.** Kệ sách giờ được dựng đứng bằng HTML/CSS và phủ lên góc bàn (gáy sách đứng, tên khóa học viết dọc, có chặn sách). Vì vậy ảnh mới hãy **để trống góc bàn trái của màn hình** (chỗ chồng sách cũ): chỉ còn mặt bàn, để kệ CSS đặt lên không bị đè bởi sách trong ảnh. Chậu cây nhỏ bên cạnh thì giữ.
@@ -73,7 +79,7 @@ Nội dung từng cuốn sách: chủ dự án soạn sau. Định dạng dự k
 |---|---|
 | `room-night.png` | Cảnh đêm (như hiện tại): đèn hắt xanh sau màn hình, ánh sáng lạnh |
 | `room-day.png` | **Cùng bố cục, cùng góc máy** (dùng chức năng sửa ảnh/img2img từ `room-night.png`), ánh nắng ấm chiếu từ cửa sổ bên trái, đèn hắt tắt |
-| `room-night-portrait.png` *(nên có)* | Bản **dọc 1440×2560** cho điện thoại: cùng phong cách và đồ vật, sắp xếp lại theo chiều dọc — cửa sổ + tranh ở trên, màn hình cong ở giữa (rộng ~85% khung), chồng sách + chậu cây bên trái và laptop bên phải ở dưới, bàn phím sát đáy. Phần tường trên cùng trống ~25% cho tiêu đề. Cùng quy cách: màn hình tắt, gáy sách trơn, kính cửa sổ `#00FF00`. Có ảnh này thì điện thoại thấy hết đồ vật mà không cần vuốt ngang |
+| `room-night-portrait.png` *(nên có)* | Bản **dọc 1440×2560** cho điện thoại: cùng phong cách và đồ vật, sắp xếp lại theo chiều dọc — cửa sổ + tranh ở trên, màn hình cong ở giữa (rộng ~85% khung), góc bàn trái trống + chậu cây và laptop bên phải ở dưới, bàn phím sát đáy. Phần tường trên cùng trống ~25% cho tiêu đề. Cùng 3 điều kiện sống còn: màn hình tắt, góc bàn trái trống, kính cửa sổ `#00FF00`. Có ảnh này thì điện thoại thấy hết đồ vật mà không cần vuốt ngang |
 | `room-day-portrait.png` *(nên có)* | Bản ngày của ảnh dọc trên (sửa từ `room-night-portrait.png`) |
 | `sky-night.png` *(tùy chọn)* | Bầu trời đêm + đường chân trời thành phố có đèn, 1600×1600, để đặt sau cửa sổ |
 | `sky-day.png` *(tùy chọn)* | Bầu trời ban ngày + cùng đường chân trời, 1600×1600 |
@@ -84,7 +90,7 @@ Nếu không có ảnh trời, mình vẽ bầu trời bằng CSS (gradient + m�
 
 **room-night.png**
 
-> First-person view of a programmer's desk at night, photorealistic, 16:9, 2560x1440. Centered curved ultrawide monitor on a black monitor arm, screen turned off and glossy black. Left: a stack of 5 hardcover books lying flat with plain blank spines in distinct colors (navy, teal, crimson, amber, slate), no text. Small white geometric pot with a succulent. Right: open laptop with screen off, glossy black. Mechanical keyboard and ergonomic mouse on a dark felt desk mat, warm walnut desk. Wall: dark slate blue; on the upper right a framed black circuit-board blueprint. Upper left: a large window with a white frame; the glass panes are filled with solid flat pure green #00FF00, no reflections. Cyan and blue LED bias light glowing behind the monitor. Keep the upper 25% of the wall empty. No readable text, no brand logos anywhere. Cinematic, soft shadows, sharp focus.
+> First-person POV of a programmer's desk at night, photorealistic, highly detailed, sharp focus, 16:9, 2560x1440. Centered curved ultrawide monitor on a black articulated monitor arm; the monitor screen is COMPLETELY OFF — flat matte black, no content, no code, no reflection. The left third of the walnut desk is EMPTY bare wood (no books, no clutter) except a small white geometric pot with a succulent near the center-left. Right side: an open laptop with its screen also OFF, matte black. Low-profile mechanical keyboard and an ergonomic mouse on a dark grey felt desk mat, warm walnut wood desk. Back wall: dark slate blue; upper right has a framed black-and-white circuit-board blueprint poster. Upper left: a large window with a dark frame; the glass panes are filled with SOLID FLAT PURE GREEN #00FF00 (chroma key), absolutely no reflections or objects in the glass. Cyan and blue LED bias light glowing on the wall behind the monitor. Keep the upper 25% of the wall completely empty. Absolutely no readable text and no brand logos anywhere (monitor, laptop, keyboard, poster). Cinematic moody lighting, soft shadows.
 
 **room-day.png** (sửa từ ảnh đêm)
 
