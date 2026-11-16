@@ -56,7 +56,7 @@
   content: '';
   position: absolute;
   inset: -25px;
-  background-image: url('../img/hero-bg-night.jpg?v=113');
+  background-image: url('../img/hero-bg-night.jpg?v=114');
   background-size: cover;
   background-position: center center;
   filter: blur(50px) brightness(0.35);
@@ -66,12 +66,12 @@
 }
 
 [data-theme="light"] .hero-container::before {
-  background-image: url('../img/hero-bg-day.jpg?v=113');
+  background-image: url('../img/hero-bg-day.jpg?v=114');
   filter: blur(50px) brightness(0.65);
 }
 
 [data-theme="dark"] .hero-container::before {
-  background-image: url('../img/hero-bg-night.jpg?v=113');
+  background-image: url('../img/hero-bg-night.jpg?v=114');
   filter: blur(50px) brightness(0.35);
 }
 
@@ -87,7 +87,10 @@
   position: relative;
   width: min(100vw, calc(100dvh * 16 / 9));
   height: min(100dvh, calc(100vw * 9 / 16));
-  background-image: url('../img/hero-bg-night.jpg?v=113');
+  aspect-ratio: 16 / 9;
+  max-width: 100vw;
+  max-height: 100dvh;
+  background-image: url('../img/hero-bg-night.jpg?v=114');
   background-size: 100% 100%;
   background-position: center center;
   background-repeat: no-repeat;
@@ -102,11 +105,11 @@
 }
 
 [data-theme="light"] .hero-canvas {
-  background-image: url('../img/hero-bg-day.jpg?v=113');
+  background-image: url('../img/hero-bg-day.jpg?v=114');
 }
 
 [data-theme="dark"] .hero-canvas {
-  background-image: url('../img/hero-bg-night.jpg?v=113');
+  background-image: url('../img/hero-bg-night.jpg?v=114');
 }
 
 /* Clickable Sun & Moon Celestial Toggle (Tọa độ chuẩn xác tại Mặt trời / Mặt trăng ngoài cửa sổ) */
@@ -115,8 +118,8 @@
   left: 5.23%;
   top: 11.98%;
   transform: translate(-50%, -50%);
-  width: clamp(40px, 4.2cqw, 62px);
-  height: clamp(40px, 4.2cqw, 62px);
+  width: clamp(34px, 6.2cqh, 56px);
+  height: clamp(34px, 6.2cqh, 56px);
   border-radius: 50%;
   background: transparent;
   border: 0;
@@ -132,7 +135,7 @@
 }
 
 .celestial-toggle:hover {
-  transform: translate(-50%, -50%) scale(1.15);
+  transform: translate(-50%, -50%) scale(1.18);
 }
 
 /* Vòng hào quang tinh tế khi hover */
@@ -156,63 +159,22 @@
   box-shadow: 0 0 22px rgba(251, 191, 36, 0.85), inset 0 0 14px rgba(251, 191, 36, 0.45);
 }
 
-/* Tooltip gợi ý tương tác */
-.celestial-toggle .celestial-tooltip {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%) translateY(4px);
-  background: rgba(13, 18, 30, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #ffffff;
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  padding: 4px 11px;
-  border-radius: 999px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-  z-index: 30;
-}
-
-.celestial-toggle:hover .celestial-tooltip {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-[data-theme="light"] .celestial-toggle .celestial-tooltip {
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  color: #0f172a;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-}
-
-[data-theme="light"] .celestial-toggle .tooltip-sun { display: none; }
-[data-theme="light"] .celestial-toggle .tooltip-moon { display: inline; }
-[data-theme="dark"] .celestial-toggle .tooltip-sun { display: inline; }
-[data-theme="dark"] .celestial-toggle .tooltip-moon { display: none; }
-:root:not([data-theme="light"]) .celestial-toggle .tooltip-sun { display: inline; }
-:root:not([data-theme="light"]) .celestial-toggle .tooltip-moon { display: none; }
-
-/* Cụm tiêu đề & nút bấm: Cố định 3.5% từ mép trên canvas */
+/* Cụm tiêu đề & nút bấm: Luôn nằm gọn gàng bên trên viền màn hình (y < 16%, viền màn hình ở y = 20.18%) */
 .hero-content {
   position: absolute;
-  top: 3.5%;
+  top: clamp(4px, 1.8cqh, 20px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(3px, 0.9cqh, 8px);
+  gap: clamp(1px, 0.35cqh, 4px);
   width: 90%;
   max-width: 820px;
   text-align: center;
-  z-index: 10;
+  z-index: 20;
   pointer-events: auto;
+  user-select: none;
 }
 
 /* 1. Brand Title: MiniJudge */
@@ -223,9 +185,9 @@
 }
 .hero-brand {
   font-family: var(--font-display, 'Bricolage Grotesque', sans-serif);
-  font-size: clamp(24px, 4cqw, 48px);
+  font-size: clamp(18px, 3.8cqh, 42px);
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.05;
   letter-spacing: -0.04em;
   margin: 0;
   user-select: none;
@@ -246,24 +208,26 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: clamp(1px, 0.2cqh, 3px);
 }
 .hero-slogan {
   font-family: var(--font-display, 'Be Vietnam Pro', sans-serif);
-  font-size: clamp(12px, 1.5cqw, 17.5px);
+  font-size: clamp(10px, 1.7cqh, 15px);
   font-weight: 700;
   color: #f8fafc;
   margin: 0;
   letter-spacing: -0.015em;
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+  line-height: 1.2;
 }
 .hero-subtag {
-  font-size: clamp(10px, 1cqw, 12.5px);
+  font-size: clamp(8px, 1.25cqh, 11px);
   color: #cbd5e1;
   margin: 0;
   font-weight: 500;
   letter-spacing: 0.01em;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  line-height: 1.2;
 }
 
 /* 3. CTA Group */
@@ -271,12 +235,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  margin-top: 1px;
+  margin-top: clamp(2px, 0.4cqh, 6px);
 }
 .btn-start {
-  padding: clamp(5px, 0.8cqh, 9px) clamp(20px, 2.4cqw, 34px);
-  font-size: clamp(11.5px, 1.15cqw, 14px);
+  padding: clamp(3px, 0.6cqh, 8px) clamp(16px, 2.2cqh, 28px);
+  font-size: clamp(9.5px, 1.5cqh, 13.5px);
   font-weight: 700;
   letter-spacing: 0.01em;
   border-radius: 999px;
@@ -291,6 +254,7 @@
   box-shadow: 0 8px 24px -4px rgba(56, 189, 248, 0.65), inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.5);
   transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   text-decoration: none;
+  white-space: nowrap;
 }
 .btn-start:hover {
   transform: translateY(-2px) scale(1.04);
@@ -301,18 +265,38 @@
   transform: translateY(1px) scale(0.98);
 }
 .hero-btn-caption {
-  font-size: clamp(9px, 0.85cqw, 11px);
-  color: #cbd5e1;
-  font-weight: 500;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  display: none !important;
+}
+
+@container (max-height: 480px) {
+  .hero-subtag {
+    display: none;
+  }
+  .hero-content {
+    top: 2px;
+    gap: 1px;
+  }
+}
+
+@container (max-height: 320px) {
+  .hero-headings {
+    display: none;
+  }
+  .hero-brand {
+    font-size: 14px;
+  }
+  .btn-start {
+    padding: 2px 10px;
+    font-size: 8.5px;
+  }
 }
 
 .hero-canvas-footer {
   position: absolute;
-  bottom: 1.2%;
+  bottom: clamp(4px, 1.2cqh, 12px);
   left: 50%;
   transform: translateX(-50%);
-  font-size: clamp(9px, 0.9vw, 11px);
+  font-size: clamp(8px, 1cqh, 11px);
   color: #64748b;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
   white-space: nowrap;

@@ -45,22 +45,16 @@ export async function render(ctx) {
                   <p class="hero-subtag">Hệ thống chấm code tự động &amp; luyện tập trực tuyến</p>
                 </div>
 
-                <!-- CTA Button & Caption -->
+                <!-- CTA Button -->
                 <div class="hero-cta-group">
                   <button class="btn-start" id="btnStart" type="button">
                     Bắt đầu ngay
                   </button>
-                  <span class="hero-btn-caption">Đăng nhập để bắt đầu luyện tập</span>
                 </div>
               </div>
 
               <!-- Tương tác trực tiếp: Click vào Mặt trời (ban ngày) hoặc Mặt trăng (buổi tối) ngoài cửa sổ để đổi thời khắc -->
-              <button class="celestial-toggle" id="btnCelestial" type="button" aria-label="Chuyển đổi Ngày / Đêm">
-                <span class="celestial-tooltip">
-                  <span class="tooltip-sun">Chuyển sang Ban ngày ☀️</span>
-                  <span class="tooltip-moon">Chuyển sang Buổi tối 🌙</span>
-                </span>
-              </button>
+              <button class="celestial-toggle" id="btnCelestial" type="button" aria-label="Chuyển đổi Ngày / Đêm"></button>
 
               <div class="hero-canvas-footer">
                 MiniJudge — Luyện Code mỗi ngày · Kỹ thuật Lập trình &amp; Thuật toán
