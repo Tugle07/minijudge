@@ -43,6 +43,7 @@ export function sceneObjectsMarkup() {
           aria-label="Mở sách ${esc(BOOK_LABELS[b.id] || b.id)}"><span class="scene-tip">${esc(BOOK_LABELS[b.id] || b.id)}</span></button>`,
       )
       .join('')}
+    <div class="scene-swipe-hint" aria-hidden="true">← Vuốt để nhìn quanh bàn →</div>
   `;
 }
 
@@ -134,9 +135,33 @@ export function mountScene(root, { onStart }) {
   };
   root.addEventListener('click', onClick);
 
+  /* Màn dọc: khung cảnh rộng hơn màn hình, vuốt ngang để nhìn quanh. Mở ra thì đứng giữa màn hình cong. */
+  const viewport = root.parentElement;
+  const portrait = matchMedia('(max-aspect-ratio: 10/11)');
+  let autoScrolling = false;
+  const centerOnMonitor = () => {
+    if (!portrait.matches || !viewport) return;
+    const cx = ((SCENE.monitor.x1 + SCENE.monitor.x2) / 2 / SCENE.w) * root.offsetWidth;
+    autoScrolling = true;
+    viewport.scrollLeft = cx - viewport.clientWidth / 2;
+    requestAnimationFrame(() => (autoScrolling = false));
+  };
+  const onScroll = () => {
+    if (!autoScrolling) viewport.classList.add('has-swiped');
+  };
+  centerOnMonitor();
+  requestAnimationFrame(centerOnMonitor);
+  portrait.addEventListener('change', centerOnMonitor);
+  const onResize = () => viewport?.classList.contains('has-swiped') || centerOnMonitor();
+  window.addEventListener('resize', onResize);
+  viewport?.addEventListener('scroll', onScroll, { passive: true });
+
   return () => {
     stopped = true;
     clearTimeout(timer);
     root.removeEventListener('click', onClick);
+    portrait.removeEventListener('change', centerOnMonitor);
+    window.removeEventListener('resize', onResize);
+    viewport?.removeEventListener('scroll', onScroll);
   };
 }

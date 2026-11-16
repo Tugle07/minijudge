@@ -278,42 +278,85 @@
   transform: translate(-50%, 0);
 }
 
-/* ---------- Màn dọc thật sự (cao ≥ 1.1 lần rộng): tiêu đề nằm trên, khung cảnh bên dưới ----------
- * Chỉ dựa vào tỉ lệ khung, KHÔNG dựa vào bề rộng: zoom/scale 300%+ trên máy tính làm khung hẹp
- * nhưng vẫn nằm ngang, khi đó giữ bố cục chữ trên tường. */
+/* ---------- Màn dọc thật sự (cao ≥ 1.1 lần rộng) ----------
+ * Chỉ dựa vào tỉ lệ khung, KHÔNG dựa vào bề rộng: zoom/scale lớn trên máy tính vẫn là khung ngang.
+ * Ảnh 16:9 không thể vừa lấp đầy màn dọc vừa thấy hết đồ vật, nên: khung cảnh to (màn hình cong ≈ 90% bề ngang),
+ * vuốt ngang để nhìn quanh bàn; mép trên/dưới ảnh mờ dần vào màu tường (#212b36) và màu bàn (#04050a). */
+.scene-swipe-hint { display: none; }
 @media (max-aspect-ratio: 10/11) {
-  /* Khung cảnh rộng 140% màn hình, dịch phải để khung nhìn chạy từ ~4% đến ~75% ảnh:
-   * thấy đủ cửa sổ, chồng sách, chậu cây, màn hình. */
-  .scene {
-    --shift: 14.4vw;
-    width: 140vw;
-    flex: none;
-    translate: var(--shift) 0;
-    margin-top: 40vw;
-    box-shadow: none;
-  }
-  .hero-content {
-    top: auto;
-    bottom: calc(100% + 6vw);
-    left: calc(50% - var(--shift));
-    width: 92vw;
-    gap: 1.6vw;
-  }
-  .hero-brand { font-size: 11vw; }
-  .hero-slogan { display: block; font-size: 4.4vw; }
-  .hero-subtag { display: block; font-size: 3.4vw; }
-  .btn-start { font-size: 4vw; padding: 2.6vw 8vw; margin-top: 2vw; }
-  .hero-canvas-footer {
+  .hero-container {
     display: block;
-    top: calc(100% + 5vw);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    background: linear-gradient(to bottom, #1b2530 0%, #212b36 40%, #0b0f17 70%, #04050a 100%);
+  }
+  .hero-container::-webkit-scrollbar { display: none; }
+  .hero-container::before { display: none; }
+  .scene {
+    --scene-w: min(218vw, 170dvh);
+    position: absolute;
+    left: 0;
+    /* tâm màn hình cong (46.2% chiều cao ảnh) nằm ở 58% chiều cao màn hình */
+    top: calc(58dvh - var(--scene-w) * 0.5581 * 0.462);
+    width: var(--scene-w);
+    box-shadow: none;
+    background: none;
+  }
+  /* Ảnh nền tách ra lớp riêng để mờ mép trên/dưới mà không che tiêu đề (con của .scene) */
+  .scene::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('../img/hero-bg.jpg?v=111') center / 100% 100% no-repeat;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 92%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 92%, transparent 100%);
+    pointer-events: none;
+  }
+  .hero-container.is-zoomed .scene { transform: scale(1.06); }
+  .hero-content {
+    position: fixed;
+    top: max(20px, 6dvh);
     bottom: auto;
-    left: calc(50% - var(--shift));
-    font-size: 3vw;
+    width: 92vw;
+    gap: min(1.6vw, 1dvh);
+  }
+  .hero-brand { font-size: min(11vw, 6dvh); }
+  .hero-slogan { display: block; font-size: min(4.4vw, 2.5dvh); }
+  .hero-subtag { display: block; font-size: min(3.4vw, 1.9dvh); }
+  .btn-start { font-size: min(4vw, 2.3dvh); padding: min(2.6vw, 1.5dvh) min(8vw, 4.5dvh); margin-top: min(2vw, 1.2dvh); }
+  .hero-canvas-footer {
+    position: fixed;
+    display: block;
+    top: auto;
+    bottom: max(14px, 3dvh);
+    font-size: min(3vw, 1.7dvh);
     white-space: normal;
     width: 90vw;
     text-align: center;
   }
+  .scene-swipe-hint {
+    display: block;
+    position: fixed;
+    left: 50%;
+    bottom: calc(max(14px, 3dvh) + min(5vw, 3dvh));
+    transform: translateX(-50%);
+    font-size: min(3vw, 1.7dvh);
+    color: #cbd5e1;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 10;
+    animation: swipe-hint 2.4s ease-in-out infinite;
+    transition: opacity 0.4s ease;
+  }
+  .hero-container.has-swiped .scene-swipe-hint,
+  .hero-container.is-zoomed .scene-swipe-hint { opacity: 0; animation: none; }
   .scene-tip { font-size: 3vw; padding: 1vw 2vw; }
+}
+@keyframes swipe-hint {
+  0%, 100% { translate: -6px 0; }
+  50% { translate: 6px 0; }
 }
 
 /* Form đăng nhập: khung thấp (zoom lớn, điện thoại xoay ngang) thì cuộn được, gọn hơn */
@@ -428,5 +471,6 @@
   .hero-content,
   .scene-hot,
   .book-modal { transition: none; }
+  .scene-swipe-hint { animation: none; }
   .ide-caret { animation: none; }
 }
