@@ -71,6 +71,22 @@ Kiểm thử trên Linux:
 bash scripts/test-samples.sh
 ```
 
+## Bản demo (staging) trên máy phụ
+
+Bản demo chạy song song với bản thật, có container và volume riêng (`minijudge-staging`, cổng 8081). Database là bản sao của bản thật, đã xóa token Google và phiên đăng nhập; đăng nhập Google tắt trên bản demo.
+
+Đẩy code đã commit lên bản demo (chạy từ máy chính):
+
+```bash
+bash scripts/deploy-staging.sh
+```
+
+Xem bản demo: mở tunnel rồi vào http://localhost:8081
+
+```bash
+ssh -N -L 8081:127.0.0.1:8081 acc5k@192.168.1.8
+```
+
 ## Khu Admin (`/admin.html`)
 
 Tài khoản có tên trong biến môi trường `ADMIN_USERS` luôn là Admin (dùng để tạo Admin đầu tiên); Admin có thể cấp quyền cho người khác trong trang Người dùng.

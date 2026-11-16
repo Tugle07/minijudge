@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Đẩy code đang commit ở nhánh hiện tại lên bản demo (staging) trên máy phụ. Không đụng bản thật.
 # Chạy từ máy chính (Git Bash):  bash scripts/deploy-staging.sh
-# Xem demo: ssh -N -L 8081:localhost:8081 acc5k@192.168.1.8   rồi mở http://localhost:8081
+# Xem demo: ssh -N -L 8081:127.0.0.1:8081 acc5k@192.168.1.8   rồi mở http://localhost:8081
 set -euo pipefail
 
 HOST="${STAGING_HOST:-acc5k@192.168.1.8}"
