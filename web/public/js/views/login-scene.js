@@ -3,7 +3,7 @@
  * ở mọi tỉ lệ màn hình / mức zoom. Thay ảnh mới: chỉ cần đo lại các số dưới đây. */
 import { esc } from '../ui.js?v=31';
 import { openBook } from './book-reader.js?v=2';
-import { sceneArtMarkup } from './scene-art.js?v=1';
+import { sceneArtMarkup } from './scene-art.js?v=2';
 
 export const SCENE = {
   w: 1376,
@@ -142,12 +142,31 @@ export function mountScene(root, { onStart }) {
     play();
   }
 
+  const art = root.querySelector('.scene-art');
+  /* Khôi phục lựa chọn ngày/đêm đã lưu. */
+  try {
+    if (localStorage.getItem('mj-login-time') === 'day') art?.classList.add('day');
+  } catch {}
+
   const onClick = (e) => {
     const book = e.target.closest('[data-book]');
     if (book) {
       e.preventDefault();
       e.stopPropagation();
       openBook(book.dataset.book, { onAction: onStart, returnFocus: book });
+      return;
+    }
+    if (e.target.closest('[data-scene="daynight"]')) {
+      e.stopPropagation();
+      const day = art?.classList.toggle('day');
+      try {
+        localStorage.setItem('mj-login-time', day ? 'day' : 'night');
+      } catch {}
+      return;
+    }
+    if (e.target.closest('[data-scene="blind"]')) {
+      e.stopPropagation();
+      art?.classList.toggle('blind-closed');
       return;
     }
     if (e.target.closest('[data-scene="monitor"]')) {

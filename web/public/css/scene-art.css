@@ -31,10 +31,12 @@
   pointer-events: auto;
 }
 
-/* Rèm cuốn: mặc định cuộn lên (chỉ thấy thanh trên) */
-.scene-art .blind { cursor: grab; pointer-events: auto; }
-.scene-art .blind-body { fill: #202832; }
-.scene-art .blind-pull { fill: #38404b; }
+/* Rèm cuốn: mặc định cuộn lên (chỉ thấy thanh trên); bấm để kéo xuống che cửa */
+.scene-art .blind { cursor: pointer; pointer-events: auto; }
+.scene-art .blind-body { fill: #202832; height: 12px; transition: height 0.5s cubic-bezier(0.65, 0, 0.35, 1); }
+.scene-art .blind-pull { fill: #38404b; transition: transform 0.5s cubic-bezier(0.65, 0, 0.35, 1); }
+.scene-art.blind-closed .blind-body { height: 330px; }
+.scene-art.blind-closed .blind-pull { transform: translateY(318px); }
 
 /* Tranh mạch */
 .scene-art .poster { cursor: pointer; pointer-events: auto; }
