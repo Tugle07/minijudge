@@ -300,6 +300,18 @@ export async function render(ctx) {
       </div>`
     : '';
 
+  const hasClassesTab = Boolean(isSelf);
+  const hasUnsolvedTab = Boolean(!p.isPrivateHidden && !fresh && (p.unsolvedTotal || p.recent?.length));
+  const hasContestsTab = Boolean(p.contests.length);
+  const hashStr = typeof location !== 'undefined' ? (location.hash || '') : '';
+  const queryTab = ctx.query?.get('tab') || new URLSearchParams(hashStr.split('?')[1] || '').get('tab') || '';
+  const isClassesRoute = ctx.page === 'classes' || /^#\/classes(?:[?/]|$)/i.test(hashStr);
+  const requestedTab = isClassesRoute ? 'classes' : queryTab;
+  let activeTab = 'overview';
+  if (requestedTab === 'classes' && hasClassesTab) activeTab = 'classes';
+  else if (requestedTab === 'unsolved' && hasUnsolvedTab) activeTab = 'unsolved';
+  else if (requestedTab === 'contests' && hasContestsTab) activeTab = 'contests';
+
   ctx.view.innerHTML = `
     <main class="page" style="max-width:1040px;gap:24px">
       ${mustChangePwBanner}
@@ -360,28 +372,28 @@ export async function render(ctx) {
 
       <!-- Navigation Tabs -->
       <nav class="pf-nav-tabs" aria-label="Điều hướng hồ sơ">
-        <button type="button" class="pf-tab-btn active" data-tab="overview">
+        <button type="button" class="pf-tab-btn${activeTab === 'overview' ? ' active' : ''}" data-tab="overview">
           <span>📊</span> <span>Tổng quan & Chiến tích</span>
         </button>
         ${
-          isSelf
-            ? `<button type="button" class="pf-tab-btn" data-tab="classes">
+          hasClassesTab
+            ? `<button type="button" class="pf-tab-btn${activeTab === 'classes' ? ' active' : ''}" data-tab="classes">
                 <span>🎒</span> <span>Lớp học phần</span>
                 ${myClasses.length ? `<span class="pf-tab-count">${myClasses.length}</span>` : ''}
               </button>`
             : ''
         }
         ${
-          !p.isPrivateHidden && !fresh && (p.unsolvedTotal || p.recent?.length)
-            ? `<button type="button" class="pf-tab-btn" data-tab="unsolved">
+          hasUnsolvedTab
+            ? `<button type="button" class="pf-tab-btn${activeTab === 'unsolved' ? ' active' : ''}" data-tab="unsolved">
                 <span>⏳</span> <span>Bài dở & Lịch sử</span>
                 ${p.unsolvedTotal ? `<span class="pf-tab-count">${p.unsolvedTotal}</span>` : ''}
               </button>`
             : ''
         }
         ${
-          p.contests.length
-            ? `<button type="button" class="pf-tab-btn" data-tab="contests">
+          hasContestsTab
+            ? `<button type="button" class="pf-tab-btn${activeTab === 'contests' ? ' active' : ''}" data-tab="contests">
                 <span>🏆</span> <span>Cuộc thi</span>
                 <span class="pf-tab-count">${p.contests.length}</span>
               </button>`
@@ -390,7 +402,7 @@ export async function render(ctx) {
       </nav>
 
       <!-- TAB 1: TỔNG QUAN -->
-      <div class="pf-tab-pane active" data-pane="overview">
+      <div class="pf-tab-pane${activeTab === 'overview' ? ' active' : ''}" data-pane="overview">
         <!-- Bento Grid 4 Thống kê -->
         <div class="pf-bento-grid">
           <div class="pf-bento-card">
@@ -469,9 +481,9 @@ export async function render(ctx) {
 
       <!-- TAB 2: LỚP HỌC PHẦN -->
       ${
-        isSelf
+        hasClassesTab
           ? `
-        <div class="pf-tab-pane" data-pane="classes">
+        <div class="pf-tab-pane${activeTab === 'classes' ? ' active' : ''}" data-pane="classes">
           <section class="card-box" data-classroom-box>
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
               <div style="display:flex;align-items:center;gap:12px;">
@@ -498,7 +510,7 @@ export async function render(ctx) {
       }
 
       <!-- TAB 3: BÀI DỞ & LỊCH SỬ -->
-      <div class="pf-tab-pane" data-pane="unsolved">
+      <div class="pf-tab-pane${activeTab === 'unsolved' ? ' active' : ''}" data-pane="unsolved">
         ${
           p.isPrivateHidden
             ? `<section class="card-box" style="padding:24px 20px;display:flex;flex-direction:column;gap:12px;border:1px dashed var(--line2);background:var(--bg2);">
@@ -537,9 +549,9 @@ export async function render(ctx) {
 
       <!-- TAB 4: CUỘC THI -->
       ${
-        p.contests.length
+        hasContestsTab
           ? `
-        <div class="pf-tab-pane" data-pane="contests">
+        <div class="pf-tab-pane${activeTab === 'contests' ? ' active' : ''}" data-pane="contests">
           <section class="card-box">
             <div class="pf-box-head"><b>Kết quả các kỳ thi &amp; Cuộc thi</b><span class="faint">${p.contests.length} cuộc thi</span></div>
             <div class="pf-list">${p.contests.map(contestRow).join('')}</div>

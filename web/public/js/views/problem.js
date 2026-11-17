@@ -105,7 +105,7 @@ function statementHtml(p, set) {
       <nav class="crumbs" aria-label="breadcrumb">
         ${
           p.set
-            ? `<button class="link-btn" data-go="#/home">Lớp học</button><span>›</span><button class="link-btn" data-go="#/set/${encodeURIComponent(p.set.id)}">${esc(p.set.short)}</button>`
+            ? `<button class="link-btn" data-go="#/home">Khóa học</button><span>›</span><button class="link-btn" data-go="#/set/${encodeURIComponent(p.set.id)}">${esc(p.set.short)}</button>`
             : `<button class="link-btn" data-go="#/problems">Bài tập</button>`
         }
         <span>›</span><span class="current">${esc(p.id)}</span>
@@ -258,7 +258,6 @@ export async function render(ctx) {
       const el = $('[data-saved]');
       if (el) el.textContent = 'Đã lưu nháp';
       clearTimeout(savedTimer);
-    clearInterval(examTimerInterval);
       savedTimer = setTimeout(() => {
         if (el) el.textContent = 'Nháp tự lưu trên máy này';
       }, 1500);
@@ -293,10 +292,11 @@ export async function render(ctx) {
     try {
       const sParam = set?.set?.id ? '&setId=' + encodeURIComponent(set.set.id) : '';
       const timedStatus = await api('/api/my-problem-assignment-status?problemId=' + encodeURIComponent(p.id) + sParam);
+      if (!state.alive) return;
       if (timedStatus && timedStatus.isTimed) {
         let rem = timedStatus.remainingSeconds;
         const banner = document.createElement('div');
-        banner.className = 'timed-exam-banner';
+        banner.className = 'timed-exam-banner exam-assignment-banner';
         banner.style.cssText = 'background:#fef2f2;border:1.5px solid #ef4444;border-radius:10px;padding:10px 16px;margin:10px 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;color:#991b1b;font-size:14px;';
         banner.innerHTML = `
           <div style="display:flex;align-items:center;gap:8px">
@@ -311,11 +311,20 @@ export async function render(ctx) {
             <span data-clock style="padding:3px 10px;background:#ef4444;color:#fff;border-radius:6px;font-size:16px">--:--</span>
           </div>
         `;
-        ctx.view.querySelector('.problem-view')?.prepend(banner);
+        ctx.view.prepend(banner);
 
         const clockEl = banner.querySelector('[data-clock]');
+        let ended = false;
         const updateClock = () => {
+          if (!state.alive) {
+            if (examTimerInterval) {
+              clearInterval(examTimerInterval);
+              examTimerInterval = null;
+            }
+            return;
+          }
           if (rem <= 0) {
+            ended = true;
             if (clockEl) {
               clockEl.textContent = 'HẾT GIỜ';
               clockEl.style.background = '#7f1d1d';
@@ -326,7 +335,10 @@ export async function render(ctx) {
               subBtn.textContent = 'Đã hết giờ nộp bài';
               subBtn.style.opacity = '0.5';
             }
-            clearInterval(examTimerInterval);
+            if (examTimerInterval) {
+              clearInterval(examTimerInterval);
+              examTimerInterval = null;
+            }
             return;
           }
           const m = Math.floor(rem / 60);
@@ -335,7 +347,9 @@ export async function render(ctx) {
           rem--;
         };
         updateClock();
-        examTimerInterval = setInterval(updateClock, 1000);
+        if (state.alive && !ended) {
+          examTimerInterval = setInterval(updateClock, 1000);
+        }
       }
     } catch {}
   })();
@@ -778,6 +792,10 @@ export async function render(ctx) {
     state.alive = false;
     clearTimeout(state.timer);
     clearTimeout(savedTimer);
+    if (examTimerInterval) {
+      clearInterval(examTimerInterval);
+      examTimerInterval = null;
+    }
     editor.destroy?.();
     ctx.view.removeEventListener('click', onClick);
     document.removeEventListener('keydown', onKey);
