@@ -50,7 +50,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
         SELECT problem_id, COUNT(*) AS n FROM submissions 
         WHERE user_id IN (
           SELECT cs.user_id FROM classroom_students cs JOIN classrooms c ON c.id = cs.classroom_id 
-          WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+          WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND (cs.status = 'approved' OR cs.status IS NULL)
         )
         GROUP BY problem_id
       `).all(req.user.id);
@@ -520,7 +520,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       where.push(`s.user_id IN (
         SELECT cs.user_id FROM classroom_students cs 
         JOIN classrooms c ON c.id = cs.classroom_id 
-        WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+        WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND (cs.status = 'approved' OR cs.status IS NULL)
       )`);
       args.push(req.user.id);
     }
@@ -561,7 +561,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       sql += ` AND s.user_id IN (
         SELECT cs.user_id FROM classroom_students cs 
         JOIN classrooms c ON c.id = cs.classroom_id 
-        WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+        WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND (cs.status = 'approved' OR cs.status IS NULL)
       )`;
       params.push(req.user.id);
     }
@@ -611,7 +611,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       whereClause = `WHERE u.id IN (
         SELECT cs.user_id FROM classroom_students cs 
         JOIN classrooms c ON c.id = cs.classroom_id 
-        WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+        WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND (cs.status = 'approved' OR cs.status IS NULL)
       )`;
       params.push(req.user.id);
     }
@@ -640,7 +640,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       const isEnrolled = db.prepare(`
         SELECT 1 FROM classroom_students cs
         JOIN classrooms c ON c.id = cs.classroom_id
-        WHERE c.teacher_id = ? AND cs.user_id = ?
+        WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND cs.user_id = ?
       `).get(req.user.id, id);
       if (!isEnrolled) {
         return res.status(403).json({ error: 'Sinh viên này không thuộc lớp của bạn' });
@@ -671,7 +671,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       const isEnrolled = db.prepare(`
         SELECT 1 FROM classroom_students cs
         JOIN classrooms c ON c.id = cs.classroom_id
-        WHERE c.teacher_id = ? AND cs.user_id = ?
+        WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND cs.user_id = ?
       `).get(req.user.id, id);
       if (!isEnrolled) {
         return res.status(403).json({ error: 'Sinh viên này không thuộc lớp của bạn' });

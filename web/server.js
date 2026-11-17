@@ -55,7 +55,11 @@ if (!JUDGE_URL && !fs.existsSync(JUDGE_BIN)) {
 fs.mkdirSync(path.join(DATA_DIR, 'work'), { recursive: true });
 
 const db = openDatabase(path.join(DATA_DIR, 'minijudge.db'));
-for (const name of ADMIN_USERS) db.prepare("UPDATE users SET role = 'admin' WHERE lower(username) = ?").run(name);
+/* ADMIN_USERS chỉ để tạo Admin đầu tiên: khi đã có Admin thì không nâng quyền lại nữa (trước đây mỗi lần
+ * khởi động đều nâng, nên hạ quyền một tài khoản trong danh sách sẽ bị đảo ngược ở lần deploy sau). */
+if (!db.prepare("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1").get()) {
+  for (const name of ADMIN_USERS) db.prepare("UPDATE users SET role = 'admin' WHERE lower(username) = ?").run(name);
+}
 db.prepare("UPDATE users SET role = 'teacher' WHERE username = 'Tugle07'").run();
 
 const settings = createSettings(db, { registerCode: process.env.REGISTER_CODE || '' });

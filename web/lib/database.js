@@ -145,6 +145,19 @@ export function openDatabase(file) {
       PRIMARY KEY (classroom_id, user_id)
     );
 
+    -- Đồng quản trị lớp: có toàn quyền như giảng viên chính (classrooms.teacher_id) trên lớp đó.
+    CREATE TABLE IF NOT EXISTS classroom_teachers (
+      classroom_id INTEGER NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      added_at     INTEGER NOT NULL,
+      PRIMARY KEY (classroom_id, user_id)
+    );
+    -- Mọi người quản lý lớp (giảng viên chính + đồng quản trị). Các truy vấn "lớp của tôi" đọc từ đây.
+    CREATE VIEW IF NOT EXISTS class_managers AS
+      SELECT id AS classroom_id, teacher_id AS user_id FROM classrooms
+      UNION
+      SELECT classroom_id, user_id FROM classroom_teachers;
+
     CREATE TABLE IF NOT EXISTS classroom_assignments (
       id                    INTEGER PRIMARY KEY AUTOINCREMENT,
       classroom_id          INTEGER NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,

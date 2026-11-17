@@ -78,6 +78,34 @@ describe('Admin', () => {
     assert.equal(dash.data.judge.ok, true);
   });
 
+  test('đồng quản trị lớp có quyền như giảng viên chính; giảng viên khác thì không', async () => {
+    const owner = client();
+    const co = client();
+    const other = client();
+    for (const [api, username] of [[owner, 'gv_chinh'], [co, 'gv_dong'], [other, 'gv_khac']]) {
+      const reg = await api('/api/register', { method: 'POST', body: { username, password: 'matkhau-gv', code: 'LOP-A' } });
+      assert.ok(reg.status < 300, `register ${username}: ${reg.status}`);
+    }
+    const ids = Object.fromEntries((await admin('/api/admin/users')).data.map((u) => [u.username, u.id]));
+    for (const name of ['gv_chinh', 'gv_dong', 'gv_khac']) {
+      assert.equal((await admin(`/api/admin/users/${ids[name]}`, { method: 'PATCH', body: { role: 'teacher' } })).status, 200);
+    }
+
+    const created = await owner('/api/classes', { method: 'POST', body: { name: 'Lớp thử', subject: 'KTLT' } });
+    const classId = created.data.classroom.id;
+    assert.equal((await co(`/api/classes/${classId}`)).status, 403);
+
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(path.join(dataDir, 'minijudge.db'));
+    db.prepare('INSERT INTO classroom_teachers (classroom_id, user_id, added_at) VALUES (?, ?, ?)').run(classId, ids.gv_dong, Date.now());
+    db.close();
+
+    assert.equal((await co(`/api/classes/${classId}`)).status, 200);
+    assert.ok((await co('/api/classes')).data.some((c) => c.id === classId));
+    assert.equal((await other(`/api/classes/${classId}`)).status, 403);
+    assert.ok(!(await other('/api/classes')).data.some((c) => c.id === classId));
+  });
+
   test('tạo bài trên web, thêm test, kiểm tra lời giải, xuất bản', async () => {
     const created = await admin('/api/admin/problems', { method: 'POST', body: { id: 'x99' } });
     assert.equal(created.status, 201);

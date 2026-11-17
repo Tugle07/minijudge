@@ -49,20 +49,20 @@ export function createAdminStats(db, catalog) {
   const teacherSub = `
     SELECT cs.user_id FROM classroom_students cs 
     JOIN classrooms c ON c.id = cs.classroom_id 
-    WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+    WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND (cs.status = 'approved' OR cs.status IS NULL)
   `;
   const teacherCountUsers = q(`
     SELECT COUNT(DISTINCT cs.user_id) AS n 
     FROM classroom_students cs 
     JOIN classrooms c ON c.id = cs.classroom_id 
-    WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+    WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND (cs.status = 'approved' OR cs.status IS NULL)
   `);
   const teacherNewUsers = q(`
     SELECT COUNT(DISTINCT cs.user_id) AS n 
     FROM classroom_students cs 
     JOIN classrooms c ON c.id = cs.classroom_id 
     JOIN users u ON u.id = cs.user_id
-    WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL) 
+    WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND (cs.status = 'approved' OR cs.status IS NULL) 
       AND (cs.joined_at >= ? OR cs.approved_at >= ? OR u.created_at >= ?)
   `);
   const teacherSubsIn = q(`
@@ -83,7 +83,7 @@ export function createAdminStats(db, catalog) {
     FROM users u 
     JOIN classroom_students cs ON cs.user_id = u.id 
     JOIN classrooms c ON c.id = cs.classroom_id 
-    WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL) AND u.last_seen >= ?
+    WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND (cs.status = 'approved' OR cs.status IS NULL) AND u.last_seen >= ?
   `);
   const teacherTriedSolved = q(`
     SELECT s.problem_id, COUNT(DISTINCT s.user_id) AS tried,

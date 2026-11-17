@@ -70,7 +70,7 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
         SELECT problem_id, COUNT(*) AS n FROM submissions 
         WHERE user_id IN (
           SELECT cs.user_id FROM classroom_students cs JOIN classrooms c ON c.id = cs.classroom_id 
-          WHERE c.teacher_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+          WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND (cs.status = 'approved' OR cs.status IS NULL)
         )
         GROUP BY problem_id
       `).all(req.user.id);
