@@ -1710,3 +1710,23 @@
   .auth-box .register-only { transition: none; }
   .auth-box .swap-in { animation: none; }
 }
+
+/* ---------- Nhãn nổi: cắt viền gọn ----------
+   Trước đây nhãn nổi có ô nền tối bo góc đè lên viền sáng, nhìn như miếng dán.
+   Giờ chỉ phủ một dải mảnh (đúng vùng viền + vòng sáng) cùng màu thẻ, nên viền chỉ bị ngắt sau chữ. */
+.auth-box .input:focus ~ .user-label,
+.auth-box .input:not(:placeholder-shown) ~ .user-label,
+.auth-box .input:-webkit-autofill ~ .user-label,
+.auth-box .input:autofill ~ .user-label,
+.auth-box .user-label.floated,
+.auth-box .input:not(:focus):not(:placeholder-shown) ~ .user-label,
+.auth-box .input:not(:focus):-webkit-autofill ~ .user-label,
+.auth-box .input:not(:focus):autofill ~ .user-label {
+  background: linear-gradient(to bottom,
+    transparent calc(50% - 3px),
+    var(--auth-notch, #0d1320) calc(50% - 3px),
+    var(--auth-notch, #0d1320) calc(50% + 2px),
+    transparent calc(50% + 2px)) !important;
+  border-radius: 0 !important;
+  padding: 0 5px !important;
+}
