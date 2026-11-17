@@ -1441,9 +1441,12 @@ export async function render(ctx) {
             <pre class="pf-code-pre"><code>${hl.html}</code></pre>
           </div>`;
         subModalBody.querySelector('[data-sub-copy]')?.addEventListener('click', async (ev) => {
+          const copyBtn = ev.currentTarget;
+          if (!copyBtn) return;
           try {
             await navigator.clipboard.writeText(modalSource);
-            ev.currentTarget.textContent = 'Đã sao chép ✓';
+            if (!alive) return;
+            copyBtn.textContent = 'Đã sao chép ✓';
           } catch {
             toast('Không thể sao chép tự động');
           }

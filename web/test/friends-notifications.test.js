@@ -1090,5 +1090,169 @@ describe('Task 4: Profile Helpers, Privacy, Role Badges & Neo-Brutalist UI Check
     assert.ok(t4Css.includes('--ink'));
     assert.ok(t4Css.includes('--hard'));
     assert.doesNotMatch(t4Css, /#[0-9a-fA-F]{3,8}\b/, 'New .pf-* CSS must not use hardcoded hex colors');
+    assert.doesNotMatch(profileJs, /await\s+navigator\.clipboard\.writeText[\s\S]{0,120}\bev\.currentTarget\b/, 'Must capture ev.currentTarget before await');
+  });
+
+  test('Submission code modal captures copy button before await so clearing ev.currentTarget after dispatch still updates label', async () => {
+    const { render } = await import('../public/js/views/profile.js');
+    const origLoc = globalThis.location;
+    const origHist = globalThis.history;
+    const origDoc = globalThis.document;
+    const origFetch = globalThis.fetch;
+    const origNavDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+
+    let copiedText = '';
+    const toastEl = { textContent: '', hidden: true };
+    const copyBtn = { textContent: 'Sao chép code', listeners: {}, addEventListener(ev, fn) { this.listeners[ev] = fn; } };
+    const subModal = { showModal() {}, close() {}, addEventListener() {} };
+    const subModalMeta = { textContent: '' };
+    const subModalBody = {
+      innerHTML: '',
+      querySelector: (sel) => (sel === '[data-sub-copy]' ? copyBtn : null),
+    };
+    const historyPane = {
+      listeners: {},
+      addEventListener(ev, fn) { this.listeners[ev] = fn; },
+    };
+
+    const activity = Array(182).fill(0);
+    globalThis.location = { hash: '#/profile?tab=history' };
+    globalThis.history = { replaceState: () => {} };
+    globalThis.document = { getElementById: (id) => (id === 'toast' ? toastEl : null) };
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      writable: true,
+      value: {
+        clipboard: {
+          writeText: async (txt) => {
+            await new Promise((r) => setTimeout(r, 0));
+            copiedText = txt;
+          },
+        },
+      },
+    });
+
+    globalThis.fetch = async (url) => {
+      if (url === '/api/me/profile') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 1,
+            username: 'sv_alpha',
+            fullName: 'Alpha',
+            role: 'student',
+            taClasses: 0,
+            avatar: '',
+            createdAt: Date.now(),
+            isSelf: true,
+            isAdminViewer: false,
+            isPrivateHidden: false,
+            friendsCount: 0,
+            solved: 1,
+            tried: 1,
+            submissions: 1,
+            acRate: 100,
+            streak: 1,
+            verdicts: { AC: 1 },
+            byLang: { c: 1 },
+            activity,
+            activityEnd: Date.now(),
+            activeDays: 1,
+            longestStreak: 1,
+            bestDay: { at: Date.now(), count: 1 },
+            unsolved: [],
+            unsolvedTotal: 0,
+            recent: [],
+            practiceVerdicts: { AC: 1 },
+            contests: [],
+            sets: [],
+          }),
+        };
+      }
+      if (url === '/api/my-classes') return { ok: true, status: 200, json: async () => [] };
+      if (url === '/api/classroom/status') return { ok: true, status: 200, json: async () => ({ connected: false }) };
+      if (url === '/api/friends') return { ok: true, status: 200, json: async () => ({ friends: [], incoming: [], outgoing: [] }) };
+      if (url.startsWith('/api/me/submissions')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            total: 1,
+            page: 1,
+            pages: 1,
+            rows: [{ id: 55, problemId: 'P01', title: 'Tổng hai số', verdict: 'AC', lang: 'c', timeMs: 10, memoryKb: 1024, testsPassed: 1, testCount: 1, createdAt: Date.now() }],
+          }),
+        };
+      }
+      if (url === '/api/submissions/55') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 55,
+            problemId: 'P01',
+            verdict: 'AC',
+            lang: 'c',
+            timeMs: 10,
+            memoryKb: 1024,
+            testsPassed: 1,
+            testCount: 1,
+            source: 'int main(){return 0;}',
+            createdAt: Date.now(),
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    };
+
+    const fakeRoot = {
+      innerHTML: '',
+      querySelector(sel) {
+        if (sel === '[data-pane="history"]') return historyPane;
+        if (sel === '[data-sub-modal]') return subModal;
+        if (sel === '[data-sub-modal-meta]') return subModalMeta;
+        if (sel === '[data-sub-modal-body]') return subModalBody;
+        return null;
+      },
+      querySelectorAll: () => [],
+    };
+
+    try {
+      const cleanup = await render({
+        view: fakeRoot,
+        page: 'profile',
+        user: { username: 'sv_alpha', role: 'student' },
+        query: new URLSearchParams('tab=history'),
+      });
+      await new Promise((r) => setTimeout(r, 10));
+
+      assert.equal(typeof historyPane.listeners.click, 'function');
+      historyPane.listeners.click({
+        target: {
+          closest: (sel) => (sel === '[data-sub-view]' ? { dataset: { subView: '55' } } : null),
+        },
+      });
+      await new Promise((r) => setTimeout(r, 10));
+
+      assert.equal(typeof copyBtn.listeners.click, 'function');
+      const clickEvt = { currentTarget: copyBtn };
+      const pendingCopy = copyBtn.listeners.click(clickEvt);
+      // Browsers clear event.currentTarget to null immediately after synchronous dispatch returns
+      clickEvt.currentTarget = null;
+      await pendingCopy;
+
+      assert.equal(copiedText, 'int main(){return 0;}');
+      assert.equal(copyBtn.textContent, 'Đã sao chép ✓');
+      assert.equal(toastEl.hidden, true, `Unexpected error toast: ${toastEl.textContent}`);
+      cleanup?.();
+    } finally {
+      globalThis.location = origLoc;
+      globalThis.history = origHist;
+      globalThis.document = origDoc;
+      globalThis.fetch = origFetch;
+      if (origNavDesc) Object.defineProperty(globalThis, 'navigator', origNavDesc);
+      else delete globalThis.navigator;
+    }
   });
 });
