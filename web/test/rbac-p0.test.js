@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -197,5 +198,150 @@ describe('RBAC P0: Problem ownership, sets-order & upsertMeta', () => {
     const reEdit = await teacherA('/api/admin/problems/TCH_A1', { method: 'PUT', body: { title: 'Still Owned By Teacher A' } });
     assert.equal(reEdit.status, 200);
     assert.equal(reEdit.data.title, 'Still Owned By Teacher A');
+  });
+});
+
+describe('RBAC P0: Login taClasses sync & Teacher student-profile visibility', () => {
+  const admin = client();
+  const teacherA = client();
+  const teacherB = client();
+  const studentA = client();
+  const studentTa = client();
+  const studentOther = client();
+
+  let classAId = 0;
+  let classACode = '';
+  let classBId = 0;
+  let classBCode = '';
+
+  test('setup classrooms, enrollments, TA assignment, and practice submission', async () => {
+    const admLogin = await admin('/api/login', { method: 'POST', body: { username: 'admin_u', password: 'pw-admin-123' } });
+    assert.equal(admLogin.status, 200);
+
+    const tchALogin = await teacherA('/api/login', { method: 'POST', body: { username: 'tch_a', password: 'pw-teacher-123' } });
+    assert.equal(tchALogin.status, 200);
+
+    assert.equal((await teacherB('/api/login', { method: 'POST', body: { username: 'tch_b', password: 'pw-teacher-123' } })).status, 200);
+    assert.equal((await studentA('/api/login', { method: 'POST', body: { username: 'sv_a', password: 'pw-student-123' } })).status, 200);
+
+    assert.equal((await studentTa('/api/register', { method: 'POST', body: { username: 'sv_ta', password: 'pw-student-123', code: 'LOP-RBAC' } })).status, 201);
+    assert.equal((await studentOther('/api/register', { method: 'POST', body: { username: 'sv_other', password: 'pw-student-123', code: 'LOP-RBAC' } })).status, 201);
+
+    // Teacher A creates Class A; Teacher B creates Class B
+    const clsA = await teacherA('/api/classes', { method: 'POST', body: { name: 'Lop Teacher A', subject: 'KTLT' } });
+    assert.equal(clsA.status, 200);
+    classAId = clsA.data.classroom.id;
+    classACode = clsA.data.classroom.class_code;
+
+    const clsB = await teacherB('/api/classes', { method: 'POST', body: { name: 'Lop Teacher B', subject: 'CTDL' } });
+    assert.equal(clsB.status, 200);
+    classBId = clsB.data.classroom.id;
+    classBCode = clsB.data.classroom.class_code;
+
+    // sv_a joins Class A (approved) and only requests Class B (pending)
+    assert.equal((await studentA('/api/classes/join', { method: 'POST', body: { classCode: classACode } })).status, 200);
+    assert.equal((await studentA('/api/classes/join', { method: 'POST', body: { classCode: classBCode } })).status, 200);
+
+    const users = (await admin('/api/admin/users')).data;
+    const svAId = users.find((u) => u.username === 'sv_a').id;
+    assert.equal((await teacherA(`/api/classes/${classAId}/requests/${svAId}/approve`, { method: 'POST' })).status, 200);
+
+    // Assign sv_ta as TA of Class A
+    assert.equal((await teacherA(`/api/classes/${classAId}/co-managers`, { method: 'POST', body: { username: 'sv_ta', kind: 'ta' } })).status, 200);
+
+    // Seed a non-AC practice submission for sv_a on ADM_PUB so private fields are populated
+    const db = new DatabaseSync(path.join(dataDir, 'minijudge.db'));
+    try {
+      db.prepare(
+        `INSERT INTO submissions (user_id, problem_id, source, verdict, time_ms, memory_kb, tests_passed, test_count, lang, created_at)
+         VALUES (?, 'ADM_PUB', 'int main(){return 0;}', 'WA', 10, 1024, 0, 1, 'c', ?)`,
+      ).run(svAId, Date.now());
+    } finally {
+      db.close();
+    }
+  });
+
+  test('fresh POST /api/login returns taClasses === 1 matching /api/me after TA assignment', async () => {
+    const taClient = client();
+    const loginRes = await taClient('/api/login', { method: 'POST', body: { username: 'sv_ta', password: 'pw-student-123' } });
+    assert.equal(loginRes.status, 200);
+    assert.equal(loginRes.data.taClasses, 1, 'POST /api/login must include taClasses === 1');
+
+    const meRes = await taClient('/api/me');
+    assert.equal(meRes.status, 200);
+    assert.equal(meRes.data.user.taClasses, 1);
+    assert.equal(loginRes.data.taClasses, meRes.data.user.taClasses);
+
+    const otherLogin = await client()('/api/login', { method: 'POST', body: { username: 'sv_other', password: 'pw-student-123' } });
+    assert.equal(otherLogin.status, 200);
+    assert.equal(otherLogin.data.taClasses, 0);
+
+    const tchLogin = await client()('/api/login', { method: 'POST', body: { username: 'tch_a', password: 'pw-teacher-123' } });
+    assert.equal(tchLogin.status, 200);
+    assert.equal(tchLogin.data.taClasses, 0);
+  });
+
+  test('student and student-TA viewers still receive isPrivateHidden === true on sv_a profile', async () => {
+    const resOther = await studentOther('/api/users/sv_a/profile');
+    assert.equal(resOther.status, 200);
+    assert.equal(resOther.data.isPrivateHidden, true);
+    assert.deepEqual(resOther.data.unsolved, []);
+    assert.equal(resOther.data.unsolvedTotal, 0);
+    assert.deepEqual(resOther.data.recent, []);
+    assert.deepEqual(resOther.data.practiceVerdicts, {});
+
+    const resTa = await studentTa('/api/users/sv_a/profile');
+    assert.equal(resTa.status, 200);
+    assert.equal(resTa.data.isPrivateHidden, true, 'Student TA must not gain teacher profile privacy bypass');
+    assert.deepEqual(resTa.data.recent, []);
+  });
+
+  test('class teacher tch_a receives isPrivateHidden === false and full student details; tch_b does not', async () => {
+    const resA = await teacherA('/api/users/sv_a/profile');
+    assert.equal(resA.status, 200);
+    assert.equal(resA.data.isPrivateHidden, false);
+    assert.equal(resA.data.isAdminViewer, false);
+    assert.equal(resA.data.unsolvedTotal, 1);
+    assert.equal(resA.data.unsolved.length, 1);
+    assert.equal(resA.data.unsolved[0].problemId, 'ADM_PUB');
+    assert.equal(resA.data.recent.length, 1);
+    assert.equal(resA.data.practiceVerdicts.WA, 1);
+
+    // Admin continues to see full details
+    const resAdm = await admin('/api/users/sv_a/profile');
+    assert.equal(resAdm.status, 200);
+    assert.equal(resAdm.data.isPrivateHidden, false);
+    assert.equal(resAdm.data.isAdminViewer, true);
+
+    // Teacher B only has a pending join request from sv_a in Class B -> still private
+    const resB = await teacherB('/api/users/sv_a/profile');
+    assert.equal(resB.status, 200);
+    assert.equal(resB.data.isPrivateHidden, true, 'Teacher with only pending student request or no shared class must stay hidden');
+    assert.deepEqual(resB.data.unsolved, []);
+    assert.equal(resB.data.unsolvedTotal, 0);
+    assert.deepEqual(resB.data.recent, []);
+    assert.deepEqual(resB.data.practiceVerdicts, {});
+
+    // Teachers cannot bypass privacy when viewing other teacher profiles
+    const resTch = await teacherA('/api/users/tch_b/profile');
+    assert.equal(resTch.status, 200);
+    assert.equal(resTch.data.isPrivateHidden, true);
+  });
+
+  test('co-manager teacher gets student-profile visibility only after accepting class invite', async () => {
+    const inv = await teacherA(`/api/classes/${classAId}/co-managers`, { method: 'POST', body: { username: 'tch_b', kind: 'co' } });
+    assert.equal(inv.status, 200);
+    assert.equal(inv.data.invited, true);
+
+    const beforeAccept = await teacherB('/api/users/sv_a/profile');
+    assert.equal(beforeAccept.status, 200);
+    assert.equal(beforeAccept.data.isPrivateHidden, true, 'Pending co-manager invite must not grant profile visibility');
+
+    assert.equal((await teacherB(`/api/classes/${classAId}/invite/accept`, { method: 'POST' })).status, 200);
+
+    const afterAccept = await teacherB('/api/users/sv_a/profile');
+    assert.equal(afterAccept.status, 200);
+    assert.equal(afterAccept.data.isPrivateHidden, false, 'Active co-manager in class_staff must see student details');
+    assert.equal(afterAccept.data.recent.length, 1);
   });
 });

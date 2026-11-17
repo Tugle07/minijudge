@@ -171,6 +171,7 @@ function onLoggedIn(userOrName, role = 'student', avatar = '', fullName = '') {
       avatar: userOrName.avatar || '',
       fullName: userOrName.fullName || '',
       mustChangePw,
+      taClasses: Number(userOrName.taClasses || 0),
     };
   } else {
     app.user = {
@@ -178,6 +179,7 @@ function onLoggedIn(userOrName, role = 'student', avatar = '', fullName = '') {
       role,
       avatar,
       fullName,
+      taClasses: 0,
     };
   }
   setDraftOwner(app.user.username);

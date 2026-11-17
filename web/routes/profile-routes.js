@@ -12,10 +12,26 @@ export function profileRoutes({ db, catalog, stats, contests, auth, authLimit })
   const r = Router();
   r.use(auth.requireUser);
 
+  const hasSharedClassStudent = db.prepare(`
+    SELECT 1
+    FROM classroom_students cs
+    JOIN class_staff st ON st.classroom_id = cs.classroom_id
+    WHERE cs.user_id = ?
+      AND st.user_id = ?
+      AND (cs.status = 'approved' OR cs.status IS NULL)
+    LIMIT 1
+  `);
+
   function buildProfileData(user, viewer) {
     const uid = user.id;
     const isSelf = viewer.id === uid;
     const isAdmin = viewer.role === 'admin';
+    const canInspectPrivate =
+      isAdmin ||
+      (!isSelf &&
+        viewer.role === 'teacher' &&
+        user.role === 'student' &&
+        Boolean(hasSharedClassStudent.get(uid, viewer.id)));
     const mine = stats.myProblemStatus(uid);
     const subs = db
       .prepare("SELECT verdict, created_at FROM submissions WHERE user_id = ? AND verdict NOT IN ('PENDING', 'IE')")
@@ -99,7 +115,7 @@ export function profileRoutes({ db, catalog, stats, contests, auth, authLimit })
       })
       .filter(Boolean);
 
-    const isPrivateHidden = !isSelf && !isAdmin;
+    const isPrivateHidden = !isSelf && !canInspectPrivate;
     const unsolvedList = isPrivateHidden ? [] : unsolved.slice(0, LIST_LIMIT);
     const recentList = isPrivateHidden ? [] : practice.slice(0, LIST_LIMIT).map(brief);
     const practiceVerdictsMap = isPrivateHidden ? {} : practice.reduce((m, s) => ((m[s.verdict] = (m[s.verdict] || 0) + 1), m), {});

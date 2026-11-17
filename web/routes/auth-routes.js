@@ -8,6 +8,15 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
   const r = Router();
   const isBootstrapAdmin = (name) => adminUsers.has(name.toLowerCase());
   const countTaClasses = db.prepare("SELECT COUNT(*) AS n FROM classroom_teachers WHERE user_id = ? AND kind = 'ta' AND status = 'active'");
+  const serializeUser = (user) => ({
+    username: user.username,
+    fullName: user.full_name || '',
+    role: user.role,
+    avatar: user.avatar || '',
+    mustChangePw: Boolean(user.must_change_pw),
+    /* Số lớp đang trợ giảng — sinh viên trợ giảng được vào trang Quản lý lớp. */
+    taClasses: user.role === 'student' ? countTaClasses.get(user.id).n : 0,
+  });
 
   r.get('/config', (_req, res) => {
     res.json({
@@ -56,7 +65,7 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
     }
     if (user.locked) return res.status(403).json({ error: 'Tài khoản đã bị khóa. Liên hệ lớp trưởng để mở lại.' });
     auth.startSession(res, user.id);
-    res.json({ username: user.username, fullName: user.full_name || '', role: user.role, avatar: user.avatar || '', mustChangePw: Boolean(user.must_change_pw) });
+    res.json(serializeUser(user));
   });
 
   r.post('/logout', (req, res) => {
@@ -65,19 +74,7 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
   });
 
   r.get('/me', (req, res) => {
-    res.json({
-      user: req.user
-        ? {
-            username: req.user.username,
-            fullName: req.user.full_name || '',
-            role: req.user.role,
-            avatar: req.user.avatar || '',
-            mustChangePw: Boolean(req.user.must_change_pw),
-            /* Số lớp đang trợ giảng — sinh viên trợ giảng được vào trang Quản lý lớp. */
-            taClasses: req.user.role === 'student' ? countTaClasses.get(req.user.id).n : 0,
-          }
-        : null,
-    });
+    res.json({ user: req.user ? serializeUser(req.user) : null });
   });
 
   return r;
