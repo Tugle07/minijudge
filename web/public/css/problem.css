@@ -1,5 +1,26 @@
 /* ---------- Đọc đề & nộp bài ---------- */
 .split { display: flex; height: calc(100dvh - var(--h-header)); }
+@media (min-width: 820px) {
+  /* Khi trang làm bài có .timed-exam-banner hoặc .set-rail phía trên .split, giữ tổng chiều cao đúng 100dvh - header để không cuộn ngoài. */
+  #view:has(> .split) {
+    height: calc(100dvh - var(--h-header));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #view:has(> .split) > .timed-exam-banner,
+  #view:has(> .split) > .set-rail {
+    flex: none;
+  }
+  #view:has(> .split) > .timed-exam-banner {
+    margin: 8px 12px 0 !important;
+  }
+  #view:has(> .split) > .split {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+  }
+}
 .pane-left { width: var(--left-w, var(--split, 46%)); flex: none; overflow: auto; min-width: 0; }
 .pane-left { background: var(--bg); }
 .pane-left-inner { max-width: 920px; margin: 0 auto; padding: 20px clamp(20px, 3vw, 44px) 56px; display: flex; flex-direction: column; gap: 20px; }

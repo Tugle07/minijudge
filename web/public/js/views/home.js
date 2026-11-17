@@ -1,5 +1,70 @@
 import { api } from '../api.js?v=31';
-import { esc } from '../ui.js?v=31';
+import { esc, fmtWhen } from '../ui.js?v=31';
+
+function fmtDueLeft(deadlineMs) {
+  const diff = deadlineMs - Date.now();
+  if (diff <= 0) return 'Sắp hết hạn';
+  const mins = Math.floor(diff / 60_000);
+  if (mins < 60) return `Còn ${Math.max(1, mins)} phút`;
+  const hours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  return remMins && hours < 12 ? `Còn ${hours}g ${remMins}p` : `Còn ${hours} giờ`;
+}
+
+export function resumeStripHtml(resume = {}) {
+  const last = resume?.lastAttempt || null;
+  const deadlines = Array.isArray(resume?.upcomingDeadlines) ? resume.upcomingDeadlines : [];
+  if (!last && !deadlines.length) return '';
+
+  const cards = [];
+  if (last) {
+    const href = `#/problem/${encodeURIComponent(last.problemId)}${last.setId ? `?set=${encodeURIComponent(last.setId)}` : ''}`;
+    const statusBadge = last.status === 'tried' ? 'Đã thử · Chưa AC' : 'Đang làm dở';
+    cards.push(`
+      <div class="home-resume-card is-attempt" data-go="${href}" role="button" tabindex="0">
+        <div class="home-resume-top">
+          <span class="home-resume-pill is-attempt">${statusBadge}</span>
+          <span class="home-resume-time">${esc(fmtWhen(last.startedAt))}</span>
+        </div>
+        <div class="home-resume-title">
+          <span class="mono home-resume-pid">${esc(last.problemId)}</span>
+          <span>${esc(last.title)}</span>
+        </div>
+        <div class="home-resume-foot">
+          <span class="home-resume-meta">${last.setTitle ? esc(last.setTitle) : esc(last.difficulty || 'Luyện tập')}</span>
+          <span class="home-resume-cta">Làm tiếp ➔</span>
+        </div>
+      </div>`);
+  }
+
+  for (const d of deadlines) {
+    const href = `#/class/${encodeURIComponent(d.classroomId)}`;
+    const progressTxt = d.totalCount > 0 ? `${d.solvedCount}/${d.totalCount} bài` : '';
+    cards.push(`
+      <div class="home-resume-card is-deadline" data-go="${href}" role="button" tabindex="0">
+        <div class="home-resume-top">
+          <span class="home-resume-pill is-deadline">⏰ ${esc(fmtDueLeft(d.deadline))}${d.isTimed ? ' · Tính giờ' : ''}</span>
+          <span class="home-resume-time">${esc(fmtWhen(d.deadline))}</span>
+        </div>
+        <div class="home-resume-title">${esc(d.title)}</div>
+        <div class="home-resume-foot">
+          <span class="home-resume-meta">${esc(d.className)}${progressTxt ? ` · <b>${progressTxt}</b>` : ''}</span>
+          <span class="home-resume-cta">Vào lớp →</span>
+        </div>
+      </div>`);
+  }
+
+  return `
+    <section class="home-resume" aria-label="Tiếp tục ngay">
+      <div class="home-resume-head">
+        <span class="home-resume-eyebrow">⚡ Tiếp tục ngay</span>
+        <span class="home-resume-sub">Bài đang làm dở &amp; hạn nộp trong 48 giờ tới</span>
+      </div>
+      <div class="home-resume-grid">
+        ${cards.join('')}
+      </div>
+    </section>`;
+}
 
 function parseRating(str) {
   if (!str) return 5.0;
@@ -108,7 +173,7 @@ const DEFAULT_COURSE_METAS = {
 };
 
 export async function render(ctx) {
-  const { summary, sets, banner, coursesMeta = {} } = await api('/api/home');
+  const { summary, sets, banner, coursesMeta = {}, resume = {} } = await api('/api/home');
 
   const total = sets.reduce((t, s) => t + s.count, 0);
   const next = sets.find((s) => s.count && s.ac < s.count);
@@ -134,23 +199,42 @@ export async function render(ctx) {
         </div>
       </section>
       ${banner ? `<div class="banner-preview" role="note"><span style="text-wrap:pretty">${esc(banner)}</span></div>` : ''}
+      ${resumeStripHtml(resume)}
 
       <div data-grid></div>
     </main>`;
 
-  /* Số liệu tổng quan đếm dần lên khi mở trang */
-  ctx.view.querySelectorAll('.ov-stat b').forEach((el) => {
-    const m = el.textContent.match(/^(\d+)(.*)$/);
-    if (!m) return;
-    const end = parseInt(m[1], 10);
-    const t0 = performance.now();
-    const step = (t) => {
-      const k = Math.min(1, (t - t0) / 700);
-      el.textContent = `${Math.round(end * (1 - (1 - k) ** 3))}${m[2]}`;
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
+  let alive = true;
+  const rafIds = new Set();
+  if (typeof requestAnimationFrame === 'function') {
+    /* Số liệu tổng quan đếm dần lên khi mở trang */
+    ctx.view.querySelectorAll('.ov-stat b').forEach((el) => {
+      const m = el.textContent.match(/^(\d+)(.*)$/);
+      if (!m) return;
+      const end = parseInt(m[1], 10);
+      const t0 = performance.now();
+      const step = (t) => {
+        if (!alive) return;
+        const k = Math.min(1, (t - t0) / 700);
+        el.textContent = `${Math.round(end * (1 - (1 - k) ** 3))}${m[2]}`;
+        if (k < 1) {
+          const id = requestAnimationFrame(step);
+          rafIds.add(id);
+        }
+      };
+      const id = requestAnimationFrame(step);
+      rafIds.add(id);
+    });
+  }
+
+  const onResumeKey = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const card = e.target?.closest?.('.home-resume-card[data-go]');
+    if (!card) return;
+    e.preventDefault();
+    card.click();
+  };
+  ctx.view.addEventListener?.('keydown', onResumeKey);
 
   const grid = ctx.view.querySelector('[data-grid]');
 
@@ -275,4 +359,13 @@ export async function render(ctx) {
   }
 
   draw();
+
+  return () => {
+    alive = false;
+    if (typeof cancelAnimationFrame === 'function') {
+      for (const id of rafIds) cancelAnimationFrame(id);
+    }
+    rafIds.clear();
+    ctx.view.removeEventListener?.('keydown', onResumeKey);
+  };
 }

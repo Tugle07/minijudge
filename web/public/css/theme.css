@@ -121,14 +121,15 @@ body {
 .kpi .value { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; }
 .drawer { border-left: var(--bw) solid var(--ink); }
 
-/* Chuyển động: các thẻ hiện lần lượt khi mở trang (chuẩn ease-out mượt, không over-shoot) */
+/* Chuyển động: các thẻ hiện lần lượt khi mở trang (chuẩn ease-out mượt, không over-shoot).
+ * Không gắn mjpop lên .ov-stat để tránh xung đột opacity/transform với bộ đếm JS trong home.js. */
 @keyframes mjpop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.set-grid > *, .roadmap > .step, .ov-stat {
+.set-grid > *, .roadmap > .step {
   animation: mjpop .32s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.set-grid > :nth-child(2), .roadmap > :nth-child(2), .contest-group > :nth-child(3), .ov-stat:nth-child(2), .kpis > :nth-child(2) { animation-delay: .05s; }
-.set-grid > :nth-child(3), .roadmap > :nth-child(3), .contest-group > :nth-child(4), .ov-stat:nth-child(3), .kpis > :nth-child(3) { animation-delay: .1s; }
-.set-grid > :nth-child(4), .roadmap > :nth-child(4), .contest-group > :nth-child(5), .ov-stat:nth-child(4), .kpis > :nth-child(4) { animation-delay: .15s; }
+.set-grid > :nth-child(2), .roadmap > :nth-child(2), .contest-group > :nth-child(3), .kpis > :nth-child(2) { animation-delay: .05s; }
+.set-grid > :nth-child(3), .roadmap > :nth-child(3), .contest-group > :nth-child(4), .kpis > :nth-child(3) { animation-delay: .1s; }
+.set-grid > :nth-child(4), .roadmap > :nth-child(4), .contest-group > :nth-child(5), .kpis > :nth-child(4) { animation-delay: .15s; }
 .set-grid > :nth-child(n+5), .roadmap > :nth-child(n+5) { animation-delay: .2s; }
 .roadmap > :nth-child(n+7) { animation-delay: .25s; }
 

@@ -1,7 +1,41 @@
 import { explainHtml, parseGccLog } from './gcc-explain.js';
 
-/* Trình soạn code C dùng CodeMirror 6 (đóng gói sẵn ở /vendor/codemirror.js, chỉ tải khi mở trang làm bài).
+/* Trình soạn code đa ngôn ngữ (C / C++ / Python) dùng CodeMirror 6 (đóng gói sẵn ở /vendor/codemirror.js).
  * Nếu không tải được thư viện thì dùng textarea đơn giản để vẫn làm bài được. */
+export function normEditorLang(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'cpp14' || s === 'c++14') return 'cpp14';
+  if (s === 'cpp' || s === 'cpp17' || s === 'c++' || s === 'c++17') return 'cpp';
+  if (s === 'pypy' || s === 'pypy3') return 'pypy3';
+  if (s === 'py' || s === 'py3' || s === 'python' || s === 'python3') return 'py';
+  return 'c';
+}
+
+export const isPythonLang = (lang) => {
+  const l = normEditorLang(lang);
+  return l === 'py' || l === 'pypy3';
+};
+
+export function editorAriaLabel(lang) {
+  const l = normEditorLang(lang);
+  if (l === 'py') return 'Trình soạn code Python 3';
+  if (l === 'pypy3') return 'Trình soạn code PyPy 3';
+  if (l === 'cpp14') return 'Trình soạn code C++14';
+  if (l === 'cpp') return 'Trình soạn code C++';
+  return 'Trình soạn code C';
+}
+
+export function editorConfigForLang(lang) {
+  const normalized = normEditorLang(lang);
+  const py = isPythonLang(normalized);
+  return {
+    lang: normalized,
+    isPython: py,
+    useCSnippets: !py,
+    useGccLiveLint: !py,
+    ariaLabel: editorAriaLabel(normalized),
+  };
+}
 const KEYWORDS = 'auto break case char const continue default do double else enum extern float for goto if int long register return short signed sizeof static struct switch typedef union unsigned void volatile while bool true false NULL'.split(' ');
 const LIB = {
   'stdio.h': 'printf scanf puts gets fgets fputs putchar getchar fopen fclose fprintf fscanf fread fwrite fseek ftell rewind feof sprintf sscanf',
@@ -52,14 +86,15 @@ async function loadCodeMirror() {
   }
 }
 
-function plainEditor(container, { value, onChange, onSubmit, onRun }) {
-  container.innerHTML = '<textarea class="code-plain" spellcheck="false" wrap="off" aria-label="Trình soạn code C"></textarea>';
-  const ta = container.firstElementChild;
-  ta.value = value;
-  ta.addEventListener('input', () => onChange(ta.value));
+function plainEditor(container, { value = '', lang = 'c', onChange, onSubmit, onRun }) {
+  let curLang = normEditorLang(lang);
+  container.innerHTML = `<textarea class="code-plain" spellcheck="false" wrap="off" aria-label="${escHtml(editorAriaLabel(curLang))}"></textarea>`;
+  const ta = container.firstElementChild || container.querySelector?.('textarea');
+  ta.value = value ?? '';
+  ta.addEventListener('input', () => onChange?.(ta.value));
   ta.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') return e.preventDefault(), onSubmit();
-    if ((e.ctrlKey || e.metaKey) && e.key === "'") return e.preventDefault(), onRun();
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') return e.preventDefault(), onSubmit?.();
+    if ((e.ctrlKey || e.metaKey) && e.key === "'") return e.preventDefault(), onRun?.();
   });
   return {
     get value() {
@@ -67,8 +102,16 @@ function plainEditor(container, { value, onChange, onSubmit, onRun }) {
     },
     set value(v) {
       ta.value = v;
-      onChange(v);
+      onChange?.(v);
     },
+    get lang() {
+      return curLang;
+    },
+    setLang(nextLang) {
+      curLang = normEditorLang(nextLang);
+      ta.setAttribute('aria-label', editorAriaLabel(curLang));
+    },
+    recheck() {},
     focus: () => ta.focus(),
     showDiagnostics() {},
     zoom() {},
@@ -77,12 +120,14 @@ function plainEditor(container, { value, onChange, onSubmit, onRun }) {
     gotoLine() {
       ta.focus();
     },
+    destroy() {},
   };
 }
 
-export async function mountEditor(container, { value, onChange, onSubmit, onRun, onCursor, onCheck, onLint }) {
-  const CM = await loadCodeMirror();
-  if (!CM) return plainEditor(container, { value, onChange, onSubmit, onRun });
+export async function mountEditor(container, { value = '', lang = 'c', onChange, onSubmit, onRun, onCursor, onCheck, onLint } = {}) {
+  let curLang = normEditorLang(lang);
+  const CM = typeof document !== 'undefined' && typeof document.createRange === 'function' ? await loadCodeMirror() : null;
+  if (!CM) return plainEditor(container, { value, lang: curLang, onChange, onSubmit, onRun });
   const { EditorView, EditorState, Compartment, cpp, keymap, indentWithTab, indentUnit, HighlightStyle, syntaxHighlighting, tags: t, setDiagnostics, lintGutter, linter, autocompletion, completeAnyWord, snippetCompletion } = CM;
   /* Như basicSetup của CodeMirror nhưng tách riêng gợi ý code để bật/tắt được. */
   const coreSetup = [
@@ -96,18 +141,20 @@ export async function mountEditor(container, { value, onChange, onSubmit, onRun,
     onLint?.({ errors: diags.filter((d) => d.severity === 'error').length, warnings: diags.filter((d) => d.severity === 'warning').length });
     return diags;
   };
-  /* Kiểm tra cú pháp trên server sau khi ngừng gõ 2,5 giây. Lỗi ở dòng đang có con trỏ (đang gõ dở) tạm ẩn,
-   * rời dòng đó mới hiện. Di chuyển con trỏ chỉ lọc lại kết quả đã có, không gửi thêm yêu cầu lên server. */
+  /* Kiểm tra cú pháp trên server sau khi ngừng gõ 2,5 giây (chỉ áp dụng cho C/C++; Python/PyPy3 không chạy GCC live lint).
+   * Lỗi ở dòng đang có con trỏ (đang gõ dở) tạm ẩn, rời dòng đó mới hiện. */
   let lastCheck = { src: null, log: null };
   const liveCheck = onCheck
     ? linter(
         async (view) => {
+          if (isPythonLang(curLang)) return report([]);
           const src = view.state.doc.toString();
           if (!src.trim()) return report([]);
           let log = lastCheck.src === src ? lastCheck.log : null;
           if (log == null) {
             onLint?.({ checking: true });
             log = await onCheck(src);
+            if (isPythonLang(curLang)) return report([]);
             if (log == null) return (onLint?.({ offline: true }), []);
             lastCheck = { src, log };
           }
@@ -189,8 +236,17 @@ export async function mountEditor(container, { value, onChange, onSubmit, onRun,
     size = Number(localStorage.getItem(FONT_KEY)) || 14;
     assist = localStorage.getItem(ASSIST_KEY) === '1';
   } catch {}
+  const langConf = new Compartment();
+  const langExt = (l) => (isPythonLang(l) ? [] : cpp());
+  const lintConf = new Compartment();
+  const liveCheckExt = (l) => (!onCheck || isPythonLang(l) ? [] : liveCheck);
+  const attrConf = new Compartment();
+  const attrExt = (l) => EditorView.contentAttributes.of({ 'aria-label': editorAriaLabel(l) });
   const assistConf = new Compartment();
-  const assistExt = (on) => (on ? autocompletion({ override: [cSource, completeAnyWord], icons: false }) : []);
+  const assistExt = (on, l = curLang) => {
+    if (!on) return [];
+    return autocompletion({ override: isPythonLang(l) ? [completeAnyWord] : [cSource, completeAnyWord], icons: false });
+  };
   const fontConf = new Compartment();
   const fontTheme = (px) => EditorView.theme({ '.cm-scroller': { fontSize: `${px}px` } });
 
@@ -202,24 +258,24 @@ export async function mountEditor(container, { value, onChange, onSubmit, onRun,
       extensions: [
         /* Đặt trước coreSetup để được ưu tiên: defaultKeymap gán sẵn Ctrl+Enter = chèn dòng trống. */
         keymap.of([
-          { key: 'Mod-Enter', run: () => (onSubmit(), true) },
-          { key: "Mod-'", run: () => (onRun(), true) },
+          { key: 'Mod-Enter', run: () => (onSubmit?.(), true) },
+          { key: "Mod-'", run: () => (onRun?.(), true) },
           { key: 'Mod-s', run: () => true, preventDefault: true },
           indentWithTab,
         ]),
         coreSetup,
-        cpp(),
+        langConf.of(langExt(curLang)),
         indentUnit.of('    '),
         EditorState.tabSize.of(4),
-        assistConf.of(assistExt(assist)),
+        assistConf.of(assistExt(assist, curLang)),
         lintGutter(),
-        liveCheck,
+        lintConf.of(liveCheckExt(curLang)),
         syntaxHighlighting(highlight),
         theme,
         fontConf.of(fontTheme(size)),
-        EditorView.contentAttributes.of({ 'aria-label': 'Trình soạn code C' }),
+        attrConf.of(attrExt(curLang)),
         EditorView.updateListener.of((u) => {
-          if (u.docChanged) onChange(u.state.doc.toString());
+          if (u.docChanged) onChange?.(u.state.doc.toString());
           if (onCursor && (u.docChanged || u.selectionSet)) {
             const head = u.state.selection.main.head;
             const line = u.state.doc.lineAt(head);
@@ -239,9 +295,40 @@ export async function mountEditor(container, { value, onChange, onSubmit, onRun,
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: v } });
       view.dispatch(setDiagnostics(view.state, []));
     },
+    get lang() {
+      return curLang;
+    },
+    setLang(nextLang) {
+      curLang = normEditorLang(nextLang);
+      lastCheck = { src: null, log: null };
+      if (isPythonLang(curLang)) report([]);
+      view.dispatch(setDiagnostics(view.state, []));
+      view.dispatch({
+        effects: [
+          langConf.reconfigure(langExt(curLang)),
+          lintConf.reconfigure(liveCheckExt(curLang)),
+          assistConf.reconfigure(assistExt(assist, curLang)),
+          attrConf.reconfigure(attrExt(curLang)),
+        ],
+      });
+    },
+    recheck() {
+      lastCheck = { src: null, log: null };
+      if (isPythonLang(curLang)) {
+        report([]);
+        view.dispatch(setDiagnostics(view.state, []));
+        return;
+      }
+      view.dispatch({ effects: lintConf.reconfigure(liveCheckExt(curLang)) });
+    },
     focus: () => view.focus(),
     /* Đánh dấu lỗi/cảnh báo gcc ngay trên dòng code; trả về số lỗi tìm được. */
     showDiagnostics(log) {
+      if (isPythonLang(curLang)) {
+        report([]);
+        view.dispatch(setDiagnostics(view.state, []));
+        return 0;
+      }
       const diags = report(gccDiagnostics(log, view.state.doc));
       view.dispatch(setDiagnostics(view.state, diags));
       const first = diags.find((d) => d.severity === 'error') || diags[0];
@@ -254,7 +341,7 @@ export async function mountEditor(container, { value, onChange, onSubmit, onRun,
     },
     setAssist(on) {
       assist = Boolean(on);
-      view.dispatch({ effects: assistConf.reconfigure(assistExt(assist)) });
+      view.dispatch({ effects: assistConf.reconfigure(assistExt(assist, curLang)) });
       try {
         localStorage.setItem(ASSIST_KEY, assist ? '1' : '0');
       } catch {}

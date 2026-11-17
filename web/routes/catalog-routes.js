@@ -19,6 +19,88 @@ export function catalogRoutes({ db, catalog, stats, auth, settings }) {
     }
   };
 
+  const buildHomeResume = (user, mine, coursesMeta, visSets) => {
+    let lastAttempt = null;
+    const upcomingDeadlines = [];
+    if (!db || !user?.id) return { lastAttempt, upcomingDeadlines };
+
+    const attempts = db.prepare(`
+      SELECT problem_id, started_at
+      FROM problem_attempts
+      WHERE user_id = ? AND ac_at IS NULL
+      ORDER BY started_at DESC
+      LIMIT 20
+    `).all(user.id);
+
+    for (const att of attempts) {
+      if (mine.get(att.problem_id) === 'ac') continue;
+      const p = catalog.problemMap.get(att.problem_id);
+      if (!p || !catalog.canAccessProblem(p, user, coursesMeta)) continue;
+      const parentSet =
+        visSets.find((s) => s.problems.includes(p.id)) ||
+        catalog.sets.find((s) => s.problems.includes(p.id) && catalog.canAccessSet(s, user, coursesMeta));
+      lastAttempt = {
+        problemId: p.id,
+        title: p.title,
+        difficulty: p.difficulty || 'Trung bình',
+        startedAt: att.started_at,
+        status: mine.get(p.id) || '',
+        setId: parentSet?.id || null,
+        setTitle: parentSet?.short || parentSet?.title || null,
+      };
+      break;
+    }
+
+    const now = Date.now();
+    const limitMs = now + 48 * 3600_000;
+    const rawAssignments = db.prepare(`
+      SELECT ca.id, ca.classroom_id, ca.title, ca.problem_set_id,
+             COALESCE(ca.deadline, ca.end_at) AS due_at,
+             ca.is_timed,
+             c.name AS class_name, c.class_code
+      FROM classroom_assignments ca
+      JOIN classrooms c ON c.id = ca.classroom_id
+      JOIN classroom_students cs ON cs.classroom_id = ca.classroom_id
+      WHERE cs.user_id = ?
+        AND (cs.status = 'approved' OR cs.status IS NULL)
+        AND COALESCE(ca.deadline, ca.end_at) IS NOT NULL
+    `).all(user.id);
+
+    const parsedDue = [];
+    for (const row of rawAssignments) {
+      const raw = row.due_at;
+      const dueAt = typeof raw === 'number'
+        ? raw
+        : (/^\d+$/.test(String(raw)) ? Number(raw) : Date.parse(String(raw)));
+      if (!Number.isFinite(dueAt) || dueAt <= now || dueAt > limitMs) continue;
+      parsedDue.push({ row, dueAt });
+    }
+    parsedDue.sort((a, b) => a.dueAt - b.dueAt);
+
+    for (const { row, dueAt } of parsedDue.slice(0, 2)) {
+      const s = catalog.setMap.get(row.problem_set_id);
+      const pids = s
+        ? catalog.visibleProblems(s, user, coursesMeta)
+        : (catalog.problemMap.has(row.problem_set_id) ? [row.problem_set_id] : []);
+      const solvedCount = pids.filter((pid) => mine.get(pid) === 'ac').length;
+      upcomingDeadlines.push({
+        id: row.id,
+        classroomId: row.classroom_id,
+        className: row.class_name,
+        classCode: row.class_code || '',
+        title: row.title,
+        problemSetId: row.problem_set_id,
+        setTitle: s?.title || row.title,
+        deadline: dueAt,
+        isTimed: Boolean(row.is_timed),
+        solvedCount,
+        totalCount: pids.length,
+      });
+    }
+
+    return { lastAttempt, upcomingDeadlines };
+  };
+
   r.get('/home', (req, res) => {
     const mine = stats.myProblemStatus(req.user.id);
     const solved = [...mine.values()].filter((v) => v === 'ac').length;
@@ -30,11 +112,13 @@ export function catalogRoutes({ db, catalog, stats, auth, settings }) {
       }
     }
     const visSets = catalog.visibleSets(req.user, coursesMeta);
+    const resume = buildHomeResume(req.user, mine, coursesMeta, visSets);
     res.json({
       summary: { solved, tried: mine.size, streak: stats.streak(req.user.id) },
       banner: settings.banner,
       sets: visSets.map((s) => publicSet(s, catalog.visibleProblems(s, req.user, coursesMeta), mine)),
       coursesMeta: filteredCoursesMeta,
+      resume,
     });
   });
 

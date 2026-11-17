@@ -592,6 +592,78 @@ describe('Friends & Notifications API', () => {
     assert.equal(legacyArr.status, 200);
     assert.equal(Array.isArray(legacyArr.data), true);
   });
+
+  test('13. GET /api/home returns resume: { lastAttempt, upcomingDeadlines } (latest unsolved attempt + <=2 enrolled assignments due within 48h)', async () => {
+    const beforeHome = await userB('/api/home');
+    assert.equal(beforeHome.status, 200);
+    assert.ok(beforeHome.data.resume && typeof beforeHome.data.resume === 'object', 'GET /api/home must return resume object');
+    assert.equal(beforeHome.data.resume.lastAttempt, null);
+    assert.deepEqual(beforeHome.data.resume.upcomingDeadlines, []);
+
+    // sv_beta opens P03 (unsolved) -> records problem_attempts row
+    const probView = await userB('/api/problems/P03');
+    assert.equal(probView.status, 200);
+
+    const db = new DatabaseSync(path.join(dataDir, 'minijudge.db'));
+    const now = Date.now();
+    try {
+      // Seed an already-AC problem_attempts row for P01 with newer started_at (must be ignored because ac_at is set)
+      db.prepare(
+        `INSERT INTO problem_attempts (user_id, problem_id, started_at, ac_at, duration_ms)
+         VALUES (?, 'P01', ?, ?, 60000)
+         ON CONFLICT(user_id, problem_id) DO UPDATE SET started_at = excluded.started_at, ac_at = excluded.ac_at`,
+      ).run(ids.sv_beta, now + 5000, now + 6000);
+
+      // Create enrolled Class 1 (approved) and non-enrolled Class 2 (pending)
+      const c1 = db.prepare(
+        "INSERT INTO classrooms (name, teacher_id, class_code, semester, subject, created_at) VALUES ('Lớp KTLT 01', ?, 'KTLT01', 'HK1', 'C', ?)",
+      ).run(ids.sv_alpha, now);
+      const c1Id = Number(c1.lastInsertRowid);
+
+      const c2 = db.prepare(
+        "INSERT INTO classrooms (name, teacher_id, class_code, semester, subject, created_at) VALUES ('Lớp Chờ Duyệt', ?, 'WAIT02', 'HK1', 'C', ?)",
+      ).run(ids.sv_alpha, now);
+      const c2Id = Number(c2.lastInsertRowid);
+
+      db.prepare("INSERT INTO classroom_students (classroom_id, user_id, joined_at, status) VALUES (?, ?, ?, 'approved')").run(c1Id, ids.sv_beta, now);
+      db.prepare("INSERT INTO classroom_students (classroom_id, user_id, joined_at, status) VALUES (?, ?, ?, 'pending')").run(c2Id, ids.sv_beta, now);
+
+      const insAssign = db.prepare(
+        `INSERT INTO classroom_assignments (classroom_id, title, problem_set_id, deadline, is_timed, created_at)
+         VALUES (?, ?, ?, ?, 0, ?)`,
+      );
+      insAssign.run(c1Id, 'Bài tuần 3 (30h)', 'ch08', now + 30 * 3600_000, now);
+      insAssign.run(c1Id, 'Bài tuần 1 (6h)', 'ch01', now + 6 * 3600_000, now);
+      insAssign.run(c1Id, 'Bài tuần 2 (24h)', 'ch07', now + 24 * 3600_000, now);
+      insAssign.run(c1Id, 'Bài tuần 4 (72h - ngoài 48h)', 'ch01', now + 72 * 3600_000, now);
+      insAssign.run(c1Id, 'Bài cũ (đã quá hạn)', 'ch01', now - 3600_000, now);
+      insAssign.run(c2Id, 'Bài lớp chưa duyệt (2h)', 'ch01', now + 2 * 3600_000, now);
+    } finally {
+      db.close();
+    }
+
+    const afterHome = await userB('/api/home');
+    assert.equal(afterHome.status, 200);
+    assert.ok(afterHome.data.resume, 'resume object must exist');
+    assert.ok(afterHome.data.resume.lastAttempt, 'lastAttempt must return latest unsolved problem_attempts row');
+    assert.equal(afterHome.data.resume.lastAttempt.problemId, 'P03');
+    assert.ok(afterHome.data.resume.lastAttempt.title.length > 0);
+    assert.ok(afterHome.data.resume.lastAttempt.startedAt > 0);
+
+    const deadlines = afterHome.data.resume.upcomingDeadlines;
+    assert.equal(Array.isArray(deadlines), true);
+    assert.equal(deadlines.length, 2, 'upcomingDeadlines must cap at 2 items');
+    assert.deepEqual(
+      deadlines.map((d) => d.title),
+      ['Bài tuần 1 (6h)', 'Bài tuần 2 (24h)'],
+      'upcomingDeadlines must return earliest 2 approved enrolled assignments due within 48h',
+    );
+    assert.equal(deadlines[0].className, 'Lớp KTLT 01');
+    assert.equal(deadlines[0].problemSetId, 'ch01');
+    assert.equal(typeof deadlines[0].solvedCount, 'number');
+    assert.equal(typeof deadlines[0].totalCount, 'number');
+    assert.ok(deadlines[0].classroomId > 0);
+  });
 });
 
 describe('Problemset Pure Filter Helpers & Static Checks', () => {
@@ -881,8 +953,8 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
 
     assert.ok(mainJs.includes('./views/problems.js?v=312'));
     assert.ok(mainJs.includes('./views/profile.js?v=311'));
-    assert.ok(indexHtml.includes('css/pages.css?v=318'));
-    assert.ok(indexHtml.includes('js/main.js?v=316'));
+    assert.ok(indexHtml.includes('css/pages.css?v=319'));
+    assert.ok(indexHtml.includes('js/main.js?v=317'));
   });
 });
 
@@ -1253,6 +1325,373 @@ describe('Task 4: Profile Helpers, Privacy, Role Badges & Neo-Brutalist UI Check
       globalThis.fetch = origFetch;
       if (origNavDesc) Object.defineProperty(globalThis, 'navigator', origNavDesc);
       else delete globalThis.navigator;
+    }
+  });
+});
+
+describe('Task 5: Home Resume, Multi-lang Editor, Contest Filters & Light Auth Box', () => {
+  test('home.js renders "Tiếp tục ngay" banner with XSS escaping and omits when resume is empty', async () => {
+    const { render, resumeStripHtml } = await import('../public/js/views/home.js');
+    assert.equal(resumeStripHtml({ lastAttempt: null, upcomingDeadlines: [] }), '');
+
+    const xssHtml = resumeStripHtml({
+      lastAttempt: {
+        problemId: 'P01',
+        title: '<script>alert(1)</script>',
+        difficulty: 'Dễ',
+        startedAt: Date.now() - 120_000,
+        status: 'tried',
+        setId: 'ch01',
+        setTitle: 'Chương <img onerror=alert(1)>',
+      },
+      upcomingDeadlines: [
+        {
+          id: 9,
+          classroomId: 4,
+          className: 'Lớp <svg onload=alert(1)>',
+          classCode: 'C1',
+          title: 'Bài tập hạn gần',
+          problemSetId: 'ch01',
+          deadline: Date.now() + 3 * 3600_000,
+          isTimed: false,
+          solvedCount: 1,
+          totalCount: 4,
+        },
+      ],
+    });
+    assert.ok(xssHtml.includes('Tiếp tục ngay'));
+    assert.ok(xssHtml.includes('Làm tiếp'));
+    assert.ok(xssHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    assert.ok(xssHtml.includes('&lt;svg onload=alert(1)&gt;'));
+    assert.equal(xssHtml.includes('<script>'), false);
+    assert.ok(xssHtml.includes('#/problem/P01?set=ch01'));
+    assert.ok(xssHtml.includes('#/class/4'));
+    assert.ok(xssHtml.includes('1/4 bài'));
+
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        summary: { solved: 2, tried: 3, streak: 1 },
+        sets: [{ id: 'ch01', title: 'Chương 1', group: 'KTLT', count: 5, ac: 2 }],
+        banner: '',
+        coursesMeta: {},
+        resume: {
+          lastAttempt: { problemId: 'P02', title: 'Đoạn con', startedAt: Date.now(), status: 'tried', setId: 'ch01', setTitle: 'Chương 1' },
+          upcomingDeadlines: [],
+        },
+      }),
+    });
+
+    const fakeRoot = {
+      innerHTML: '',
+      listeners: {},
+      addEventListener(ev, fn) { this.listeners[ev] = fn; },
+      removeEventListener(ev, fn) { if (this.listeners[ev] === fn) delete this.listeners[ev]; },
+      querySelector(sel) {
+        if (sel === '[data-grid]') return { innerHTML: '' };
+        return null;
+      },
+      querySelectorAll: () => [],
+    };
+    try {
+      const cleanup = await render({ view: fakeRoot, user: { username: 'sv_alpha' } });
+      assert.ok(fakeRoot.innerHTML.includes('Tiếp tục ngay'));
+      assert.ok(fakeRoot.innerHTML.includes('Đoạn con'));
+      cleanup?.();
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  test('editor.js defaults lang to c, disables C snippets & GCC lint for py/pypy3, and dynamically updates aria-label', async () => {
+    const { editorConfigForLang, mountEditor } = await import('../public/js/editor.js');
+    assert.deepEqual(editorConfigForLang(), {
+      lang: 'c',
+      isPython: false,
+      useCSnippets: true,
+      useGccLiveLint: true,
+      ariaLabel: 'Trình soạn code C',
+    });
+    assert.deepEqual(editorConfigForLang('py'), {
+      lang: 'py',
+      isPython: true,
+      useCSnippets: false,
+      useGccLiveLint: false,
+      ariaLabel: 'Trình soạn code Python 3',
+    });
+    assert.deepEqual(editorConfigForLang('pypy3'), {
+      lang: 'pypy3',
+      isPython: true,
+      useCSnippets: false,
+      useGccLiveLint: false,
+      ariaLabel: 'Trình soạn code PyPy 3',
+    });
+    assert.deepEqual(editorConfigForLang('cpp14'), {
+      lang: 'cpp14',
+      isPython: false,
+      useCSnippets: true,
+      useGccLiveLint: true,
+      ariaLabel: 'Trình soạn code C++14',
+    });
+
+    // Mount fallback plainEditor (no document.createRange in Node) with omitted lang -> defaults to C, then switches dynamically
+    const taMock = {
+      value: '',
+      attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      addEventListener() {},
+      focus() {},
+    };
+    const container = {
+      _html: '',
+      get innerHTML() { return this._html; },
+      set innerHTML(v) {
+        this._html = v;
+        const m = v.match(/aria-label="([^"]+)"/);
+        if (m) taMock.attrs['aria-label'] = m[1];
+      },
+      firstElementChild: taMock,
+    };
+
+    const edDefault = await mountEditor(container, { value: 'int main(){}', onChange: () => {} });
+    assert.equal(edDefault.lang, 'c');
+    assert.equal(taMock.attrs['aria-label'], 'Trình soạn code C');
+    edDefault.setLang('py');
+    assert.equal(edDefault.lang, 'py');
+    assert.equal(taMock.attrs['aria-label'], 'Trình soạn code Python 3');
+    edDefault.setLang('pypy3');
+    assert.equal(taMock.attrs['aria-label'], 'Trình soạn code PyPy 3');
+    edDefault.setLang('cpp');
+    assert.equal(taMock.attrs['aria-label'], 'Trình soạn code C++');
+
+    // Mount directly with pypy3
+    const edPy = await mountEditor(container, { value: 'print(1)', lang: 'pypy3', onChange: () => {} });
+    assert.equal(edPy.lang, 'pypy3');
+    assert.equal(taMock.attrs['aria-label'], 'Trình soạn code PyPy 3');
+  });
+
+  test('problem.js passes lang to mountEditor and dynamically updates .assist-toggle without C copy on py/pypy3', async () => {
+    const { assistToggleMeta, render } = await import('../public/js/views/problem.js');
+    assert.equal(assistToggleMeta('c').title, 'Gợi ý từ khóa và hàm C khi gõ');
+    assert.equal(assistToggleMeta('py').title.includes('hàm C'), false);
+    assert.equal(assistToggleMeta('pypy3').title.includes('hàm C'), false);
+    assert.ok(assistToggleMeta('py').label.includes('Python'));
+
+    const origFetch = globalThis.fetch;
+    const origWin = globalThis.window;
+    const origDoc = globalThis.document;
+    const origLoc = globalThis.location;
+    const origLS = globalThis.localStorage;
+    const origInnerH = globalThis.innerHeight;
+
+    const listeners = {};
+    const taMock = {
+      value: '',
+      attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      addEventListener() {},
+      focus() {},
+    };
+    const editorHost = {
+      _html: '',
+      get innerHTML() { return this._html; },
+      set innerHTML(v) {
+        this._html = v;
+        const m = v.match(/aria-label="([^"]+)"/);
+        if (m) taMock.attrs['aria-label'] = m[1];
+      },
+      firstElementChild: taMock,
+    };
+    const assistWrap = { title: '' };
+    const assistLbl = { textContent: '' };
+    const diagPills = { hidden: false };
+    const langSel = {
+      value: 'py',
+      listeners: {},
+      addEventListener(ev, fn) { this.listeners[ev] = fn; },
+    };
+    const fakeRoot = {
+      innerHTML: '',
+      prepend() {},
+      addEventListener(ev, fn) { listeners[ev] = fn; },
+      removeEventListener(ev, fn) { if (listeners[ev] === fn) delete listeners[ev]; },
+      querySelector(sel) {
+        if (sel === '[data-editor]') return editorHost;
+        if (sel === '[data-lang]') return langSel;
+        if (sel === '[data-assist-wrap]') return assistWrap;
+        if (sel === '[data-assist-label]') return assistLbl;
+        if (sel === '[data-diag-pills]') return diagPills;
+        if (sel === '[data-split]') return { style: { setProperty() {}, getPropertyValue: () => '46%' } };
+        if (sel === '.pane-right') return { style: { setProperty() {} }, querySelector: () => null };
+        if (sel === '[data-sep]') return { addEventListener() {} };
+        if (sel === '[data-file]') return { addEventListener() {} };
+        if (sel === '[data-run-input]') return { value: '' };
+        if (sel === '[data-run-result]') return { innerHTML: '' };
+        return null;
+      },
+      querySelectorAll: () => [],
+    };
+
+    globalThis.window = {};
+    globalThis.localStorage = { getItem: () => null, setItem() {} };
+    globalThis.location = { hash: '#/problem/P01' };
+    globalThis.innerHeight = 900;
+    globalThis.document = {
+      addEventListener() {},
+      removeEventListener() {},
+      body: { classList: { add() {}, remove() {} } },
+    };
+    globalThis.fetch = async (url) => {
+      if (url.startsWith('/api/problems/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'P01',
+            title: 'Python Test',
+            timeMs: 1000,
+            memoryMb: 256,
+            tests: 2,
+            difficulty: 'Dễ',
+            statement: 'In ra tổng',
+            samples: [{ input: '1 2', output: '3' }],
+            allowedLangs: ['c', 'cpp', 'py', 'pypy3'],
+            defaultLang: 'py',
+          }),
+        };
+      }
+      if (url.startsWith('/api/submissions')) return { ok: true, status: 200, json: async () => [] };
+      if (url.startsWith('/api/my-problem-assignment-status')) return { ok: true, status: 200, json: async () => ({ isTimed: false }) };
+      return { ok: true, status: 200, json: async () => ({}) };
+    };
+
+    try {
+      const cleanup = await render({ view: fakeRoot, arg: 'P01', user: { username: 'sv_alpha' }, query: new URLSearchParams('') });
+      assert.equal(fakeRoot.innerHTML.includes('Gợi ý từ khóa và hàm C khi gõ'), false, 'Python problem must not show C-only assist tooltip');
+      assert.ok(fakeRoot.innerHTML.includes('Gợi ý từ Python'));
+      assert.equal(taMock.attrs['aria-label'], 'Trình soạn code Python 3');
+
+      // Dynamically switch from py -> c via <select data-lang>
+      langSel.value = 'c';
+      langSel.listeners.change({ target: { value: 'c' } });
+      assert.equal(assistWrap.title, 'Gợi ý từ khóa và hàm C khi gõ');
+      assert.equal(assistLbl.textContent, 'Gợi ý code');
+      assert.equal(diagPills.hidden, false);
+      assert.equal(taMock.attrs['aria-label'], 'Trình soạn code C');
+
+      // Switch back to pypy3
+      langSel.value = 'pypy3';
+      langSel.listeners.change({ target: { value: 'pypy3' } });
+      assert.equal(assistWrap.title.includes('hàm C'), false);
+      assert.equal(diagPills.hidden, true);
+      assert.equal(taMock.attrs['aria-label'], 'Trình soạn code PyPy 3');
+
+      cleanup?.();
+    } finally {
+      globalThis.fetch = origFetch;
+      globalThis.window = origWin;
+      globalThis.document = origDoc;
+      globalThis.location = origLoc;
+      globalThis.localStorage = origLS;
+      globalThis.innerHeight = origInnerH;
+    }
+  });
+
+  test('contests.js renders 4 status pills and filters contest groups interactively', async () => {
+    const { render } = await import('../public/js/views/contests.js');
+    const origFetch = globalThis.fetch;
+    const now = Date.now();
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        now,
+        contests: [
+          { id: 1, title: 'Đang Thi', phase: 'running', startAt: now - 10000, endAt: now + 60000, problemCount: 2, allowed: true, joined: false, finished: false, canSeeBoard: false },
+          { id: 2, title: 'Sắp Thi', phase: 'upcoming', startAt: now + 60000, endAt: now + 120000, problemCount: 2, allowed: true, joined: false, finished: false, canSeeBoard: false },
+          { id: 3, title: 'Đã Xong', phase: 'ended', startAt: now - 120000, endAt: now - 60000, problemCount: 2, allowed: true, joined: false, finished: true, canSeeBoard: true },
+        ],
+      }),
+    });
+
+    const listEl = {
+      innerHTML: '',
+      listeners: {},
+      addEventListener(ev, fn) { this.listeners[ev] = fn; },
+      removeEventListener(ev, fn) { if (this.listeners[ev] === fn) delete this.listeners[ev]; },
+      querySelectorAll: () => [],
+    };
+    const fakeRoot = {
+      innerHTML: '',
+      querySelector: (sel) => (sel === '[data-list]' ? listEl : null),
+    };
+
+    try {
+      const cleanup = await render({ view: fakeRoot, user: { username: 'sv_alpha', role: 'student' } });
+      for (const lbl of ['Tất cả', 'Đang diễn ra', 'Sắp mở', 'Đã kết thúc']) {
+        assert.ok(listEl.innerHTML.includes(lbl), `Missing filter pill ${lbl}`);
+      }
+      assert.ok(listEl.innerHTML.includes('Đang Thi'));
+      assert.ok(listEl.innerHTML.includes('Sắp Thi'));
+      assert.ok(listEl.innerHTML.includes('Đã Xong'));
+
+      // Filter to 'running'
+      listEl.listeners.click({
+        target: { closest: (sel) => (sel === '[data-contest-filter]' ? { dataset: { contestFilter: 'running' } } : null) },
+      });
+      assert.ok(listEl.innerHTML.includes('Đang Thi'));
+      assert.equal(listEl.innerHTML.includes('Sắp Thi'), false);
+      assert.equal(listEl.innerHTML.includes('Đã Xong'), false);
+
+      // Filter to 'upcoming' ('Sắp mở')
+      listEl.listeners.click({
+        target: { closest: (sel) => (sel === '[data-contest-filter]' ? { dataset: { contestFilter: 'upcoming' } } : null) },
+      });
+      assert.ok(listEl.innerHTML.includes('Sắp Thi'));
+      assert.equal(listEl.innerHTML.includes('Đang Thi'), false);
+
+      cleanup?.();
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  test('Task 5 CSS & CSP checks: light .auth-box tokens, no mjpop on .ov-stat, problem.css :has(>.split) & contest.js draft pill', () => {
+    const pagesCss = fs.readFileSync(path.join(WEB, 'public/css/pages.css'), 'utf8');
+    const themeCss = fs.readFileSync(path.join(WEB, 'public/css/theme.css'), 'utf8');
+    const problemCss = fs.readFileSync(path.join(WEB, 'public/css/problem.css'), 'utf8');
+    const contestJs = fs.readFileSync(path.join(WEB, 'public/js/views/contest.js'), 'utf8');
+    const homeJs = fs.readFileSync(path.join(WEB, 'public/js/views/home.js'), 'utf8');
+    const contestsJs = fs.readFileSync(path.join(WEB, 'public/js/views/contests.js'), 'utf8');
+    const editorJs = fs.readFileSync(path.join(WEB, 'public/js/editor.js'), 'utf8');
+    const problemJs = fs.readFileSync(path.join(WEB, 'public/js/views/problem.js'), 'utf8');
+
+    // .auth-box uses var(--bg2) and has no #0d121e anywhere
+    assert.equal(pagesCss.includes('#0d121e'), false, 'pages.css must not hardcode #0d121e on .auth-box');
+    const authBoxBlock = pagesCss.match(/\.auth-box\s*\{[^}]+\}/)?.[0] || '';
+    assert.ok(authBoxBlock.includes('var(--bg2)'));
+    assert.ok(authBoxBlock.includes('var(--fg)'));
+
+    // theme.css removes .ov-stat from mjpop collision
+    const mjpopRule = themeCss.match(/@keyframes mjpop[\s\S]*?\n\}/)?.[0] || '';
+    const mjpopSelectorLine = themeCss.match(/\.set-grid > \*,[^\n]+/)?.[0] || '';
+    assert.equal(mjpopSelectorLine.includes('.ov-stat'), false, 'mjpop selector must not animate .ov-stat');
+    assert.ok(mjpopRule.length > 0);
+
+    // problem.css carried Plan 1 fix: #view:has(> .split) flex layout prevents outer overflow on timed banner
+    assert.match(problemCss, /#view:has\(>\s*\.split\)\s*\{[^}]*height:\s*calc\(100dvh\s*-\s*var\(--h-header\)\)[^}]*overflow:\s*hidden/s);
+    assert.match(problemCss, /#view:has\(>\s*\.split\)\s*>\s*\.split\s*\{[^}]*flex:\s*1\s+1\s+0[^}]*min-height:\s*0/s);
+
+    // contest.js header draft/sync pill + lang passed to mountEditor
+    assert.ok(contestJs.includes('Lưu nháp cục bộ'));
+    assert.ok(contestJs.includes('data-exam-sync'));
+    assert.match(contestJs, /mountEditor\(editorHost,\s*\{[\s\S]{0,200}lang:\s*state\.lang/);
+
+    // Zero inline event handlers across all modified view files
+    for (const [name, src] of [['home.js', homeJs], ['contests.js', contestsJs], ['contest.js', contestJs], ['editor.js', editorJs], ['problem.js', problemJs]]) {
+      assert.doesNotMatch(src, /\son[a-z]+=/i, `${name} must not contain inline event handlers`);
     }
   });
 });

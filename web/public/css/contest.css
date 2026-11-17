@@ -67,6 +67,18 @@ body.exam-mode { overflow: hidden; }
 .confirm-row:hover { border-color: var(--accent); }
 .exam-clock { font-size: 20px; font-weight: 700; padding: 0 8px; letter-spacing: -0.01em; }
 .exam-clock.low { color: var(--wa); }
+.exam-draft-pill {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px;
+  border-radius: var(--r-full); border: 1px solid var(--line2); background: var(--bg3);
+  color: var(--fg2); font-size: 12px; font-weight: 600; white-space: nowrap;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.exam-draft-pill.is-saved {
+  border-color: color-mix(in oklch, var(--ac) 45%, var(--line2));
+  background: color-mix(in oklch, var(--ac) 12%, var(--bg2));
+  color: var(--ac);
+}
+@media (max-width: 640px) { .exam-draft-pill { display: none; } }
 .exam-guard { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .exam-guard::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .exam-guard.bad::before { animation: mjpulse 1s ease-in-out infinite; }

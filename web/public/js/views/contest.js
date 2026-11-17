@@ -1,9 +1,9 @@
 import { api } from '../api.js';
 import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js';
-import { mountEditor } from '../editor.js';
+import { mountEditor } from '../editor.js?v=32';
 import { badge, esc, fmtClock, fmtWhen, fmtWorkTime, langBadge, renderAvatar, renderMarkdown, statLine, toast, verdictLabel } from '../ui.js';
 import { compileErrorsHtml, runResultHtml } from './problem-result.js';
-import { fmtCountdown, fmtDuration, fmtTime } from './contests.js';
+import { fmtCountdown, fmtDuration, fmtTime } from './contests.js?v=39';
 
 /* Phòng thi. Trình duyệt không khóa được cả máy, nên phòng thi làm 3 việc: bắt buộc toàn màn hình +
  * một tab, ghi lại mọi lần rời bài (chuyển tab, thoát toàn màn hình, dán code từ ngoài) để giám thị xem,
@@ -22,6 +22,13 @@ const LANG_LABELS = {
   cpp: 'C++ (C++17)',
   py: 'Python (Python 3)',
   pypy3: 'Python (PyPy 3)',
+};
+const LANG_CHIPS = {
+  c: 'C11 · gcc -O2',
+  cpp14: 'C++14 · g++ -O2',
+  cpp: 'C++17 · g++ -O2',
+  py: 'Python 3.11',
+  pypy3: 'PyPy 3',
 };
 const HEARTBEAT_MS = 10_000;
 const POLL_MS = 800;
@@ -392,6 +399,7 @@ export async function render(ctx) {
         <header class="exam-bar">
           <b class="exam-title ellipsis">${esc(contest.title)}${isPreview ? ' <span class="pill" style="background:var(--accent);color:#fff;font-size:11px;margin-left:6px">Xem trước</span>' : ''}</b>
           <div class="spacer"></div>
+          <span class="exam-draft-pill" data-exam-sync title="Mã nguồn tự động lưu cục bộ trên trình duyệt này">💾 Lưu nháp cục bộ</span>
           <span class="exam-guard" data-guard title="Trạng thái giám sát"></span>
           <span class="exam-vcount" data-vcount hidden></span>
           <span class="exam-clock mono" data-clock></span>
@@ -408,7 +416,7 @@ export async function render(ctx) {
                 ? `<select class="lang-select" data-lang aria-label="Ngôn ngữ lập trình" style="background:var(--bg3);color:var(--fg);border:1px solid var(--line);border-radius:var(--r-sm);font-weight:600;font-size:13px;padding:4px 8px;cursor:pointer;">
                     ${allowedLangs.map((l) => `<option value="${l}" ${state.lang === l ? 'selected' : ''}>${LANG_LABELS[l] || l}</option>`).join('')}
                   </select>`
-                : `<span class="lang-chip">C11 · gcc -O2</span>`
+                : `<span class="lang-chip">${LANG_CHIPS[state.lang] || 'C11 · gcc -O2'}</span>`
               }
               <span class="faint" style="font-size:12.5px" data-saved>Nháp tự lưu trên máy này</span>
               <div class="spacer"></div>
@@ -417,7 +425,7 @@ export async function render(ctx) {
             <div class="editor" data-editor><div class="editor-loading">Đang tải trình soạn code…</div></div>
             <div class="editor-status">
               <span data-cursor>Dòng 1, cột 1</span>
-              <span class="diag-pills" aria-label="Kết quả kiểm tra cú pháp">
+              <span class="diag-pills" data-diag-pills aria-label="Kết quả kiểm tra cú pháp"${(state.lang === 'py' || state.lang === 'pypy3') ? ' hidden' : ''}>
                 <span class="diag-pill err" data-diag-err title="Số lỗi cú pháp"><span class="diag-i" aria-hidden="true">⊘</span><b data-diag-err-n>0</b></span>
                 <span class="diag-pill warn" data-diag-warn title="Số cảnh báo"><span class="diag-i" aria-hidden="true">△</span><b data-diag-warn-n>0</b></span>
               </span>
@@ -549,7 +557,7 @@ export async function render(ctx) {
     const insideExam = (t) => {
       const haystack = [
         (() => { try { return editor.value; } catch { return ''; } })(),
-        ...(state.info.problems || []).flatMap((p) => ['c', 'cpp', 'py'].map((l) => readDraft(cid, p.label, l))),
+        ...(state.info.problems || []).flatMap((p) => ['c', 'cpp', 'cpp14', 'py', 'pypy3'].map((l) => readDraft(cid, p.label, l))),
         state.problem?.statement,
         ...(state.problem?.samples || []).flatMap((s) => [s.input, s.output]),
       ].map(norm).join('\n');
@@ -570,14 +578,25 @@ export async function render(ctx) {
     let savedTimer;
     const editor = await mountEditor(editorHost, {
       value: readDraft(cid, state.label, state.lang) ?? TEMPLATES[state.lang] ?? TEMPLATES.c,
+      lang: state.lang,
       onChange: (code) => {
         if (!state.label) return;
         saveDraft(cid, state.label, state.lang, code);
         const el = $('[data-saved]');
-        if (!el) return;
-        el.textContent = 'Đã lưu nháp';
+        if (el) el.textContent = 'Đã lưu nháp';
+        const syncEl = $('[data-exam-sync]');
+        if (syncEl) {
+          syncEl.textContent = '✓ Đã lưu nháp cục bộ';
+          syncEl.classList.add('is-saved');
+        }
         clearTimeout(savedTimer);
-        savedTimer = setTimeout(() => (el.textContent = 'Nháp tự lưu trên máy này'), 1500);
+        savedTimer = setTimeout(() => {
+          if (el) el.textContent = 'Nháp tự lưu trên máy này';
+          if (syncEl) {
+            syncEl.textContent = '💾 Lưu nháp cục bộ';
+            syncEl.classList.remove('is-saved');
+          }
+        }, 1500);
       },
       onSubmit: () => submit(),
       onRun: () => runCustom(),
@@ -605,6 +624,29 @@ export async function render(ctx) {
       },
     });
 
+    function syncExamLangUi(nextLang) {
+      const diagPills = $('[data-diag-pills]');
+      if (diagPills) {
+        const isPy = nextLang === 'py' || nextLang === 'pypy3';
+        diagPills.hidden = isPy;
+        if (isPy) {
+          const errEl = $('[data-diag-err]');
+          const warnEl = $('[data-diag-warn]');
+          if (errEl) {
+            errEl.classList.remove('on');
+            const en = errEl.querySelector('[data-diag-err-n]');
+            if (en) en.textContent = '0';
+          }
+          if (warnEl) {
+            warnEl.classList.remove('on');
+            const wn = warnEl.querySelector('[data-diag-warn-n]');
+            if (wn) wn.textContent = '0';
+          }
+        }
+      }
+      editor.setLang?.(nextLang);
+    }
+
     const langSel = $('[data-lang]');
     langSel?.addEventListener('change', (e) => {
       const newLang = e.target.value;
@@ -612,12 +654,16 @@ export async function render(ctx) {
       if (state.label && editor.value) saveDraft(cid, state.label, state.lang, editor.value);
       state.lang = newLang;
       setLastLang(cid, state.label, newLang);
+      syncExamLangUi(newLang);
       editor.value = readDraft(cid, state.label, state.lang) ?? TEMPLATES[state.lang] ?? TEMPLATES.c;
       editor.recheck?.();
     });
 
     if (editor.assist) editor.setAssist?.(false);
-    cleanups.push(() => editor.destroy?.());
+    cleanups.push(() => {
+      clearTimeout(savedTimer);
+      editor.destroy?.();
+    });
 
     /* --- Đề bài + bài nộp --- */
     /* Thanh chọn bài: luôn hiện đủ số bài + trạng thái từng bài để thí sinh không bỏ sót bài. */
@@ -651,6 +697,7 @@ export async function render(ctx) {
       if (!state.allowedLangs.includes(state.lang)) state.lang = state.allowedLangs[0];
       const langSel = $('[data-lang]');
       if (langSel) langSel.value = state.lang;
+      syncExamLangUi(state.lang);
       drawTabs();
       editor.value = readDraft(cid, label, state.lang) ?? TEMPLATES[state.lang] ?? TEMPLATES.c;
       const p = await api(`/api/contests/${cid}/problems/${encodeURIComponent(label)}`);
@@ -910,7 +957,7 @@ $('[data-fill-tools]').innerHTML = p.samples.map((_, i) => `<button class="chip"
           state.blocked = {
             title: 'Bài thi đã mở ở một tab khác',
             body: 'Chỉ được làm bài ở một tab. Hãy đóng các tab khác rồi bấm nút bên dưới để tiếp tục.',
-            action: '<button class="btn-primary" style="margin-top:8px" onclick="location.reload()">Đã đóng tab khác — Tải lại bài thi</button>',
+            action: '<button type="button" class="btn-primary" style="margin-top:8px" data-exam-reload>Đã đóng tab khác — Tải lại bài thi</button>',
           };
           violation('second_tab', 'Mở bài thi ở tab thứ hai', 'bài thi đang được mở ở một tab thứ hai');
           guardState();
@@ -982,6 +1029,9 @@ $('[data-fill-tools]').innerHTML = p.samples.map((_, i) => `<button class="chip"
         inp.value = '';
         $('[data-run-result]').innerHTML = runResultHtml();
         return inp.focus();
+      }
+      if (t.closest('[data-exam-reload]')) {
+        return location.reload();
       }
       if (t.closest('[data-refs]')) {
         await enterFullscreen();

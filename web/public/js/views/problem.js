@@ -1,10 +1,29 @@
 import { api } from '../api.js?v=31';
 import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js?v=31';
-import { mountEditor } from '../editor.js?v=31';
+import { mountEditor } from '../editor.js?v=32';
 
 import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=31';
 import { highlightCode } from '../highlight.js';
 import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js';
+
+export function assistToggleMeta(lang) {
+  if (lang === 'py' || lang === 'pypy3') {
+    return {
+      title: 'Gợi ý từ trong mã nguồn Python khi gõ',
+      label: 'Gợi ý từ Python',
+    };
+  }
+  if (lang === 'cpp' || lang === 'cpp14') {
+    return {
+      title: 'Gợi ý từ khóa và hàm C/C++ khi gõ',
+      label: 'Gợi ý code C++',
+    };
+  }
+  return {
+    title: 'Gợi ý từ khóa và hàm C khi gõ',
+    label: 'Gợi ý code',
+  };
+}
 
 const TEMPLATES = {
   c: '#include <stdio.h>\n\nint main(void) {\n    \n    return 0;\n}\n',
@@ -177,6 +196,8 @@ export async function render(ctx) {
     alive: true,
   };
 
+  const assistMeta = assistToggleMeta(state.lang);
+  const isPyInit = state.lang === 'py' || state.lang === 'pypy3';
   const nav = setNavHtml(p, set);
   ctx.view.innerHTML = `
     ${nav.strip}
@@ -207,8 +228,8 @@ export async function render(ctx) {
         <div class="editor" data-editor><div class="editor-loading">Đang tải trình soạn code…</div></div>
         <div class="editor-status">
           <span data-cursor>Dòng 1, cột 1</span>
-          <label class="assist-toggle wide-only" title="Gợi ý từ khóa và hàm C khi gõ"><input type="checkbox" data-assist role="switch" /><span class="sw" aria-hidden="true"></span><span>Gợi ý code</span></label>
-          <span class="diag-pills" aria-label="Kết quả kiểm tra cú pháp">
+          <label class="assist-toggle wide-only" data-assist-wrap title="${esc(assistMeta.title)}"><input type="checkbox" data-assist role="switch" /><span class="sw" aria-hidden="true"></span><span data-assist-label>${esc(assistMeta.label)}</span></label>
+          <span class="diag-pills" data-diag-pills aria-label="Kết quả kiểm tra cú pháp"${isPyInit ? ' hidden' : ''}>
             <span class="diag-pill err" data-diag-err title="Số lỗi cú pháp"><span class="diag-i" aria-hidden="true">⊘</span><b data-diag-err-n>0</b></span>
             <span class="diag-pill warn" data-diag-warn title="Số cảnh báo"><span class="diag-i" aria-hidden="true">△</span><b data-diag-warn-n>0</b></span>
           </span>
@@ -253,6 +274,7 @@ export async function render(ctx) {
   let examTimerInterval = null;
   const editor = await mountEditor($('[data-editor]'), {
     value: readDraft(p.id, state.lang) ?? TEMPLATES[state.lang] ?? TEMPLATES.c,
+    lang: state.lang,
     onChange: (code) => {
       saveDraft(p.id, state.lang, code);
       const el = $('[data-saved]');
@@ -354,6 +376,45 @@ export async function render(ctx) {
     } catch {}
   })();
 
+  function syncLangUi(newLang) {
+    const ext = FILE_EXTS[newLang] || 'c';
+    const fileLabel = $('[data-file-label]');
+    if (fileLabel) fileLabel.textContent = `${p.id}.${ext}`;
+    const uploadText = $('[data-upload-text]');
+    if (uploadText) uploadText.textContent = `Tải file .${ext}`;
+    const fileInput = $('[data-file]');
+    if (fileInput) fileInput.accept = FILE_ACCEPTS[newLang] || '.c,text/x-c,text/plain';
+    const dlBtn = $('[data-download-code]');
+    if (dlBtn) dlBtn.title = `Tải mã nguồn hiện tại về máy (.${ext})`;
+
+    const meta = assistToggleMeta(newLang);
+    const assistWrap = $('[data-assist-wrap]');
+    if (assistWrap) assistWrap.title = meta.title;
+    const assistLbl = $('[data-assist-label]');
+    if (assistLbl) assistLbl.textContent = meta.label;
+
+    const diagPills = $('[data-diag-pills]');
+    if (diagPills) {
+      const isPy = newLang === 'py' || newLang === 'pypy3';
+      diagPills.hidden = isPy;
+      if (isPy) {
+        const errEl = $('[data-diag-err]');
+        const warnEl = $('[data-diag-warn]');
+        if (errEl) {
+          errEl.classList.remove('on');
+          const en = errEl.querySelector('[data-diag-err-n]');
+          if (en) en.textContent = '0';
+        }
+        if (warnEl) {
+          warnEl.classList.remove('on');
+          const wn = warnEl.querySelector('[data-diag-warn-n]');
+          if (wn) wn.textContent = '0';
+        }
+      }
+    }
+    editor.setLang?.(newLang);
+  }
+
   const langSel = $('[data-lang]');
   langSel?.addEventListener('change', (e) => {
     const newLang = e.target.value;
@@ -361,13 +422,8 @@ export async function render(ctx) {
     if (editor.value) saveDraft(p.id, state.lang, editor.value);
     state.lang = newLang;
     setLastLang(p.id, newLang);
+    syncLangUi(newLang);
     editor.value = readDraft(p.id, state.lang) ?? TEMPLATES[state.lang] ?? TEMPLATES.c;
-    const fileLabel = $('[data-file-label]');
-    if (fileLabel) fileLabel.textContent = `${p.id}.${FILE_EXTS[state.lang] || 'c'}`;
-    const uploadText = $('[data-upload-text]');
-    if (uploadText) uploadText.textContent = `Tải file .${FILE_EXTS[state.lang] || 'c'}`;
-    const fileInput = $('[data-file]');
-    if (fileInput) fileInput.accept = FILE_ACCEPTS[state.lang] || '.c,text/x-c,text/plain';
     editor.recheck?.();
   });
 
@@ -581,12 +637,7 @@ export async function render(ctx) {
         setLastLang(p.id, subLang);
         const ls = $('[data-lang]');
         if (ls) ls.value = subLang;
-        const fileLabel = $('[data-file-label]');
-        if (fileLabel) fileLabel.textContent = `${p.id}.${FILE_EXTS[state.lang] || 'c'}`;
-        const uploadText = $('[data-upload-text]');
-        if (uploadText) uploadText.textContent = `Tải file .${FILE_EXTS[state.lang] || 'c'}`;
-        const fileInput = $('[data-file]');
-        if (fileInput) fileInput.accept = FILE_ACCEPTS[state.lang] || '.c,text/x-c,text/plain';
+        syncLangUi(subLang);
       }
       editor.value = source;
       Object.assign(state, { tab: 'submit', detail: null });

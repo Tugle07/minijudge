@@ -24,14 +24,25 @@ const PHASE = {
   draft: ['Nháp (chỉ Admin thấy)', 'var(--tle)'],
 };
 
+const CONTEST_FILTERS = [
+  ['all', 'Tất cả'],
+  ['running', 'Đang diễn ra'],
+  ['upcoming', 'Sắp mở'],
+  ['ended', 'Đã kết thúc'],
+];
+
 export async function render(ctx) {
   ctx.view.innerHTML = '<main class="page" style="max-width:900px" data-list></main>';
   const root = ctx.view.querySelector('[data-list]');
   let data;
   let offset = 0;
+  let statusFilter = 'all';
+  let alive = true;
 
   function draw() {
+    if (!alive || !data) return;
     const now = Date.now() + offset;
+    const allContests = Array.isArray(data.contests) ? data.contests : [];
     const card = (c) => {
       const [label, color] = PHASE[c.phase] || PHASE.ended;
       const when =
@@ -60,21 +71,64 @@ export async function render(ctx) {
           ${c.allowed ? '' : '<span class="faint" style="font-size:13px">Bạn không có trong danh sách thí sinh của cuộc thi này.</span>'}
         </button>`;
     };
-    const groups = [
-      ['Đang diễn ra', data.contests.filter((c) => c.phase === 'running')],
-      ['Sắp diễn ra', data.contests.filter((c) => c.phase === 'upcoming' || c.phase === 'draft')],
-      ['Đã kết thúc', data.contests.filter((c) => c.phase === 'ended')],
-    ].filter(([, list]) => list.length);
+
+    const byKey = {
+      running: allContests.filter((c) => c.phase === 'running'),
+      upcoming: allContests.filter((c) => c.phase === 'upcoming' || c.phase === 'draft'),
+      ended: allContests.filter((c) => c.phase === 'ended'),
+    };
+    const counts = {
+      all: allContests.length,
+      running: byKey.running.length,
+      upcoming: byKey.upcoming.length,
+      ended: byKey.ended.length,
+    };
+
+    const allGroups = [
+      ['running', 'Đang diễn ra', byKey.running],
+      ['upcoming', 'Sắp mở', byKey.upcoming],
+      ['ended', 'Đã kết thúc', byKey.ended],
+    ];
+    const groups = allGroups
+      .filter(([key, , list]) => (statusFilter === 'all' || statusFilter === key) && list.length);
+
+    const filterBar = `
+      <div class="chip-row contest-filters" role="group" aria-label="Lọc trạng thái cuộc thi">
+        ${CONTEST_FILTERS.map(([k, lbl]) => `
+          <button type="button" class="chip ${statusFilter === k ? 'on' : ''}" data-contest-filter="${k}" aria-pressed="${statusFilter === k}">
+            <span>${lbl}</span><span class="count">${counts[k]}</span>
+          </button>
+        `).join('')}
+      </div>`;
+
+    const bodyHtml = groups.length
+      ? groups.map(([, title, list]) => `<section class="contest-group"><h2 class="section-title">${title}</h2>${list.map(card).join('')}</section>`).join('')
+      : allContests.length
+        ? '<div class="empty-box"><b>Không có cuộc thi nào ở trạng thái này</b><span class="muted">Chọn trạng thái khác hoặc quay lại danh sách tất cả.</span><button type="button" class="btn" data-contest-filter="all">Xem tất cả</button></div>'
+        : '<div class="empty-box"><b>Chưa có cuộc thi nào</b><span class="muted">Khi giáo viên mở cuộc thi, nó sẽ hiện ở đây.</span></div>';
+
     root.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:6px">
         <h1 class="page-title">Cuộc thi</h1>
         <p class="muted" style="margin:0">Làm bài trong phòng thi: toàn màn hình, một tab, chấm điểm theo subtask.</p>
       </div>
-      ${groups.length ? groups.map(([title, list]) => `<section class="contest-group"><h2 class="section-title">${title}</h2>${list.map(card).join('')}</section>`).join('') : '<div class="empty-box"><b>Chưa có cuộc thi nào</b><span class="muted">Khi giáo viên mở cuộc thi, nó sẽ hiện ở đây.</span></div>'}`;
+      ${filterBar}
+      ${bodyHtml}`;
   }
+
+  const onClick = (e) => {
+    const btn = e.target?.closest?.('[data-contest-filter]');
+    if (!btn) return;
+    const next = btn.dataset.contestFilter;
+    if (!next || next === statusFilter) return;
+    statusFilter = next;
+    draw();
+  };
+  root.addEventListener('click', onClick);
 
   async function load() {
     data = await api('/api/contests');
+    if (!alive) return;
     offset = data.now - Date.now();
     draw();
   }
@@ -82,6 +136,7 @@ export async function render(ctx) {
 
   // Chỉ cập nhật văn bản đếm ngược mỗi giây, không vẽ lại toàn bộ DOM tránh nhấp nháy
   function updateCountdowns() {
+    if (!alive) return;
     const now = Date.now() + offset;
     let needsFullRedraw = false;
 
@@ -114,6 +169,7 @@ export async function render(ctx) {
   const refresh = setInterval(async () => {
     try {
       const fresh = await api('/api/contests');
+      if (!alive) return;
       const oldKeys = data?.contests?.map((c) => `${c.id}:${c.phase}:${c.allowed}:${c.finished}:${c.canSeeBoard}`).join('|');
       const newKeys = fresh?.contests?.map((c) => `${c.id}:${c.phase}:${c.allowed}:${c.finished}:${c.canSeeBoard}`).join('|');
       if (oldKeys !== newKeys) {
@@ -125,7 +181,9 @@ export async function render(ctx) {
   }, 4000);
 
   return () => {
+    alive = false;
     clearInterval(tick);
     clearInterval(refresh);
+    root.removeEventListener('click', onClick);
   };
 }
