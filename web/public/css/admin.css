@@ -414,8 +414,13 @@ pre, code, kbd, samp, textarea, .mono, .sub-code, .celog, .sol-area, .code-gutte
   tab-size: 4;
 }
 
-/* Trợ giảng: ẩn thao tác chỉ người quản lý lớp làm được (API cũng chặn). */
-.ta-view [data-new-class], .ta-view [data-import-google-class], .ta-view [data-delete-class],
-.ta-view [data-import-students], .ta-view [data-reset-pwd], .ta-view [data-tab="google"],
-.ta-view [data-connect-google], .ta-view [data-disconnect-google],
-[data-my-role="ta"] [data-delete-class] { display: none !important; }
+/* Ẩn thao tác theo quyền trong lớp (máy chủ vẫn chặn nếu gọi thẳng). classes.js đặt các class no-* theo perms. */
+.no-create [data-new-class], .no-create [data-import-google-class], .no-create [data-connect-google], .no-create [data-disconnect-google],
+.no-grades [data-tab="gradebook"], .no-grades a[href*="export-gradebook"], .no-grades a[href*="export-dossier"],
+.no-manage [data-import-students], .no-manage [data-reset-pwd], .no-manage [data-tab="google"],
+.no-manage [data-save-google-link], .no-manage [data-sync-google-students], .no-manage [data-connect-google], .no-manage [data-disconnect-google],
+.no-assist [data-new-assignment], .no-assist [data-approve-all], .no-assist [data-approve-req], .no-assist [data-reject-req],
+.no-delete [data-delete-class],
+.class-card[data-my-role]:not([data-my-role="owner"]) [data-delete-class] { display: none !important; }
+.class-card[data-my-role="ta"] a[href*="export-"] { display: none !important; }
+.sub-row:hover { background: var(--bg3) !important; }

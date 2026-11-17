@@ -7,6 +7,9 @@ export async function render(ctx) {
   let googleStatus = { connected: false };
   let currentClass = null;
   let classDashboard = null;
+  let classSubs = null; // bài nộp của lớp (tab Bài nộp), tải khi mở tab
+  let subFilter = { student: '', problem: '', verdict: '' };
+  let invites = []; // lời mời làm đồng quản trị đang chờ mình
   let activeTab = 'dashboard'; // Mặc định mở Dashboard lớp học
   let gradeSearch = '';
 
@@ -38,6 +41,7 @@ export async function render(ctx) {
           api(`/api/classes/${detailId}`),
           api(`/api/classes/${detailId}/dashboard`).catch(() => null)
         ]);
+        if (currentClass?.classroom?.id !== clsData?.classroom?.id) classSubs = null;
         currentClass = clsData;
         classDashboard = dashData;
         if (currentClass?.pendingRequests?.length && activeTab === 'dashboard') {
@@ -51,11 +55,13 @@ export async function render(ctx) {
     } else {
       currentClass = null;
       classDashboard = null;
+      classSubs = null;
       try {
         classes = await api('/api/classes');
       } catch (err) {
         classes = [];
       }
+      invites = await api('/api/my-class-invites').catch(() => []);
     }
     draw();
   }
@@ -73,7 +79,9 @@ export async function render(ctx) {
   // ==========================================
   function renderClassList() {
     const studentTA = ctx.me?.role === 'student';
-    ctx.page.classList.toggle('ta-view', studentTA);
+    const readOnlyAdmin = ctx.me?.role === 'admin';
+    for (const c of ['no-grades', 'no-manage', 'no-assist', 'no-delete']) ctx.page.classList.remove(c);
+    ctx.page.classList.toggle('no-create', studentTA || readOnlyAdmin);
     if (ctx.setHead && studentTA) {
       ctx.setHead({ crumb: 'Lớp trợ giảng', title: 'Lớp tôi trợ giảng', actions: '' });
     } else if (ctx.setHead) {
@@ -99,7 +107,7 @@ export async function render(ctx) {
       });
     }
 
-    const googleCard = !studentTA && !googleStatus.connected
+    const googleCard = !studentTA && !readOnlyAdmin && !googleStatus.connected
       ? `
         <div style="background:var(--bg2);border:1px dashed var(--line);border-radius:var(--r-lg);padding:18px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px">
           <div style="display:flex;align-items:center;gap:14px">
@@ -183,6 +191,14 @@ export async function render(ctx) {
 
     ctx.page.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:22px">
+        ${invites.map((v) => `
+          <div style="background:color-mix(in oklch, var(--ac) 8%, var(--bg2));border:1px solid color-mix(in oklch, var(--ac) 35%, transparent);border-radius:var(--r-lg);padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+            <div style="font-size:14px">📨 <b>${esc(v.owner_name || v.owner_username)}</b> mời bạn làm <b>đồng quản trị</b> lớp <b>${esc(v.name)}</b> <span class="mono faint">(${esc(v.class_code)})</span></div>
+            <div style="display:flex;gap:8px">
+              <button class="btn-ghost" data-invite-decline="${v.id}" style="height:34px;padding:0 14px">Từ chối</button>
+              <button class="btn-primary" data-invite-accept="${v.id}" style="height:34px;padding:0 16px">Đồng ý</button>
+            </div>
+          </div>`).join('')}
         ${googleCard}
         <div style="display:flex;align-items:center;justify-content:space-between">
           <h2 style="margin:0;font-size:19px;font-weight:700">Danh sách Lớp học (${classes.length})</h2>
@@ -200,9 +216,16 @@ export async function render(ctx) {
     const students = currentClass.students || [];
     const pendingRequests = currentClass.pendingRequests || [];
     const managers = currentClass.managers || [];
-    const canEditManagers = Boolean(currentClass.canEditManagers);
+    const perms = currentClass.perms || {};
     const assignments = currentClass.assignments || [];
-    ctx.page.classList.toggle('ta-view', currentClass.myRole === 'ta');
+    ctx.page.classList.remove('no-create');
+    ctx.page.classList.toggle('no-grades', !perms.grades);
+    ctx.page.classList.toggle('no-manage', !perms.manage);
+    ctx.page.classList.toggle('no-assist', !perms.assist);
+    ctx.page.classList.toggle('no-delete', !perms.deleteClass);
+    if (!perms.grades && activeTab === 'gradebook') activeTab = 'submissions';
+    if (!perms.manage && activeTab === 'google') activeTab = 'dashboard';
+    if (activeTab === 'submissions' && classSubs === null) queueMicrotask(loadClassSubs);
 
     if (ctx.setHead) {
       ctx.setHead({
@@ -233,6 +256,9 @@ export async function render(ctx) {
         <button class="seg-btn ${activeTab === 'students' ? 'on' : ''}" data-tab="students" style="padding:10px 18px;font-weight:600;font-size:14px;border:none;background:transparent;cursor:pointer;border-bottom:2px solid ${activeTab === 'students' ? 'var(--ac)' : 'transparent'};color:${activeTab === 'students' ? 'var(--fg)' : 'var(--fg2)'};display:inline-flex;align-items:center;gap:6px">
           👥 Sinh viên (${students.length})
           ${pendingRequests.length ? `<span style="padding:1px 6px;border-radius:10px;background:#f59e0b;color:#fff;font-size:11px;font-weight:700">${pendingRequests.length}</span>` : ''}
+        </button>
+        <button class="seg-btn ${activeTab === 'submissions' ? 'on' : ''}" data-tab="submissions" style="padding:10px 18px;font-weight:600;font-size:14px;border:none;background:transparent;cursor:pointer;border-bottom:2px solid ${activeTab === 'submissions' ? 'var(--ac)' : 'transparent'};color:${activeTab === 'submissions' ? 'var(--fg)' : 'var(--fg2)'}">
+          📝 Bài nộp
         </button>
         <button class="seg-btn ${activeTab === 'assignments' ? 'on' : ''}" data-tab="assignments" style="padding:10px 18px;font-weight:600;font-size:14px;border:none;background:transparent;cursor:pointer;border-bottom:2px solid ${activeTab === 'assignments' ? 'var(--ac)' : 'transparent'};color:${activeTab === 'assignments' ? 'var(--fg)' : 'var(--fg2)'}">
           📚 Bài tập & Kiểm tra (${assignments.length})
@@ -650,6 +676,39 @@ export async function render(ctx) {
     }
 
     // ==========================================
+    // TAB: BÀI NỘP CỦA SINH VIÊN TRONG LỚP (kết quả chấm, không có điểm số)
+    // ==========================================
+    if (activeTab === 'submissions') {
+      const VERDICT_COLOR = { AC: 'var(--ac)', WA: 'var(--wa)', TLE: '#d97706', MLE: '#d97706', RE: '#dc2626', CE: '#7c3aed', IE: 'var(--fg3)' };
+      const rows = classSubs === null
+        ? '<div class="faint" style="padding:24px;text-align:center">Đang tải bài nộp…</div>'
+        : classSubs.length
+          ? classSubs.map((s) => `
+            <button class="sub-row" data-open-sub="${s.id}" style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 70px 90px 80px;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 12px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;font-size:13.5px">
+              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(s.full_name || s.username)}</b> <span class="mono faint">@${esc(s.username)}</span></span>
+              <span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.problem_id)}</span>
+              <b style="color:${VERDICT_COLOR[s.verdict] || 'var(--fg2)'}">${esc(s.verdict || '…')}</b>
+              <span class="mono faint">${s.tests_passed ?? 0}/${s.test_count ?? 0} test</span>
+              <span class="faint" style="font-size:12px">${fmtAgo(s.created_at)}</span>
+            </button>`).join('')
+          : '<div class="faint" style="padding:24px;text-align:center">Chưa có bài nộp nào khớp bộ lọc.</div>';
+      tabContent = `
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <form data-sub-filter-form style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input class="ctl" name="student" placeholder="Tìm sinh viên (MSSV / tên)" value="${esc(subFilter.student)}" style="flex:1;min-width:180px" />
+            <input class="ctl" name="problem" placeholder="Mã bài" value="${esc(subFilter.problem)}" style="width:140px" />
+            <select class="ctl" name="verdict" style="width:auto">
+              ${['', 'AC', 'WA', 'TLE', 'MLE', 'RE', 'CE'].map((v) => `<option value="${v}" ${subFilter.verdict === v ? 'selected' : ''}>${v || 'Mọi kết quả'}</option>`).join('')}
+            </select>
+            <button class="btn-primary" type="submit">Lọc</button>
+          </form>
+          <p class="faint" style="margin:0;font-size:12.5px">Bài nộp và kết quả chấm của sinh viên trong lớp (100 bài gần nhất theo bộ lọc). Bấm vào một dòng để xem code và từng test.</p>
+          <div style="background:var(--bg2);border:1px solid var(--line);border-radius:14px;overflow:hidden">${rows}</div>
+        </div>
+      `;
+    }
+
+    // ==========================================
     // TAB 5: GIẢNG VIÊN (giảng viên chính + đồng quản trị)
     // ==========================================
     if (activeTab === 'teachers') {
@@ -662,28 +721,29 @@ export async function render(ctx) {
           ${m.is_owner
             ? '<span style="padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid var(--ac);color:var(--ac)">Giảng viên chính</span>'
             : `<span style="padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid var(--line2);color:var(--fg2)">${m.kind === 'ta' ? `Trợ giảng${m.role === 'student' ? ' · SV' : ''}` : 'Đồng quản trị'}</span>
-               ${canEditManagers ? `<button class="btn-ghost" data-remove-comanager="${m.id}" data-name="${esc(m.full_name || m.username)}" style="height:30px;padding:0 10px;font-size:12.5px;color:var(--wa)">Gỡ</button>` : ''}`}
+               ${m.status === 'pending' ? '<span style="padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;border:1px dashed #d97706;color:#d97706">Chờ đồng ý</span>' : ''}
+               ${(m.kind === 'co' ? perms.editCo : perms.editTa) || m.username === ctx.me?.username ? `<button class="btn-ghost" data-remove-comanager="${m.id}" data-name="${esc(m.full_name || m.username)}" style="height:30px;padding:0 10px;font-size:12.5px;color:var(--wa)">${m.username === ctx.me?.username ? 'Rời lớp' : m.status === 'pending' ? 'Hủy lời mời' : 'Gỡ'}</button>` : ''}`}
         </div>`;
       tabContent = `
         <div style="display:flex;flex-direction:column;gap:20px;max-width:700px">
           <div style="background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:6px">
             <h3 style="margin:0;font-size:17px;font-weight:700">Giảng viên & trợ giảng</h3>
-            <p class="faint" style="margin:0 0 6px;font-size:13.5px"><b>Đồng quản trị</b> có toàn quyền trên lớp này như giảng viên chính. <b>Trợ giảng</b> (có thể là sinh viên) chỉ xem lớp và bảng điểm, duyệt sinh viên, giao bài tập. Cả hai không xem được lớp khác.</p>
+            <p class="faint" style="margin:0 0 6px;font-size:13.5px"><b>Đồng quản trị</b> (giảng viên, phải bấm đồng ý lời mời): quyền như giảng viên chính, trừ xóa lớp và mời/gỡ đồng quản trị. <b>Trợ giảng</b> (giảng viên hoặc sinh viên, kể cả lớp trưởng): xem bài nộp và kết quả, duyệt sinh viên, giao bài — không xem điểm số. Không ai xem được lớp khác.</p>
             ${managers.map(row).join('')}
           </div>
-          ${canEditManagers ? `
+          ${perms.editCo || perms.editTa ? `
             <form data-add-comanager-form style="background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px 22px;display:flex;flex-direction:column;gap:10px">
               <b style="font-size:14px">Thêm người phụ trách lớp</b>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <input class="ctl" name="username" placeholder="Tên đăng nhập" autocomplete="off" style="flex:1;min-width:200px" />
                 <select class="ctl" name="kind" style="width:auto">
                   <option value="ta">Trợ giảng</option>
-                  <option value="co">Đồng quản trị</option>
+                  ${perms.editCo ? '<option value="co">Mời đồng quản trị</option>' : ''}
                 </select>
                 <button class="btn-primary" type="submit">Thêm</button>
               </div>
-              <span class="faint" style="font-size:12.5px">Đồng quản trị phải là tài khoản Giảng viên. Trợ giảng có thể là Giảng viên hoặc Sinh viên — vai trò tài khoản giữ nguyên.</span>
-            </form>` : '<p class="faint" style="margin:0;font-size:13px">Chỉ giảng viên chính hoặc Admin mới thêm/gỡ được đồng quản trị.</p>'}
+              <span class="faint" style="font-size:12.5px">Đồng quản trị phải là tài khoản Giảng viên và chỉ có quyền sau khi bấm Đồng ý. Trợ giảng có hiệu lực ngay, vai trò tài khoản giữ nguyên.</span>
+            </form>` : '<p class="faint" style="margin:0;font-size:13px">Chỉ giảng viên chính (và đồng quản trị, với trợ giảng) mới phân quyền được.</p>'}
         </div>
       `;
     }
@@ -735,6 +795,33 @@ export async function render(ctx) {
     if (tabBtn) {
       activeTab = tabBtn.dataset.tab;
       draw();
+      if (activeTab === 'submissions' && classSubs === null) loadClassSubs();
+      return;
+    }
+
+    // Trả lời lời mời đồng quản trị
+    const inviteBtn = t.closest('[data-invite-accept],[data-invite-decline]');
+    if (inviteBtn) {
+      const accept = inviteBtn.hasAttribute('data-invite-accept');
+      const id = inviteBtn.dataset.inviteAccept || inviteBtn.dataset.inviteDecline;
+      try {
+        await api(`/api/classes/${id}/invite/${accept ? 'accept' : 'decline'}`, { method: 'POST' });
+        toast(accept ? 'Đã nhận làm đồng quản trị' : 'Đã từ chối lời mời');
+        loadData();
+      } catch (err) {
+        toast(`Lỗi: ${err.message}`);
+      }
+      return;
+    }
+
+    // Xem chi tiết một bài nộp
+    const subBtn = t.closest('[data-open-sub]');
+    if (subBtn) {
+      showSubmission(subBtn.dataset.openSub);
+      return;
+    }
+    if (t.closest('[data-close-sub]') || t.classList.contains('sub-overlay')) {
+      document.querySelector('.sub-overlay')?.remove();
       return;
     }
 
@@ -916,7 +1003,60 @@ export async function render(ctx) {
   };
 
   ctx.page.addEventListener('click', handleClick);
+  let subsLoading = false;
+  async function loadClassSubs() {
+    if (subsLoading) return;
+    subsLoading = true;
+    const q = new URLSearchParams(Object.entries(subFilter).filter(([, v]) => v));
+    try {
+      classSubs = await api(`/api/classes/${currentClass.classroom.id}/submissions?${q}`);
+    } catch (err) {
+      classSubs = [];
+      toast(`Lỗi: ${err.message}`);
+    }
+    subsLoading = false;
+    if (activeTab === 'submissions') draw();
+  }
+
+  async function showSubmission(id) {
+    let s;
+    try {
+      s = await api(`/api/classes/${currentClass.classroom.id}/submissions/${id}`);
+    } catch (err) {
+      return toast(`Lỗi: ${err.message}`);
+    }
+    const tests = (s.tests || []).map((x, i) => `<span title="Test ${i + 1}" style="display:inline-block;min-width:34px;padding:2px 6px;margin:2px;border-radius:6px;font-size:11.5px;font-weight:700;text-align:center;background:var(--bg3);color:${x.verdict === 'AC' ? 'var(--ac)' : 'var(--wa)'}">${i + 1}·${esc(x.verdict || '')}</span>`).join('');
+    const el = document.createElement('div');
+    el.className = 'overlay sub-overlay';
+    el.innerHTML = `
+      <div class="dialog" style="width:min(820px,95vw);max-height:90vh;overflow:auto;padding:22px;border-radius:14px;background:var(--bg2);display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+          <div>
+            <b style="font-size:16px">${esc(s.full_name || s.username)}</b> <span class="mono faint">@${esc(s.username)}</span>
+            <div class="faint" style="font-size:13px"><span class="mono">${esc(s.problem_id)}</span> · ${esc(s.lang)} · <b>${esc(s.verdict || '')}</b> · ${s.tests_passed ?? 0}/${s.test_count ?? 0} test · ${s.time_ms ?? 0} ms · ${fmtAgo(s.created_at)}</div>
+          </div>
+          <button class="btn-ghost" data-close-sub style="height:32px;padding:0 12px">Đóng</button>
+        </div>
+        ${tests ? `<div>${tests}</div>` : ''}
+        ${s.compile_log ? `<pre class="mono" style="margin:0;padding:10px;border-radius:8px;background:var(--bg3);white-space:pre-wrap;font-size:12px;max-height:160px;overflow:auto">${esc(s.compile_log)}</pre>` : ''}
+        <pre class="mono" style="margin:0;padding:12px;border-radius:8px;background:var(--bg3);white-space:pre;overflow:auto;font-size:12.5px;max-height:55vh">${esc(s.source || '')}</pre>
+      </div>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', (ev) => {
+      if (ev.target === el || ev.target.closest('[data-close-sub]')) el.remove();
+    });
+  }
+
   ctx.page.addEventListener('submit', async (e) => {
+    const subForm = e.target.closest('[data-sub-filter-form]');
+    if (subForm) {
+      e.preventDefault();
+      subFilter = { student: subForm.student.value.trim(), problem: subForm.problem.value.trim(), verdict: subForm.verdict.value };
+      classSubs = null;
+      draw();
+      loadClassSubs();
+      return;
+    }
     const form = e.target.closest('[data-add-comanager-form]');
     if (!form) return;
     e.preventDefault();
@@ -926,7 +1066,7 @@ export async function render(ctx) {
     try {
       const res = await api(`/api/classes/${currentClass.classroom.id}/co-managers`, { method: 'POST', body: { username, kind } });
       currentClass.managers = res.managers;
-      toast(kind === 'ta' ? 'Đã thêm trợ giảng' : 'Đã thêm đồng quản trị');
+      toast(kind === 'ta' ? 'Đã giao trợ giảng' : res.invited ? 'Đã gửi lời mời — chờ giảng viên đó đồng ý' : 'Đã cập nhật');
       draw();
     } catch (err) {
       toast(`Lỗi: ${err.message}`);

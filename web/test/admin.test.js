@@ -78,7 +78,7 @@ describe('Admin', () => {
     assert.equal(dash.data.judge.ok, true);
   });
 
-  test('đồng quản trị lớp có quyền như giảng viên chính; giảng viên khác thì không', async () => {
+  test('phân quyền lớp: GV chính, đồng quản trị (mời + đồng ý), trợ giảng, Admin chỉ xem', async () => {
     const owner = client();
     const co = client();
     const other = client();
@@ -91,67 +91,86 @@ describe('Admin', () => {
       assert.equal((await admin(`/api/admin/users/${ids[name]}`, { method: 'PATCH', body: { role: 'teacher' } })).status, 200);
     }
 
+    // Admin không tạo lớp; giảng viên tạo được.
+    assert.equal((await admin('/api/classes', { method: 'POST', body: { name: 'Lớp của admin' } })).status, 403);
     const created = await owner('/api/classes', { method: 'POST', body: { name: 'Lớp thử', subject: 'KTLT' } });
     const classId = created.data.classroom.id;
+    const code = created.data.classroom.class_code;
     assert.equal((await co(`/api/classes/${classId}`)).status, 403);
 
+    // Mời đồng quản trị: chỉ GV chính; phải là giảng viên; chưa đồng ý thì chưa có quyền.
     assert.equal((await other(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_khac' } })).status, 403);
     assert.equal((await owner(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'sv_a' } })).status, 400, 'sinh viên không làm đồng quản trị được');
-    const added = await owner(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_dong' } });
-    assert.equal(added.status, 200);
-    assert.deepEqual(added.data.managers.map((m) => [m.username, m.is_owner]), [['gv_chinh', true], ['gv_dong', false]]);
-
+    const invited = await owner(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_dong' } });
+    assert.equal(invited.status, 200);
+    assert.equal(invited.data.invited, true);
+    assert.equal((await co(`/api/classes/${classId}`)).status, 403, 'chưa đồng ý thì chưa có quyền');
+    assert.deepEqual((await co('/api/my-class-invites')).data.map((v) => v.id), [classId]);
+    assert.equal((await other(`/api/classes/${classId}/invite/accept`, { method: 'POST' })).status, 404, 'người khác không nhận thay được');
+    assert.equal((await co(`/api/classes/${classId}/invite/accept`, { method: 'POST' })).status, 200);
     const detail = await co(`/api/classes/${classId}`);
     assert.equal(detail.status, 200);
-    assert.equal(detail.data.canEditManagers, false, 'đồng quản trị không tự thêm người khác');
-    assert.ok((await co('/api/classes')).data.some((c) => c.id === classId));
+    assert.equal(detail.data.myRole, 'co');
+    assert.equal(detail.data.perms.editCo, false, 'đồng quản trị không mời đồng quản trị khác');
+    assert.equal(detail.data.perms.deleteClass, false, 'đồng quản trị không xóa lớp');
+    assert.equal((await co(`/api/classes/${classId}`, { method: 'DELETE' })).status, 403);
     assert.equal((await co(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_khac' } })).status, 403);
+    assert.ok((await co('/api/classes')).data.some((c) => c.id === classId));
     assert.equal((await other(`/api/classes/${classId}`)).status, 403);
     assert.ok(!(await other('/api/classes')).data.some((c) => c.id === classId));
 
-    assert.equal((await owner(`/api/classes/${classId}/co-managers/${ids.gv_dong}`, { method: 'DELETE' })).status, 200);
-    assert.equal((await co(`/api/classes/${classId}`)).status, 403, 'gỡ xong thì mất quyền');
+    // Admin chỉ xem: xem lớp, thống kê, điểm, bài nộp; không duyệt, không giao bài, không phân quyền, không xóa.
+    const adminView = await admin(`/api/classes/${classId}`);
+    assert.equal(adminView.status, 200);
+    assert.deepEqual(adminView.data.perms, { view: true, grades: true, assist: false, manage: false, deleteClass: false, editCo: false, editTa: false });
+    assert.equal((await admin(`/api/classes/${classId}/export-gradebook`)).status, 200);
+    assert.equal((await admin(`/api/classes/${classId}/submissions`)).status, 200);
+    assert.equal((await admin(`/api/classes/${classId}/assignments`, { method: 'POST', body: { title: 'x', problemSetId: 'ch01' } })).status, 403);
+    assert.equal((await admin(`/api/classes/${classId}/requests/approve-all`, { method: 'POST' })).status, 403);
+    assert.equal((await admin(`/api/classes/${classId}/students/import`, { method: 'POST', body: { students: [] } })).status, 403);
+    assert.equal((await admin(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_khac', kind: 'ta' } })).status, 403);
+    assert.equal((await admin(`/api/classes/${classId}`, { method: 'DELETE' })).status, 403);
 
-    // Trợ giảng là sinh viên: xem lớp, giao bài, duyệt; không xóa lớp, không nhập danh sách, không phân quyền.
-    assert.equal((await student('/api/classes')).data.length, 0);
-    assert.equal((await owner(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'sv_a', kind: 'ta' } })).status, 200);
+    // Trợ giảng là sinh viên CÙNG lớp (vd. lớp trưởng), do đồng quản trị giao: xem lớp và bài nộp, duyệt, giao bài;
+    // không xem điểm, không nhập DS, không phân quyền, không xóa lớp.
+    assert.equal((await student('/api/classes/join', { method: 'POST', body: { classCode: code } })).status, 200);
+    assert.equal((await owner(`/api/classes/${classId}/requests/${ids.sv_a}/approve`, { method: 'POST' })).status, 200);
+    assert.equal((await co(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'sv_a', kind: 'ta' } })).status, 200);
     assert.equal((await student('/api/me')).data.user.taClasses, 1);
-    const taList = (await student('/api/classes')).data;
-    assert.deepEqual(taList.map((c) => [c.id, c.my_role]), [[classId, 'ta']]);
+    assert.deepEqual((await student('/api/classes')).data.map((c) => [c.id, c.my_role]), [[classId, 'ta']]);
     const taView = await student(`/api/classes/${classId}`);
     assert.equal(taView.status, 200);
-    assert.equal(taView.data.myRole, 'ta');
+    assert.equal(taView.data.perms.grades, false);
+    assert.equal((await student(`/api/classes/${classId}/submissions`)).status, 200);
     assert.equal((await student(`/api/classes/${classId}/requests`)).status, 200);
-    const sets = await student(`/api/classes/${classId}/assignable-sets`);
-    assert.equal(sets.status, 200);
+    assert.equal((await student(`/api/classes/${classId}/assignable-sets`)).status, 200);
     assert.equal((await student(`/api/classes/${classId}/assignments`, { method: 'POST', body: { title: 'Tuần 1', problemSetId: 'ch01' } })).status, 200);
+    assert.equal((await student(`/api/classes/${classId}/export-gradebook`)).status, 403, 'trợ giảng không xem điểm');
+    assert.equal((await student(`/api/classes/${classId}/export-dossier`)).status, 403, 'trợ giảng không tải hồ sơ có điểm');
     assert.equal((await student(`/api/classes/${classId}`, { method: 'DELETE' })).status, 403);
     assert.equal((await student(`/api/classes/${classId}/students/import`, { method: 'POST', body: { students: [] } })).status, 403);
     assert.equal((await student(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_khac', kind: 'ta' } })).status, 403);
     assert.equal((await student('/api/admin/sets')).status, 403, 'trợ giảng không vào được phần quản trị khác');
-    assert.equal((await other(`/api/classes/${classId}`)).status, 403);
 
-    // Trợ giảng không xin vào làm sinh viên lớp mình phụ trách; sinh viên trong lớp không được giao làm trợ giảng.
-    const code = taView.data.classroom.class_code;
-    assert.equal((await student('/api/classes/join', { method: 'POST', body: { classCode: code } })).status, 400);
-    assert.equal((await owner(`/api/classes/${classId}/co-managers/${ids.sv_a}`, { method: 'DELETE' })).status, 200);
-    assert.equal((await student('/api/classes/join', { method: 'POST', body: { classCode: code } })).status, 200);
-    assert.equal((await owner(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'sv_a', kind: 'ta' } })).status, 400);
+    // Đồng quản trị gỡ được trợ giảng; gỡ đồng quản trị chỉ GV chính.
+    assert.equal((await co(`/api/classes/${classId}/co-managers/${ids.sv_a}`, { method: 'DELETE' })).status, 200);
+    assert.equal((await student(`/api/classes/${classId}`)).status, 403);
 
     // Hạ đồng quản trị xuống Sinh viên thì mất quyền lớp; nâng lại thì có lại.
-    assert.equal((await owner(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_dong', kind: 'co' } })).status, 200);
-    assert.equal((await co(`/api/classes/${classId}`)).status, 200);
     assert.equal((await admin(`/api/admin/users/${ids.gv_dong}`, { method: 'PATCH', body: { role: 'student' } })).status, 200);
     assert.equal((await co(`/api/classes/${classId}`)).status, 403, 'đồng quản trị bị hạ xuống SV mất quyền');
     assert.ok(!(await co('/api/classes')).data.some((c) => c.id === classId));
     assert.equal((await admin(`/api/admin/users/${ids.gv_dong}`, { method: 'PATCH', body: { role: 'teacher' } })).status, 200);
     assert.equal((await co(`/api/classes/${classId}`)).status, 200);
+    assert.equal((await owner(`/api/classes/${classId}/co-managers/${ids.gv_dong}`, { method: 'DELETE' })).status, 200);
+    assert.equal((await co(`/api/classes/${classId}`)).status, 403, 'gỡ xong thì mất quyền');
 
-    // Hạ giảng viên chính xuống Sinh viên cũng mất quyền (Admin vẫn quản lý được lớp).
+    // Hạ giảng viên chính xuống Sinh viên: mất quyền; Admin vẫn xem được.
     assert.equal((await admin(`/api/admin/users/${ids.gv_chinh}`, { method: 'PATCH', body: { role: 'student' } })).status, 200);
     assert.equal((await owner(`/api/classes/${classId}`)).status, 403);
     assert.equal((await admin(`/api/classes/${classId}`)).status, 200);
     assert.equal((await admin(`/api/admin/users/${ids.gv_chinh}`, { method: 'PATCH', body: { role: 'teacher' } })).status, 200);
+    assert.equal((await owner(`/api/classes/${classId}`, { method: 'DELETE' })).status, 200, 'GV chính xóa được lớp');
   });
 
   test('tạo bài trên web, thêm test, kiểm tra lời giải, xuất bản', async () => {

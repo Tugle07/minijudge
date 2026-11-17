@@ -154,6 +154,7 @@ export function openDatabase(file) {
       user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       added_at     INTEGER NOT NULL,
       kind         TEXT NOT NULL DEFAULT 'co',
+      status       TEXT NOT NULL DEFAULT 'active', -- 'pending' = đã mời làm đồng quản trị, chờ người đó đồng ý
       PRIMARY KEY (classroom_id, user_id)
     );
 
@@ -220,19 +221,22 @@ const columnsOf = (db, table) => new Set(db.prepare(`PRAGMA table_info(${table})
 
 /* Thêm cột mới cho database đã tạo từ phiên bản trước (SQLite không có ADD COLUMN IF NOT EXISTS). */
 function migrate(db) {
-  if (!columnsOf(db, 'classroom_teachers').has('kind')) db.exec("ALTER TABLE classroom_teachers ADD COLUMN kind TEXT NOT NULL DEFAULT 'co'");
-  /* class_managers: giảng viên chính + đồng quản trị (toàn quyền). class_staff: thêm cả trợ giảng. */
+  const staffCols = columnsOf(db, 'classroom_teachers');
+  if (!staffCols.has('kind')) db.exec("ALTER TABLE classroom_teachers ADD COLUMN kind TEXT NOT NULL DEFAULT 'co'");
+  if (!staffCols.has('status')) db.exec("ALTER TABLE classroom_teachers ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
+  /* class_managers: giảng viên chính + đồng quản trị đã đồng ý. class_staff: thêm cả trợ giảng.
+   * Lời mời đang chờ (status 'pending') chưa có quyền gì. */
   db.exec(`
     DROP VIEW IF EXISTS class_managers;
     CREATE VIEW class_managers AS
       SELECT id AS classroom_id, teacher_id AS user_id FROM classrooms
       UNION
-      SELECT classroom_id, user_id FROM classroom_teachers WHERE kind = 'co';
+      SELECT classroom_id, user_id FROM classroom_teachers WHERE kind = 'co' AND status = 'active';
     DROP VIEW IF EXISTS class_staff;
     CREATE VIEW class_staff AS
       SELECT classroom_id, user_id FROM class_managers
       UNION
-      SELECT classroom_id, user_id FROM classroom_teachers WHERE kind = 'ta';
+      SELECT classroom_id, user_id FROM classroom_teachers WHERE kind = 'ta' AND status = 'active';
   `);
   const subs = columnsOf(db, 'submissions');
   if (!subs.has('fail_output')) db.exec('ALTER TABLE submissions ADD COLUMN fail_output TEXT');

@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { avatarColor, currentTheme, esc, initials, renderAvatar } from '../ui.js';
 import { SKELETON } from './kit.js';
-import * as classesPage from './classes.js?v=303';
+import * as classesPage from './classes.js?v=304';
 import * as contestsPage from './contests.js';
 import * as coursesPage from './courses.js?v=39';
 import * as dashPage from './dash.js';
