@@ -57,26 +57,6 @@ export async function render(ctx) {
               <div class="hero-stage" aria-hidden="true">
                 <button class="celestial-toggle" id="btnCelestial" type="button" aria-label="Chuyển đổi Ngày / Đêm"></button>
               </div>
-
-              <!-- Thanh Footer Dock hiện đại ở đáy bàn (Khu vực viền đỏ bên dưới) -->
-              <nav class="hero-dock" aria-label="Lối tắt hệ thống">
-                <a href="#/problems" class="hero-dock-item" title="Kho bài tập thuật toán">
-                  <span class="dock-icon">📘</span>
-                  <span class="dock-label">Bài tập</span>
-                </a>
-                <a href="#/classes" class="hero-dock-item" title="Lớp học & Khóa học">
-                  <span class="dock-icon">🏫</span>
-                  <span class="dock-label">Khóa học</span>
-                </a>
-                <a href="#/leaderboard" class="hero-dock-item" title="Bảng xếp hạng cày code">
-                  <span class="dock-icon">🏆</span>
-                  <span class="dock-label">Xếp hạng</span>
-                </a>
-                <button type="button" class="hero-dock-item hero-dock-auth" id="btnDockAuth" title="Đăng nhập hoặc đăng ký">
-                  <span class="dock-icon">⚡</span>
-                  <span class="dock-label">Đăng nhập</span>
-                </button>
-              </nav>
             </div>
           </div>
 
@@ -544,7 +524,7 @@ export async function render(ctx) {
       return;
     }
 
-    const btnStart = e.target.closest('#btnStart, #btnDockAuth');
+    const btnStart = e.target.closest('#btnStart');
     if (btnStart) {
       e.preventDefault();
       e.stopPropagation();

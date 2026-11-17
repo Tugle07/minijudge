@@ -25,9 +25,16 @@ const PRESET_AVATARS = [
   { icon: '🎯', bg: '#dc2626', label: 'Target' },
 ];
 
+function getCoderRank(solvedCount) {
+  if (solvedCount <= 0) return { label: 'Tân thủ C', icon: '🌱', color: '#64748b', bg: '#64748b18' };
+  if (solvedCount < 10) return { label: 'Coder Khởi động', icon: '⚡', color: '#0284c7', bg: '#0284c718' };
+  if (solvedCount < 25) return { label: 'Thợ code chăm chỉ', icon: '💻', color: '#10b981', bg: '#10b98118' };
+  if (solvedCount < 45) return { label: 'Chiến binh thuật toán', icon: '⚔️', color: '#8b5cf6', bg: '#8b5cf618' };
+  return { label: 'Bậc thầy MiniJudge', icon: '👑', color: '#f59e0b', bg: '#f59e0b18' };
+}
+
 function emojiSvgDataUrl(emoji, bg) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${bg}"/><text x="50" y="65" font-size="48" text-anchor="middle" font-family="system-ui,apple color emoji,segoe ui emoji">${emoji}</text></svg>`;
-  /* Base64 (UTF-8) để khớp bộ kiểm tra của máy chủ; trước đây dùng utf8/URL-encode nên bị báo sai định dạng. */
   return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
 }
 
@@ -59,11 +66,10 @@ function resizeImageToDataUrl(file, maxSize = 160) {
   });
 }
 
-/* Bản đồ hoạt động kiểu GitHub: mỗi cột là một tuần (T2 → CN), đậm hơn = nộp nhiều hơn; nhãn tháng ở cột chứa ngày 1. */
 function heatmap(activity, end) {
   const n = activity.length;
   const start = end - (n - 1) * DAY;
-  const offset = (new Date(start).getDay() + 6) % 7; /* T2 = 0 */
+  const offset = (new Date(start).getDay() + 6) % 7;
   const max = Math.max(1, ...activity);
   const cells = Array.from({ length: offset }, () => '<span class="hm-cell empty"></span>');
   const months = new Map();
@@ -132,15 +138,15 @@ function setProgress(sets) {
 function renderClassList(classes) {
   if (!classes || !classes.length) {
     return `
-      <div style="padding:22px 16px;background:var(--bg3);border:1px dashed var(--line2);border-radius:var(--r-md);text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;">
-        <span style="font-size:28px;">🎒</span>
-        <b style="font-size:14px;color:var(--fg2);">Bạn chưa tham gia lớp học nào</b>
-        <span class="faint" style="font-size:12.5px;max-width:440px;">Bấm nút <b>"Nhập mã xin vào lớp"</b> ở trên và điền mã lớp do Thầy/Cô cung cấp để nhận bài tập tuần.</span>
+      <div style="padding:32px 20px;background:var(--bg3);border:1px dashed var(--line2);border-radius:var(--r-md);text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span style="font-size:36px;">🎒</span>
+        <b style="font-size:15px;color:var(--fg);">Bạn chưa tham gia lớp học nào</b>
+        <span class="faint" style="font-size:13px;max-width:440px;">Bấm nút <b>"Nhập mã xin vào lớp"</b> ở trên và điền mã lớp do Giảng viên cung cấp để nhận bài tập tuần.</span>
       </div>
     `;
   }
 
-  return classes.map((c) => {
+  return `<div class="pf-class-grid">${classes.map((c) => {
     const isApproved = c.status === 'approved' || !c.status;
     const badgeHtml = c.is_community
       ? `<span style="padding:3px 10px;border-radius:6px;background:#0284c718;color:#0284c7;border:1px solid #0284c733;font-size:12px;font-weight:700;">🌐 Lớp Cộng Đồng</span>`
@@ -149,26 +155,28 @@ function renderClassList(classes) {
         : `<span style="padding:3px 10px;border-radius:6px;background:#f59e0b18;color:#f59e0b;border:1px solid #f59e0b33;font-size:12px;font-weight:700;">⏳ Chờ duyệt</span>`;
 
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--bg3);border-radius:10px;border:1px solid var(--line);gap:12px;flex-wrap:wrap;">
-        <div style="display:flex;flex-direction:column;gap:3px;min-width:0;">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <b style="font-size:15px;color:var(--fg);">${esc(c.name)}</b>
-            <span class="mono" style="padding:2px 7px;border-radius:5px;background:var(--bg2);font-size:12px;font-weight:700;color:var(--ac);border:1px solid var(--line);">${esc(c.class_code)}</span>
-            ${c.is_community ? '<span style="padding:2px 6px;border-radius:4px;background:#0284c718;color:#0284c7;font-size:11px;font-weight:600">Luyện tập tự do</span>' : ''}
+      <div class="pf-class-card">
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+            <b style="font-size:16px;color:var(--fg);line-height:1.3;">${esc(c.name)}</b>
+            ${badgeHtml}
           </div>
-          <div class="faint" style="font-size:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <span>Giảng viên: <b>${esc(c.teacher_name || c.teacher_username)}</b></span>
-            ${c.semester ? `<span>· Học kỳ: <b>${esc(c.semester)}</b></span>` : ''}
-            <span>· 📚 <b>${c.assignment_count || 0}</b> bài tập</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="mono" style="padding:2px 8px;border-radius:5px;background:var(--bg3);font-size:12px;font-weight:700;color:var(--accent-text);border:1px solid var(--line);">${esc(c.class_code)}</span>
+            ${c.is_community ? '<span style="padding:2px 6px;border-radius:4px;background:#0284c718;color:#0284c7;font-size:11px;font-weight:600">Tự do</span>' : ''}
+          </div>
+          <div class="faint" style="font-size:12.5px;display:flex;flex-direction:column;gap:4px;margin-top:2px;">
+            <div>👨‍🏫 Giảng viên: <b style="color:var(--fg2)">${esc(c.teacher_name || c.teacher_username)}</b></div>
+            ${c.semester ? `<div>🗓️ Học kỳ: <b>${esc(c.semester)}</b></div>` : ''}
+            <div>📚 Bài tập: <b>${c.assignment_count || 0} bài</b></div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;">
-          ${badgeHtml}
-          ${isApproved ? `<a class="btn-primary" href="#/class/${c.id}" style="text-decoration:none;font-size:12.5px;padding:5px 12px;height:auto;display:inline-flex;align-items:center;gap:5px;">Vào lớp học →</a>` : ''}
-        </div>
+        ${isApproved ? `<div style="padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;">
+          <a class="btn-primary" href="#/class/${c.id}" style="text-decoration:none;font-size:13px;padding:6px 16px;height:auto;display:inline-flex;align-items:center;gap:6px;">Vào lớp học →</a>
+        </div>` : ''}
       </div>
     `;
-  }).join('');
+  }).join('')}</div>`;
 }
 
 export async function render(ctx) {
@@ -196,6 +204,7 @@ export async function render(ctx) {
   const isSelf = p.isSelf;
   const fresh = !p.submissions && !p.contests.length;
   const firstSet = p.sets.find((s) => s.count);
+  const rank = getCoderRank(p.solved || 0);
 
   let myClasses = [];
   let googleStatus = { connected: false };
@@ -218,7 +227,7 @@ export async function render(ctx) {
   const googleCard = showGoogleCard
     ? (googleStatus.connected
         ? `
-      <div style="background:color-mix(in oklch, var(--ac) 8%, transparent);border:1px solid color-mix(in oklch, var(--ac) 26%, transparent);border-radius:var(--r-md);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+      <div style="background:color-mix(in oklch, var(--ac) 8%, transparent);border:1px solid color-mix(in oklch, var(--ac) 26%, transparent);border-radius:var(--r-md);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
         <div style="display:flex;align-items:center;gap:14px;min-width:0;flex:1">
           <div style="width:38px;height:38px;border-radius:10px;background:var(--bg3);border:1px solid var(--line2);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,0.15);flex-shrink:0">
             <svg width="26" height="26" viewBox="0 0 48 48">
@@ -249,7 +258,7 @@ export async function render(ctx) {
       </div>
     `
         : `
-      <div style="background:var(--bg3);border:1px dashed var(--line2);border-radius:var(--r-md);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+      <div style="background:var(--bg3);border:1px dashed var(--line2);border-radius:var(--r-md);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
         <div style="display:flex;align-items:center;gap:14px;min-width:0;flex:1">
           <div style="width:38px;height:38px;border-radius:10px;background:var(--bg3);border:1px solid var(--line2);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,0.15);flex-shrink:0">
             <svg width="26" height="26" viewBox="0 0 48 48">
@@ -292,165 +301,290 @@ export async function render(ctx) {
     : '';
 
   ctx.view.innerHTML = `
-    <main class="page" style="max-width:1000px;gap:24px">
+    <main class="page" style="max-width:1040px;gap:24px">
       ${mustChangePwBanner}
-      <!-- Header Hồ sơ -->
-      <div class="pf-head card-box" style="padding:20px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:center;gap:18px;min-width:0;flex:1 1 280px;">
-          <div class="pf-avatar-wrapper" style="position:relative;width:76px;height:76px;flex:none;">
-            <div data-avatar-display style="width:76px;height:76px;cursor:${isSelf ? 'pointer' : 'default'}" title="${isSelf ? 'Bấm để đổi ảnh đại diện' : esc(p.fullName || p.username)}">
-              ${renderAvatar(p.username, p.avatar, 76, p.fullName)}
+
+      <!-- Header Hồ sơ với Cover Banner -->
+      <div class="pf-card-hero">
+        <div class="pf-cover"></div>
+        <div class="pf-hero-body">
+          <div class="pf-identity-col">
+            <div class="pf-avatar-float">
+              <div data-avatar-display style="cursor:${isSelf ? 'pointer' : 'default'}" title="${isSelf ? 'Bấm để đổi ảnh đại diện' : esc(p.fullName || p.username)}">
+                ${renderAvatar(p.username, p.avatar, 86, p.fullName)}
+              </div>
+              ${isSelf ? `<button class="pf-avatar-edit-badge" data-avatar-open title="Đổi ảnh đại diện">📷</button>` : ''}
             </div>
-            ${isSelf ? `<button class="pf-avatar-edit-badge" data-avatar-open title="Đổi ảnh đại diện">📷</button>` : ''}
+
+            <div class="pf-identity-info">
+              <div class="pf-name-row">
+                <h1 class="page-title">${esc(p.fullName || p.username)}</h1>
+                <span class="pf-role-badge ${p.role}">
+                  ${p.role === 'admin' ? 'Admin' : p.role === 'teacher' ? 'Giảng viên' : 'Sinh viên'}
+                </span>
+                <span class="pf-rank-badge" style="color:${rank.color};background:${rank.bg};border-color:${rank.color}40;">
+                  <span>${rank.icon}</span> <span>${rank.label}</span>
+                </span>
+                ${!isSelf ? `<span class="faint" style="font-size:12px;">(Đang soi hồ sơ)</span>` : ''}
+              </div>
+              <div class="pf-meta-row">
+                <span class="mono" style="font-weight:600;color:var(--fg2);">@${esc(p.username)}</span>
+                <span>•</span>
+                <span>Tham gia ${dmy(p.createdAt)}</span>
+              </div>
+            </div>
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:5px;min-width:0;">
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <h1 class="page-title" style="margin:0;font-size:22px;word-break:break-word;">${esc(p.fullName || p.username)}</h1>
-              <span style="padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid ${p.role === 'admin' ? 'var(--wa)' : 'var(--line)'};color:${p.role === 'admin' ? 'var(--wa)' : 'var(--fg2)'};">
-                ${p.role === 'admin' ? 'Admin' : p.role === 'teacher' ? 'Giảng viên' : 'Sinh viên'}
-              </span>
-              ${!isSelf ? `<span class="faint" style="font-size:12.5px;">(Đang soi hồ sơ)</span>` : ''}
+          <div class="pf-hero-actions">
+            <!-- Nút Soi bạn học dạng icon kết bạn -->
+            <button type="button" class="btn btn-soi-ban" data-user-lookup-open title="Soi hồ sơ bạn học">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <line x1="19" y1="8" x2="19" y2="14"></line>
+                <line x1="22" y1="11" x2="16" y2="11"></line>
+              </svg>
+              <span>Soi bạn học</span>
+            </button>
+
+            ${
+              isSelf
+                ? `<button class="btn" data-avatar-open>Đổi ảnh</button>
+                   <button class="btn" data-pw-open>Đổi mật khẩu</button>`
+                : `<button class="btn" data-go="#/profile">← Về hồ sơ của tôi</button>
+                   ${ctx.user?.role === 'admin' ? `<a class="btn" href="/admin.html#/users" target="_blank">Quản lý người dùng ↗</a>` : ''}`
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="pf-nav-tabs" aria-label="Điều hướng hồ sơ">
+        <button type="button" class="pf-tab-btn active" data-tab="overview">
+          <span>📊</span> <span>Tổng quan & Chiến tích</span>
+        </button>
+        ${
+          isSelf
+            ? `<button type="button" class="pf-tab-btn" data-tab="classes">
+                <span>🎒</span> <span>Lớp học phần</span>
+                ${myClasses.length ? `<span class="pf-tab-count">${myClasses.length}</span>` : ''}
+              </button>`
+            : ''
+        }
+        ${
+          !p.isPrivateHidden && !fresh && (p.unsolvedTotal || p.recent?.length)
+            ? `<button type="button" class="pf-tab-btn" data-tab="unsolved">
+                <span>⏳</span> <span>Bài dở & Lịch sử</span>
+                ${p.unsolvedTotal ? `<span class="pf-tab-count">${p.unsolvedTotal}</span>` : ''}
+              </button>`
+            : ''
+        }
+        ${
+          p.contests.length
+            ? `<button type="button" class="pf-tab-btn" data-tab="contests">
+                <span>🏆</span> <span>Cuộc thi</span>
+                <span class="pf-tab-count">${p.contests.length}</span>
+              </button>`
+            : ''
+        }
+      </nav>
+
+      <!-- TAB 1: TỔNG QUAN -->
+      <div class="pf-tab-pane active" data-pane="overview">
+        <!-- Bento Grid 4 Thống kê -->
+        <div class="pf-bento-grid">
+          <div class="pf-bento-card">
+            <div class="pf-bento-icon" style="background:#10b98118;color:#10b981;">🏆</div>
+            <div class="pf-bento-text">
+              <span class="pf-bento-label">Đã giải thành công</span>
+              <b class="pf-bento-val" style="color:#10b981;">${p.solved}</b>
+              <span class="pf-bento-sub">${rank.label}</span>
             </div>
-            <span class="muted" style="font-size:13.5px;">
-              <span class="mono" style="font-weight:500;">${esc(p.username)}</span> · tham gia ${dmy(p.createdAt)}
-            </span>
+          </div>
+
+          <div class="pf-bento-card">
+            <div class="pf-bento-icon" style="background:#f59e0b18;color:#f59e0b;">⏳</div>
+            <div class="pf-bento-text">
+              <span class="pf-bento-label">Đang thử sức (Chưa AC)</span>
+              <b class="pf-bento-val" style="color:#f59e0b;">${Math.max(0, p.tried - p.solved)}</b>
+              <span class="pf-bento-sub">${p.tried} bài đã thử sức</span>
+            </div>
+          </div>
+
+          <div class="pf-bento-card">
+            <div class="pf-bento-icon" style="background:#ef444418;color:#ef4444;">🔥</div>
+            <div class="pf-bento-text">
+              <span class="pf-bento-label">Chuỗi nộp bài</span>
+              <b class="pf-bento-val" style="color:#ef4444;">${p.streak} <small style="font-size:14px;font-weight:normal">ngày</small></b>
+              <span class="pf-bento-sub">Kỷ lục: ${p.longestStreak} ngày</span>
+            </div>
+          </div>
+
+          <div class="pf-bento-card">
+            <div class="pf-bento-icon" style="background:#0284c718;color:#0284c7;">🎯</div>
+            <div class="pf-bento-text">
+              <span class="pf-bento-label">Tỉ lệ AC</span>
+              <b class="pf-bento-val" style="color:#0284c7;">${p.acRate}%</b>
+              <span class="pf-bento-sub">${p.submissions} lần nộp bài</span>
+            </div>
           </div>
         </div>
 
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          ${
-            isSelf
-              ? `<button class="btn" data-avatar-open>Đổi ảnh đại diện</button>
-                 <button class="btn" data-pw-open>Đổi mật khẩu</button>`
-              : `<button class="btn" data-go="#/profile">← Về hồ sơ của tôi</button>
-                 ${ctx.user?.role === 'admin' ? `<a class="btn" href="/admin.html#/users" target="_blank">Quản lý người dùng ↗</a>` : ''}`
-          }
+        <!-- Heatmap Hoạt động 26 tuần -->
+        ${
+          fresh
+            ? `<section class="card-box pf-empty">
+                <b>Chưa có bài nộp nào</b>
+                <span class="muted">${isSelf ? 'Hoạt động, kết quả và các bài đang làm dở sẽ hiện ở đây sau lần nộp đầu tiên.' : 'Thành viên này chưa nộp bài nào trên hệ thống.'}</span>
+                ${isSelf && firstSet ? `<button class="btn-primary" data-go="#/set/${encodeURIComponent(firstSet.id)}">Bắt đầu với ${esc(firstSet.title)}</button>` : ''}
+              </section>`
+            : `<section class="card-box">
+                <div class="pf-box-head"><b>Hoạt động cày code 26 tuần</b><span class="faint">${p.activity.reduce((a, b) => a + b, 0)} bài nộp</span></div>
+                <div class="pf-activity">
+                  ${heatmap(p.activity, p.activityEnd)}
+                  <div class="pf-facts">
+                    <div><b class="num">${p.activeDays}</b><span>ngày có nộp bài</span></div>
+                    <div><b class="num">${p.longestStreak}</b><span>ngày liên tiếp dài nhất</span></div>
+                    <div><b class="num">${p.bestDay ? p.bestDay.count : 0}</b><span>bài nộp nhiều nhất trong ngày${p.bestDay ? ` (${dmy(p.bestDay.at)})` : ''}</span></div>
+                  </div>
+                </div>
+                <div class="faint hm-legend">Ít <span class="hm-cell l0"></span><span class="hm-cell l1"></span><span class="hm-cell l2"></span><span class="hm-cell l3"></span><span class="hm-cell l4"></span> Nhiều</div>
+              </section>`
+        }
+
+        <!-- Hai cột: Phân bổ kết quả & Tiến độ theo khối -->
+        <div class="pf-cols">
+          <div class="pf-col">
+            <section class="card-box">
+              <div class="pf-box-head"><b>Phân bố kết quả luyện tập</b></div>
+              ${verdictBar(p.practiceVerdicts)}
+              ${p.recent?.length ? `<div class="pf-list" style="margin-top:6px">${p.recent.slice(0, 5).map(recentRow).join('')}</div>` : ''}
+            </section>
+          </div>
+          <div class="pf-col">
+            <section class="card-box"><b>Tiến độ theo khối bài tập</b>${setProgress(p.sets)}</section>
+          </div>
         </div>
       </div>
 
-      <!-- Khung tìm kiếm/soi hồ sơ thành viên khác -->
-      <div class="card-box pf-search-box" style="padding:12px 18px;">
-        <form class="pf-search-form" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:0;">
-          <div style="display:flex;align-items:center;gap:8px;color:var(--fg2);font-weight:600;font-size:13.5px;">
-            <span>🔍 Soi hồ sơ thành viên:</span>
-            <span class="faint" style="font-weight:normal;font-size:12.5px;">(Nhập MSSV hoặc tên đăng nhập)</span>
-          </div>
-          <div style="display:flex;gap:8px;flex:1;max-width:380px;">
-            <input class="input" style="height:34px;padding:0 12px;font-size:13px;flex:1;" type="text" name="lookupUser" placeholder="vd. 6751071001 hoặc ttdung..." value="${isOther ? esc(targetUser) : ''}" />
-            <button class="btn" type="submit" style="height:34px;padding:0 14px;font-size:13px;white-space:nowrap;">Xem hồ sơ</button>
-          </div>
-        </form>
-      </div>
-
-      <!-- Thống kê tổng quan -->
-      <div class="profile-stats">
-        <div class="ov-stat"><span>Đã giải</span><b class="num">${p.solved}</b><small>bài</small></div>
-        <div class="ov-stat"><span>Đã thử, chưa AC</span><b class="num">${Math.max(0, p.tried - p.solved)}</b><small>bài</small></div>
-        <div class="ov-stat"><span>Chuỗi nộp bài</span><b class="num">${p.streak}</b><small>ngày</small></div>
-        <div class="ov-stat"><span>Tỉ lệ AC</span><b class="num">${p.acRate}%</b><small>${p.submissions} bài nộp</small></div>
-      </div>
-
-      <!-- Khung Lớp học của tôi -->
+      <!-- TAB 2: LỚP HỌC PHẦN -->
       ${
         isSelf
           ? `
-        <section class="card-box" data-classroom-box style="padding:20px;display:flex;flex-direction:column;gap:16px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <span style="font-size:26px;">🏫</span>
-              <div>
-                <h2 style="margin:0;font-size:17px;font-weight:700;color:var(--fg);">Lớp học thực hành &amp; Bài tập tuần</h2>
-                <div class="faint" style="font-size:12.5px;">Quản lý lớp học phần, bài tập và theo dõi phê duyệt từ Giảng viên</div>
+        <div class="pf-tab-pane" data-pane="classes">
+          <section class="card-box" data-classroom-box>
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <span style="font-size:26px;">🏫</span>
+                <div>
+                  <h2 style="margin:0;font-size:17px;font-weight:700;color:var(--fg);">Lớp học thực hành &amp; Bài tập tuần</h2>
+                  <div class="faint" style="font-size:12.5px;">Quản lý lớp học phần, bài tập và theo dõi phê duyệt từ Giảng viên</div>
+                </div>
               </div>
+              <button class="btn-primary" data-join-class-btn style="font-size:13px;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;">
+                ➕ Nhập mã xin vào lớp
+              </button>
             </div>
-            <button class="btn-primary" data-join-class-btn style="font-size:13px;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;">
-              ➕ Nhập mã xin vào lớp
-            </button>
-          </div>
 
-          ${googleCard}
+            ${googleCard}
 
-          <div data-classroom-list style="display:flex;flex-direction:column;gap:10px;">
-            ${renderClassList(myClasses)}
-          </div>
-        </section>
+            <div data-classroom-list>
+              ${renderClassList(myClasses)}
+            </div>
+          </section>
+        </div>
       `
           : ''
       }
 
-      ${
-        fresh
-          ? `<section class="card-box pf-empty">
-              <b>Chưa có bài nộp nào</b>
-              <span class="muted">${isSelf ? 'Hoạt động, kết quả và các bài đang làm dở sẽ hiện ở đây sau lần nộp đầu tiên.' : 'Thành viên này chưa nộp bài nào trên hệ thống.'}</span>
-              ${isSelf && firstSet ? `<button class="btn-primary" data-go="#/set/${encodeURIComponent(firstSet.id)}">Bắt đầu với ${esc(firstSet.title)}</button>` : ''}
-            </section>`
-          : `<section class="card-box">
-              <div class="pf-box-head"><b>Hoạt động 26 tuần</b><span class="faint">${p.activity.reduce((a, b) => a + b, 0)} bài nộp</span></div>
-              <div class="pf-activity">
-                ${heatmap(p.activity, p.activityEnd)}
-                <div class="pf-facts">
-                  <div><b class="num">${p.activeDays}</b><span>ngày có nộp bài</span></div>
-                  <div><b class="num">${p.longestStreak}</b><span>ngày liên tiếp dài nhất</span></div>
-                  <div><b class="num">${p.bestDay ? p.bestDay.count : 0}</b><span>bài nộp nhiều nhất trong một ngày${p.bestDay ? ` (${dmy(p.bestDay.at)})` : ''}</span></div>
-                </div>
-              </div>
-              <div class="faint hm-legend">Ít <span class="hm-cell l0"></span><span class="hm-cell l1"></span><span class="hm-cell l2"></span><span class="hm-cell l3"></span><span class="hm-cell l4"></span> Nhiều</div>
-            </section>`
-      }
-
-      <div class="pf-cols">
-        <div class="pf-col">
-          ${
-            p.contests.length
-              ? `<section class="card-box">
-                  <div class="pf-box-head"><b>Kết quả cuộc thi</b><span class="faint">${p.contests.length} cuộc thi</span></div>
-                  <div class="pf-list">${p.contests.map(contestRow).join('')}</div>
-                </section>`
-              : ''
-          }
-          <section class="card-box"><b>Tiến độ theo khối</b>${setProgress(p.sets)}</section>
-        </div>
+      <!-- TAB 3: BÀI DỞ & LỊCH SỬ -->
+      <div class="pf-tab-pane" data-pane="unsolved">
         ${
           p.isPrivateHidden
-            ? `<div class="pf-col">
-                <section class="card-box" style="padding:24px 20px;display:flex;flex-direction:column;gap:12px;border:1px dashed var(--line2);background:var(--bg2);">
-                  <div style="display:flex;align-items:center;gap:10px;color:var(--fg2);">
-                    <span style="font-size:22px;">🔒</span>
-                    <b style="font-size:15px;">Thông tin riêng tư của thành viên</b>
-                  </div>
-                  <p class="muted" style="margin:0;font-size:13.5px;line-height:1.6;">
-                    Chi tiết bài đang làm dở và lịch sử nộp lỗi (WA / CE) được bảo mật riêng tư để đảm bảo sự thoải mái trong quá trình học tập của sinh viên.
-                  </p>
-                  <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--fg3);padding-top:4px;border-top:1px solid var(--line);">
-                    <div style="display:flex;justify-content:space-between;"><span>Số bài đã giải:</span><b class="mono" style="color:var(--fg);">${p.solved} bài</b></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Tỉ lệ AC:</span><b class="mono" style="color:var(--ac);">${p.acRate}%</b></div>
-                    <div style="display:flex;justify-content:space-between;"><span>Chuỗi nộp bài:</span><b class="mono" style="color:var(--fg);">${p.streak} ngày liên tiếp</b></div>
-                  </div>
-                </section>
-              </div>`
-            : fresh
-            ? ''
-            : `<div class="pf-col">
-                <section class="card-box">
-                  <div class="pf-box-head">
-                    <b>Bài đang làm dở</b>
-                    <span class="faint">${p.unsolvedTotal ? `${p.unsolvedTotal} bài` : ''} · <span title="Chỉ bạn và Admin mới nhìn thấy">🔒 Riêng tư</span></span>
-                  </div>
-                  ${p.unsolved.length ? `<div class="pf-list">${p.unsolved.map(unsolvedRow).join('')}</div>` : '<span class="faint">Bài nào đã thử cũng đã AC.</span>'}
-                </section>
-                <section class="card-box">
-                  <div class="pf-box-head">
-                    <b>Lần nộp gần đây</b>
-                    <span class="faint">bấm để xem các lần nộp của bài · <span title="Chỉ bạn và Admin mới nhìn thấy">🔒 Riêng tư</span></span>
-                  </div>
-                  ${verdictBar(p.practiceVerdicts)}
-                  ${p.recent.length ? `<div class="pf-list">${p.recent.map(recentRow).join('')}</div>` : '<span class="faint">Chưa có lần nộp nào ở phần luyện tập.</span>'}
-                </section>
-              </div>`
+            ? `<section class="card-box" style="padding:24px 20px;display:flex;flex-direction:column;gap:12px;border:1px dashed var(--line2);background:var(--bg2);">
+                <div style="display:flex;align-items:center;gap:10px;color:var(--fg2);">
+                  <span style="font-size:22px;">🔒</span>
+                  <b style="font-size:15px;">Thông tin riêng tư của thành viên</b>
+                </div>
+                <p class="muted" style="margin:0;font-size:13.5px;line-height:1.6;">
+                  Chi tiết bài đang làm dở và lịch sử nộp lỗi (WA / CE) được bảo mật riêng tư để đảm bảo sự thoải mái trong quá trình học tập của sinh viên.
+                </p>
+                <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--fg3);padding-top:4px;border-top:1px solid var(--line);">
+                  <div style="display:flex;justify-content:space-between;"><span>Số bài đã giải:</span><b class="mono" style="color:var(--fg);">${p.solved} bài</b></div>
+                  <div style="display:flex;justify-content:space-between;"><span>Tỉ lệ AC:</span><b class="mono" style="color:var(--ac);">${p.acRate}%</b></div>
+                  <div style="display:flex;justify-content:space-between;"><span>Chuỗi nộp bài:</span><b class="mono" style="color:var(--fg);">${p.streak} ngày liên tiếp</b></div>
+                </div>
+              </section>`
+            : `
+              <section class="card-box">
+                <div class="pf-box-head">
+                  <b>Bài tập đang làm dở (Chưa AC)</b>
+                  <span class="faint">${p.unsolvedTotal ? `${p.unsolvedTotal} bài` : ''} · <span title="Chỉ bạn và Admin mới nhìn thấy">🔒 Riêng tư</span></span>
+                </div>
+                ${p.unsolved?.length ? `<div class="pf-list">${p.unsolved.map(unsolvedRow).join('')}</div>` : '<span class="faint">Tuyệt vời! Bài nào bạn đã thử cũng đều đã đạt AC.</span>'}
+              </section>
+
+              <section class="card-box">
+                <div class="pf-box-head">
+                  <b>Lịch sử các lần nộp gần đây</b>
+                  <span class="faint">Bấm vào bài để xem lại toàn bộ lịch sử nộp · <span title="Chỉ bạn và Admin mới nhìn thấy">🔒 Riêng tư</span></span>
+                </div>
+                ${p.recent?.length ? `<div class="pf-list">${p.recent.map(recentRow).join('')}</div>` : '<span class="faint">Chưa có lần nộp nào.</span>'}
+              </section>
+            `
         }
       </div>
+
+      <!-- TAB 4: CUỘC THI -->
+      ${
+        p.contests.length
+          ? `
+        <div class="pf-tab-pane" data-pane="contests">
+          <section class="card-box">
+            <div class="pf-box-head"><b>Kết quả các kỳ thi &amp; Cuộc thi</b><span class="faint">${p.contests.length} cuộc thi</span></div>
+            <div class="pf-list">${p.contests.map(contestRow).join('')}</div>
+          </section>
+        </div>`
+          : ''
+      }
+
+      <!-- Dialog Soi Bạn Học / Tìm kiếm thành viên -->
+      <dialog class="pf-dialog" data-user-lookup-dialog style="max-width:440px;width:95vw;padding:24px;border-radius:var(--r-lg);border:1px solid var(--line);background:var(--bg2);color:var(--fg);">
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div style="width:40px;height:40px;border-radius:12px;background:color-mix(in srgb, var(--accent) 15%, var(--bg3));color:var(--accent-text);display:grid;place-items:center;font-size:20px;">
+                👥
+              </div>
+              <div>
+                <b style="font-size:17px;color:var(--fg);">Soi hồ sơ bạn học</b>
+                <div class="faint" style="font-size:12.5px;">Khám phá chiến tích, streak và bài giải của bạn bè</div>
+              </div>
+            </div>
+            <button type="button" class="btn-ghost" data-user-lookup-close style="font-size:18px;line-height:1;padding:4px 8px;">✕</button>
+          </div>
+
+          <form data-user-lookup-form style="display:flex;flex-direction:column;gap:14px;">
+            <label class="field" style="display:flex;flex-direction:column;gap:6px;">
+              <span style="font-size:13px;font-weight:600;color:var(--fg);">Mã sinh viên hoặc Tên đăng nhập:</span>
+              <div style="position:relative;display:flex;align-items:center;">
+                <span style="position:absolute;left:12px;font-size:16px;opacity:0.6;pointer-events:none;">🔍</span>
+                <input class="input" style="height:40px;padding-left:38px;padding-right:12px;font-size:14px;width:100%;border-radius:var(--r-md);" 
+                       type="text" name="lookupUser" placeholder="Ví dụ: 6751071001 hoặc username..." required autocomplete="off" />
+              </div>
+            </label>
+            <div class="faint" style="font-size:12px;line-height:1.5;background:var(--bg3);padding:10px 12px;border-radius:var(--r-sm);border:1px solid var(--line);">
+              💡 <b>Mẹo:</b> Bạn có thể nhập trực tiếp Mã số sinh viên (MSSV) để xem bạn cùng lớp đã cày được bao nhiêu bài tập nhé!
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:10px;border-top:1px solid var(--line);">
+              <button type="button" class="btn" data-user-lookup-close>Hủy</button>
+              <button type="submit" class="btn-primary" style="display:inline-flex;align-items:center;gap:6px;padding:0 18px;height:38px;">
+                <span>Xem hồ sơ</span> <span>🚀</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </dialog>
 
       <!-- Dialog Đổi Avatar -->
       <dialog class="pf-dialog" data-avatar-dialog style="max-width:440px;width:95vw;padding:24px;border-radius:var(--r-lg);border:1px solid var(--line);background:var(--bg2);color:var(--fg);">
@@ -539,18 +673,48 @@ export async function render(ctx) {
       </dialog>
     </main>`;
 
-  // 1. Tìm kiếm/soi hồ sơ thành viên
-  const searchForm = ctx.view.querySelector('.pf-search-form');
-  if (searchForm) {
-    searchForm.addEventListener('submit', (e) => {
+  // 1. Chuyển Tab (Tab Navigation)
+  const tabBtns = ctx.view.querySelectorAll('.pf-tab-btn');
+  const tabPanes = ctx.view.querySelectorAll('.pf-tab-pane');
+  tabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.tab;
+      tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      tabPanes.forEach((p) => p.classList.toggle('active', p.dataset.pane === target));
+    });
+  });
+
+  // 2. Soi bạn học Modal & Form
+  const userLookupDialog = ctx.view.querySelector('[data-user-lookup-dialog]');
+  const userLookupForm = ctx.view.querySelector('[data-user-lookup-form]');
+  const userLookupInput = userLookupForm?.querySelector('[name="lookupUser"]');
+
+  ctx.view.querySelectorAll('[data-user-lookup-open]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (userLookupForm) userLookupForm.reset();
+      userLookupDialog?.showModal();
+      setTimeout(() => userLookupInput?.focus(), 50);
+    });
+  });
+
+  ctx.view.querySelectorAll('[data-user-lookup-close]').forEach((btn) => {
+    btn.addEventListener('click', () => userLookupDialog?.close());
+  });
+  userLookupDialog?.addEventListener('click', (e) => {
+    if (e.target === userLookupDialog) userLookupDialog.close();
+  });
+
+  if (userLookupForm) {
+    userLookupForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const val = (searchForm.querySelector('[name="lookupUser"]').value || '').trim();
+      const val = (userLookupInput?.value || '').trim();
       if (!val) return;
+      userLookupDialog?.close();
       location.hash = `#/profile/${encodeURIComponent(val)}`;
     });
   }
 
-  // 2. Avatar Dialog & Update
+  // 3. Avatar Dialog & Update
   if (isSelf) {
     const avatarDialog = ctx.view.querySelector('[data-avatar-dialog]');
     const previewBox = ctx.view.querySelector('[data-preview-avatar]');
@@ -616,7 +780,7 @@ export async function render(ctx) {
       try {
         await api('/api/me/avatar', { method: 'PUT', body: { avatar: tempAvatar } });
         p.avatar = tempAvatar;
-        ctx.view.querySelector('[data-avatar-display]').innerHTML = renderAvatar(p.username, tempAvatar, 76, p.fullName);
+        ctx.view.querySelector('[data-avatar-display]').innerHTML = renderAvatar(p.username, tempAvatar, 86, p.fullName);
         window.updateUserAvatar?.(tempAvatar);
         avatarDialog.close();
         toast('Đã cập nhật ảnh đại diện thành công!');
@@ -626,7 +790,7 @@ export async function render(ctx) {
     });
   }
 
-  // 3. Password Dialog
+  // 4. Password Dialog
   if (isSelf) {
     const dialog = ctx.view.querySelector('[data-pw-dialog]');
     const form = ctx.view.querySelector('[data-pw]');
@@ -658,7 +822,7 @@ export async function render(ctx) {
     });
   }
 
-  // 4. Classroom Dialog & Joining
+  // 5. Classroom Dialog & Joining
   if (isSelf) {
     const joinDialog = ctx.view.querySelector('[data-join-dialog]');
     const joinForm = ctx.view.querySelector('[data-join-form]');
@@ -700,7 +864,7 @@ export async function render(ctx) {
       }
     });
 
-    // 5. Google Classroom Connect / Disconnect for Student
+    // 6. Google Classroom Connect / Disconnect for Student
     ctx.view.querySelector('[data-connect-google-student]')?.addEventListener('click', async () => {
       try {
         const { url } = await api('/api/classroom/auth-url');
