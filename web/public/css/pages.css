@@ -10,17 +10,18 @@
   color: #ffffff;
 }
 
-/* Lớp phủ mờ cinematic khi mở form login */
+/* Lớp phủ mờ cinematic khi mở form login: xung quanh mờ trong suốt thấy nền góc làm việc */
 .auth::before {
   content: ''; position: fixed; inset: 0;
-  backdrop-filter: blur(28px) saturate(160%) brightness(0.6);
-  -webkit-backdrop-filter: blur(28px) saturate(160%) brightness(0.6);
-  background: rgba(3, 7, 18, 0.75);
+  backdrop-filter: blur(16px) saturate(140%) brightness(0.7);
+  -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(0.7);
+  background: rgba(3, 7, 18, 0.45);
   opacity: 0; pointer-events: none; z-index: 15;
   transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .auth[data-mode="auth"]::before {
   opacity: 1; pointer-events: auto;
+  cursor: pointer;
 }
 
 .auth-topbar {
@@ -82,6 +83,12 @@
   pointer-events: none;
 }
 
+.auth[data-mode="auth"] .hero-container {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: none;
+}
+
 /* HERO CANVAS: Luôn khóa cứng tỷ lệ chuẩn 16:9 của bức tranh (Bất biến trên mọi thiết bị) */
 .hero-canvas {
   position: relative;
@@ -105,18 +112,18 @@
 }
 
 [data-theme="light"] .hero-canvas {
-  background-image: url('../img/hero-bg-day.jpg?v=120');
+  background-image: url('../img/hero-bg-day.jpg?v=125');
 }
 
 [data-theme="dark"] .hero-canvas {
-  background-image: url('../img/hero-bg-night.jpg?v=120');
+  background-image: url('../img/hero-bg-night.jpg?v=125');
 }
 
 /* Clickable Sun & Moon Celestial Toggle (Tọa độ chuẩn xác tại Mặt trời / Mặt trăng ngoài cửa sổ) */
 .celestial-toggle {
   position: absolute;
-  left: 5.31%;
-  top: 11.98%;
+  left: 5.38%;
+  top: 12.05%;
   transform: translate(-50%, -50%);
   width: clamp(34px, 6.2cqh, 56px);
   height: clamp(34px, 6.2cqh, 56px);
@@ -562,7 +569,7 @@
 }
 .auth-box .alert b { color: #f87171; }
 
-.auth-box .form { display: flex; flex-direction: column; gap: 22px; margin-top: 16px; }
+.auth-box .form { display: flex; flex-direction: column; gap: 20px; margin-top: 14px; }
 
 /* Form Control & Input Group: Floating Label Outlined Input Effect */
 .auth-box .input-group,
@@ -574,67 +581,119 @@
 }
 
 .auth-box .input {
-  border: solid 1.5px #9e9e9e;
-  border-radius: 1rem;
-  background: rgba(6, 10, 18, 0.4);
-  padding: 1rem;
-  font-size: 1rem;
-  color: #f5f5f5;
-  outline: none;
   width: 100%;
+  height: 50px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: rgba(8, 14, 26, 0.6);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  font-size: 14.5px;
+  color: #f8fafc;
+  outline: none;
   box-sizing: border-box;
   font-family: inherit;
-  transition: border 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  color-scheme: dark;
+  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s ease;
+}
+
+/* Keyframes phát hiện trình duyệt Autofill ngay lập tức */
+@keyframes onAutoFillStart { from { opacity: 1; } to { opacity: 1; } }
+@keyframes onAutoFillCancel { from { opacity: 1; } to { opacity: 1; } }
+
+/* Triệt tiêu màu trắng mặc định của trình duyệt khi Autofill / Điền thông tin đã lưu */
+.auth-box .input:-webkit-autofill,
+.auth-box .input:-webkit-autofill:hover,
+.auth-box .input:-webkit-autofill:focus,
+.auth-box .input:-webkit-autofill:active,
+.auth-box .input:autofill {
+  -webkit-box-shadow: 0 0 0 1000px #0b1325 inset !important;
+  box-shadow: 0 0 0 1000px #0b1325 inset !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  color: #f8fafc !important;
+  caret-color: #f8fafc !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 14px !important;
+  font-family: inherit !important;
+  font-size: 14.5px !important;
+  animation-name: onAutoFillStart;
+  transition: background-color 50000s ease-in-out 0s;
+}
+
+.auth-box .input:not(:-webkit-autofill) {
+  animation-name: onAutoFillCancel;
+}
+
+.auth-box .input:-webkit-autofill:focus,
+.auth-box .input:autofill:focus {
+  border-color: #38bdf8 !important;
+  -webkit-box-shadow: 0 0 0 1000px #0c162e inset, 0 0 0 3px rgba(56, 189, 248, 0.25) !important;
+  box-shadow: 0 0 0 1000px #0c162e inset, 0 0 0 3px rgba(56, 189, 248, 0.25) !important;
 }
 
 .auth-box .form-control[data-field="pw"] .input,
 .auth-box .form-control[data-field="pw2"] .input {
-  padding-right: 3.6rem;
+  padding-right: 50px;
 }
 
 .auth-box .user-label,
 .auth-box .form-control label {
   position: absolute;
-  top: 50%;
-  left: 15px;
-  color: #e8e8e8;
+  top: 25px;
+  left: 16px;
+  color: #94a3b8;
   pointer-events: none;
   transform: translateY(-50%);
   transform-origin: left center;
-  transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  font-size: 1rem;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  font-size: 14px;
+  font-weight: 400;
   line-height: 1;
   user-select: none;
   z-index: 2;
   white-space: nowrap;
+  padding: 0 4px;
+  background: transparent;
 }
 
-.auth-box .input:focus,
-.auth-box .input:valid:not(:placeholder-shown),
-.auth-box .input:not(:placeholder-shown) {
+.auth-box .input:focus {
   outline: none;
-  border: 1.5px solid #1a73e8;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25), 0 0 16px rgba(56, 189, 248, 0.2);
+  background: rgba(10, 16, 30, 0.85);
 }
 
-.auth-box .input:focus ~ label,
-.auth-box .input:valid:not(:placeholder-shown) ~ label,
-.auth-box .input:not(:placeholder-shown) ~ label,
+/* Floating Label: Khi focus, khi có ký tự HOẶC khi trình duyệt tự động điền (Autofill) */
 .auth-box .input:focus ~ .user-label,
-.auth-box .input:valid:not(:placeholder-shown) ~ .user-label,
-.auth-box .input:not(:placeholder-shown) ~ .user-label {
+.auth-box .input:not(:placeholder-shown) ~ .user-label,
+.auth-box .input:-webkit-autofill ~ .user-label,
+.auth-box .input:autofill ~ .user-label,
+.auth-box .user-label.floated {
   top: 0;
-  transform: translateY(-50%) scale(0.8);
-  background-color: #0d121e;
-  padding: 0 .3em;
-  color: #2196f3;
+  transform: translateY(-50%) scale(0.85);
+  background: #0d121e;
+  padding: 0 6px;
+  color: #38bdf8;
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+/* Khi không focus nhưng đã có ký tự hoặc autofill: giữ trên viền, màu trung tính */
+.auth-box .input:not(:focus):not(:placeholder-shown) ~ .user-label,
+.auth-box .input:not(:focus):-webkit-autofill ~ .user-label,
+.auth-box .input:not(:focus):autofill ~ .user-label {
+  top: 0;
+  transform: translateY(-50%) scale(0.85);
+  background: #0d121e;
+  color: #94a3b8;
+  font-weight: 500;
   border-radius: 4px;
 }
 
 .auth-box .input.err {
-  border: 1.5px solid #ef4444 !important;
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25) !important;
 }
 
-.auth-box .input.err ~ label,
 .auth-box .input.err ~ .user-label {
   color: #f87171 !important;
 }
@@ -646,9 +705,10 @@
 .auth-box .form-control .pw-toggle {
   position: absolute;
   right: 12px;
-  top: 13px;
-  height: 30px;
-  padding: 0 10px;
+  top: 25px;
+  transform: translateY(-50%);
+  height: 28px;
+  padding: 0 8px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -656,6 +716,9 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: color 0.15s;
+  z-index: 3;
+}
   transition: color 0.15s;
   z-index: 3;
 }

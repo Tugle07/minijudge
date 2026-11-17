@@ -29,7 +29,7 @@ export async function render(ctx) {
       <div class="auth" data-mode="${state.viewMode}">
         <main class="auth-center" id="authCenter">
           <!-- MÀN HÌNH 1: BỨC TRANH GIỚI THIỆU TOÀN MÀN HÌNH (HERO POSTER SHOWCASE) -->
-          <div class="hero-container ${isHero ? '' : 'hidden-state'}" id="hero">
+          <div class="hero-container" id="hero">
             <div class="hero-canvas">
               <div class="hero-content">
                 <!-- Brand Display Title: Mini in white, Judge in electric cyan -->
@@ -84,7 +84,7 @@ export async function render(ctx) {
 
             <form class="form" novalidate>
               <div class="input-group form-control" data-field="user">
-                <input class="input ${state.errors.user && isLogin ? 'err' : ''}" name="user" value="${esc(state.form.user)}" required placeholder=" " autocomplete="username" ${!isHero ? 'autofocus' : ''} />
+                <input class="input ${state.errors.user && isLogin ? 'err' : ''}" name="user" value="${esc(state.form.user)}" required placeholder=" " autocomplete="username" />
                 <label class="user-label">Tên đăng nhập</label>
                 <div class="field-rules user-rules">
                   <span class="rule-chip" data-rule="len"><span class="rule-icon">•</span> 3–24 ký tự</span>
@@ -240,34 +240,40 @@ export async function render(ctx) {
     }
   }
 
+  function checkAutofill() {
+    const authBox = ctx.view.querySelector('.auth-box');
+    if (!authBox) return;
+    authBox.querySelectorAll('.input').forEach((inp) => {
+      const label = inp.closest('.form-control')?.querySelector('.user-label');
+      if (!label) return;
+      if (inp.value && inp.value.trim().length > 0) {
+        label.classList.add('floated');
+      } else if (!inp.matches(':focus')) {
+        label.classList.remove('floated');
+      }
+    });
+  }
+
   function expandAuth() {
     state.viewMode = 'auth';
     const authWrapper = ctx.view.querySelector('.auth');
     if (authWrapper) authWrapper.dataset.mode = 'auth';
-    const hero = ctx.view.querySelector('.hero-container');
     const authBox = ctx.view.querySelector('.auth-box');
-    if (hero) hero.classList.add('hidden-state');
-    setTimeout(() => {
-      if (authBox) {
-        authBox.classList.remove('hidden-state');
-        const inp = authBox.querySelector('input[name="user"]');
-        if (inp) inp.focus();
-      }
-    }, 150);
+    if (authBox) {
+      authBox.classList.remove('hidden-state');
+      setTimeout(checkAutofill, 50);
+      setTimeout(checkAutofill, 250);
+    }
   }
 
   function collapseAuth() {
     if (state.viewMode !== 'auth') return;
     const authWrapper = ctx.view.querySelector('.auth');
     if (authWrapper) authWrapper.dataset.mode = 'hero';
-    const hero = ctx.view.querySelector('.hero-container');
     const authBox = ctx.view.querySelector('.auth-box');
     if (!authBox || authBox.classList.contains('hidden-state')) return;
     state.viewMode = 'hero';
     authBox.classList.add('hidden-state');
-    setTimeout(() => {
-      if (hero) hero.classList.remove('hidden-state');
-    }, 150);
   }
 
   function setTab(nextTab) {
@@ -425,6 +431,14 @@ export async function render(ctx) {
   const onInput = (e) => {
     if (!e.target.name) return;
     state.form[e.target.name] = e.target.value;
+    const label = e.target.closest('.form-control')?.querySelector('.user-label');
+    if (label) {
+      if (e.target.value && e.target.value.length > 0) {
+        label.classList.add('floated');
+      } else if (!e.target.matches(':focus')) {
+        label.classList.remove('floated');
+      }
+    }
     if (state.errors[e.target.name]) {
       delete state.errors[e.target.name];
       e.target.classList.remove('err');
@@ -458,6 +472,12 @@ export async function render(ctx) {
   };
 
   const onFocusOut = (e) => {
+    if (e.target.classList?.contains('input')) {
+      const label = e.target.closest('.form-control')?.querySelector('.user-label');
+      if (label && (!e.target.value || e.target.value.length === 0)) {
+        label.classList.remove('floated');
+      }
+    }
     if (!e.target.name || state.tab !== 'register') return;
     const ctrl = e.target.closest('.form-control');
     if (!ctrl) return;
@@ -467,6 +487,18 @@ export async function render(ctx) {
         ctrl.classList.remove('show-rules');
       }
     }, 120);
+  };
+
+  const onAnimationStart = (e) => {
+    if (e.animationName === 'onAutoFillStart') {
+      const label = e.target.closest('.form-control')?.querySelector('.user-label');
+      if (label) label.classList.add('floated');
+    } else if (e.animationName === 'onAutoFillCancel') {
+      if (!e.target.value) {
+        const label = e.target.closest('.form-control')?.querySelector('.user-label');
+        if (label) label.classList.remove('floated');
+      }
+    }
   };
 
   let mouseDownTarget = null;
@@ -531,6 +563,7 @@ export async function render(ctx) {
   ctx.view.addEventListener('input', onInput);
   ctx.view.addEventListener('focusin', onFocusIn);
   ctx.view.addEventListener('focusout', onFocusOut);
+  ctx.view.addEventListener('animationstart', onAnimationStart);
   ctx.view.addEventListener('click', onClick);
   ctx.view.addEventListener('submit', onSubmit);
   window.addEventListener('mousedown', onMouseDown);
@@ -541,6 +574,7 @@ export async function render(ctx) {
     ctx.view.removeEventListener('input', onInput);
     ctx.view.removeEventListener('focusin', onFocusIn);
     ctx.view.removeEventListener('focusout', onFocusOut);
+    ctx.view.removeEventListener('animationstart', onAnimationStart);
     ctx.view.removeEventListener('click', onClick);
     ctx.view.removeEventListener('submit', onSubmit);
     window.removeEventListener('mousedown', onMouseDown);
