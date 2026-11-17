@@ -297,7 +297,7 @@ function normalizeSet(s, i) {
 export function createCatalog({ db, repoDir, customDir }) {
   const catalog = { problems: [], problemMap: new Map(), sets: [], setMap: new Map(), repoDir, customDir };
   const listSets = db.prepare('SELECT data FROM problem_sets ORDER BY position, id');
-  const listMeta = db.prepare('SELECT id, status, visibility, allow_users, tags, solution, subtasks, is_library FROM problem_meta');
+  const listMeta = db.prepare('SELECT id, status, visibility, allow_users, tags, solution, subtasks, is_library, created_by FROM problem_meta');
 
   /* Khối mới thêm vào sets.json (qua git) được nạp vào DB đúng một lần; khối Admin đã xóa không bị nạp lại. */
   const seed = JSON.parse(readIfExists(path.join(repoDir, 'sets.json')) || '[]');
@@ -340,6 +340,7 @@ export function createCatalog({ db, repoDir, customDir }) {
         visibility,
         allowUsers,
         isLibrary: m?.is_library === 1,
+        createdBy: m?.created_by ?? null,
         tags: m?.tags ?? '',
         solution: m?.solution ?? '',
         subtasks: custom || p.fileSubtasks || defaultSubtasks(p.tests),

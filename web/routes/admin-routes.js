@@ -158,6 +158,9 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
   });
 
   r.put('/sets-order', (req, res) => {
+    if (req.user?.role !== 'admin') {
+      return res.status(403).json({ error: 'Chỉ Admin mới có quyền sắp xếp thứ tự khối bài hệ thống' });
+    }
     const order = Array.isArray(req.body?.order) ? req.body.order : [];
     const sets = rawSets();
     sets.sort((a, b) => (order.indexOf(a.id) + 1 || 1e9) - (order.indexOf(b.id) + 1 || 1e9));
