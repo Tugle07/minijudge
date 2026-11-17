@@ -123,6 +123,24 @@ export function catalogRoutes({ db, catalog, stats, auth, settings }) {
     const mine = stats.myProblemStatus(req.user.id);
     const { classSize, solved } = stats.classStats();
 
+    const friendSolvedMap = new Map();
+    if (db && req.user?.id) {
+      const friendRows = db.prepare(`
+        SELECT s.problem_id, COUNT(DISTINCT s.user_id) AS cnt
+        FROM submissions s
+        JOIN (
+          SELECT addressee_id AS friend_id FROM friendships WHERE requester_id = ? AND status = 'accepted'
+          UNION
+          SELECT requester_id AS friend_id FROM friendships WHERE addressee_id = ? AND status = 'accepted'
+        ) f ON f.friend_id = s.user_id
+        WHERE s.verdict = 'AC' AND s.contest_id IS NULL
+        GROUP BY s.problem_id
+      `).all(req.user.id, req.user.id);
+      for (const row of friendRows) {
+        friendSolvedMap.set(row.problem_id, Number(row.cnt) || 0);
+      }
+    }
+
     const accessibleProblems = catalog.problems.filter((p) => catalog.canAccessProblem(p, req.user, coursesMeta));
 
     const list = accessibleProblems.map((p) => {
@@ -151,6 +169,7 @@ export function catalogRoutes({ db, catalog, stats, auth, settings }) {
       const tags = [...new Set(rawTags.map((t) => String(t).trim()).filter(Boolean))];
 
       const n = solved.get(p.id) || 0;
+      const friendSolvedCount = friendSolvedMap.get(p.id) || 0;
       return {
         id: p.id,
         title: p.title,
@@ -163,6 +182,8 @@ export function catalogRoutes({ db, catalog, stats, auth, settings }) {
         acRate: classSize ? Math.round((n / classSize) * 100) : 0,
         my: mine.get(p.id) || '',
         isLibrary: Boolean(p.isLibrary),
+        friendSolved: friendSolvedCount > 0,
+        friendSolvedCount,
       };
     });
 

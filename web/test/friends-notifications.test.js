@@ -359,4 +359,268 @@ describe('Friends & Notifications API', () => {
     assert.equal(bFriendsAfter.data.outgoing.length, 0);
     assert.equal((await userA('/api/notifications')).data.unreadCount, 0);
   });
+
+  test('9. GET /api/problems annotates friendSolved and friendSolvedCount for accepted friends practice AC only', async () => {
+    // Unfriend sv_gamma so sv_alpha starts with zero accepted friends (even though sv_gamma solved P01)
+    assert.equal((await userA(`/api/friends/${ids.sv_gamma}`, { method: 'DELETE' })).status, 200);
+
+    // Publish course_meta community access so fixture sets (ch01->P01, ch07->P02, ch08->P03/P13) are visible to students
+    const db = new DatabaseSync(path.join(dataDir, 'minijudge.db'));
+    try {
+      const courseMeta = JSON.stringify({
+        'Kỹ Thuật Lập Trình - [ C ]': { isCommunity: true, visibility: 'public' },
+      });
+      db.prepare("INSERT INTO settings (key, value) VALUES ('course_meta', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(courseMeta);
+
+      // Seed sv_beta: AC practice on P01, AC inside a contest on P02, and WA practice on P03
+      const now = Date.now();
+      db.prepare(
+        `INSERT INTO submissions (user_id, problem_id, source, verdict, time_ms, memory_kb, tests_passed, test_count, lang, created_at)
+         VALUES (?, 'P01', 'int main(){return 0;}', 'AC', 10, 1024, 1, 1, 'c', ?)`,
+      ).run(ids.sv_beta, now);
+      db.prepare(
+        `INSERT INTO submissions (user_id, problem_id, source, verdict, time_ms, memory_kb, tests_passed, test_count, lang, contest_id, created_at)
+         VALUES (?, 'P02', 'int main(){return 0;}', 'AC', 10, 1024, 1, 1, 'c', 999, ?)`,
+      ).run(ids.sv_beta, now);
+      db.prepare(
+        `INSERT INTO submissions (user_id, problem_id, source, verdict, time_ms, memory_kb, tests_passed, test_count, lang, created_at)
+         VALUES (?, 'P03', 'int main(){return 0;}', 'WA', 10, 1024, 0, 1, 'c', ?)`,
+      ).run(ids.sv_beta, now);
+    } finally {
+      db.close();
+    }
+
+    // Before becoming friends, sv_alpha sees friendSolved === false on P01
+    const beforeFriends = await userA('/api/problems');
+    assert.equal(beforeFriends.status, 200);
+    const p01Before = beforeFriends.data.problems.find((p) => p.id === 'P01');
+    assert.ok(p01Before, 'P01 must be accessible in GET /api/problems');
+    assert.strictEqual(p01Before.friendSolved, false);
+    assert.strictEqual(p01Before.friendSolvedCount, 0);
+
+    // Pending friend request must NOT count as accepted friend
+    const reqBA = await userB('/api/friends/request', { method: 'POST', body: { targetUserId: ids.sv_alpha } });
+    assert.equal(reqBA.status, 201);
+    const pendingView = await userA('/api/problems');
+    const p01Pending = pendingView.data.problems.find((p) => p.id === 'P01');
+    assert.strictEqual(p01Pending.friendSolved, false);
+    assert.strictEqual(p01Pending.friendSolvedCount, 0);
+
+    // Accept B -> A now sees P01 friendSolved === true and friendSolvedCount >= 1
+    assert.equal((await userA(`/api/friends/${reqBA.data.friendshipId}/accept`, { method: 'POST' })).status, 200);
+    const afterAccept = await userA('/api/problems');
+    assert.equal(afterAccept.status, 200);
+    const p01After = afterAccept.data.problems.find((p) => p.id === 'P01');
+    assert.strictEqual(p01After.friendSolved, true);
+    assert.ok(p01After.friendSolvedCount >= 1);
+    assert.strictEqual(p01After.friendSolvedCount, 1);
+
+    // Contest AC (P02) and non-AC practice (P03) must NOT mark friendSolved
+    const p02After = afterAccept.data.problems.find((p) => p.id === 'P02');
+    const p03After = afterAccept.data.problems.find((p) => p.id === 'P03');
+    assert.strictEqual(p02After.friendSolved, false);
+    assert.strictEqual(p02After.friendSolvedCount, 0);
+    assert.strictEqual(p03After.friendSolved, false);
+    assert.strictEqual(p03After.friendSolvedCount, 0);
+
+    // Preserve existing fields on returned problem objects
+    for (const key of ['id', 'title', 'difficulty', 'tags', 'courses', 'setTitles', 'setId', 'solved', 'acRate', 'my', 'isLibrary']) {
+      assert.equal(Object.hasOwn(p01After, key), true, `Missing existing field ${key}`);
+    }
+
+    // Re-adding sv_gamma (who also solved P01 AC in test 8) bumps friendSolvedCount to 2
+    const reqAC = await userA('/api/friends/request', { method: 'POST', body: { targetUserId: ids.sv_gamma } });
+    assert.equal(reqAC.status, 201);
+    assert.equal((await userC(`/api/friends/${reqAC.data.friendshipId}/accept`, { method: 'POST' })).status, 200);
+    const twoFriends = await userA('/api/problems');
+    const p01Two = twoFriends.data.problems.find((p) => p.id === 'P01');
+    assert.strictEqual(p01Two.friendSolved, true);
+    assert.strictEqual(p01Two.friendSolvedCount, 2);
+  });
+});
+
+describe('Problemset Pure Filter Helpers & Static Checks', () => {
+  test('parseProblemFilters & serializeProblemFilters work without DOM and round-trip cleanly', async () => {
+    assert.equal(typeof globalThis.window, 'undefined');
+    assert.equal(typeof globalThis.document, 'undefined');
+
+    const { parseProblemFilters, serializeProblemFilters } = await import('../public/js/views/problems.js');
+    assert.equal(typeof parseProblemFilters, 'function');
+    assert.equal(typeof serializeProblemFilters, 'function');
+
+    const sampleHash = '#/problems?scope=friends&tags=Mang,Chuoi&diff=2&sort=acRate:desc&hide=1&page=2';
+    const parsed = parseProblemFilters(sampleHash);
+    assert.equal(parsed.scope, 'friends');
+    assert.deepEqual(parsed.tags, ['Mang', 'Chuoi']);
+    assert.equal(parsed.difficulty, 'Trung bình');
+    assert.deepEqual(parsed.sort, { key: 'acRate', dir: 'desc' });
+    assert.equal(parsed.hideSolved, true);
+    assert.equal(parsed.page, 2);
+    assert.equal(parsed.pageSize, 30);
+    assert.equal(parsed.query, '');
+    assert.equal(parsed.course, '');
+    assert.equal(parsed.status, '');
+
+    // Round-trip back through serializeProblemFilters -> parseProblemFilters
+    const serialized = serializeProblemFilters(parsed);
+    assert.ok(serialized.startsWith('#/problems?'));
+    assert.deepEqual(parseProblemFilters(serialized), parsed);
+
+    // Default state serializes cleanly to '#/problems' and parses back to defaults
+    const defaults = parseProblemFilters('#/problems');
+    assert.equal(defaults.scope, 'all');
+    assert.deepEqual(defaults.tags, []);
+    assert.equal(defaults.difficulty, '');
+    assert.deepEqual(defaults.sort, { key: 'id', dir: 'asc' });
+    assert.equal(defaults.hideSolved, false);
+    assert.equal(defaults.page, 1);
+    assert.equal(defaults.pageSize, 30);
+    assert.equal(serializeProblemFilters(defaults), '#/problems');
+
+    // Invalid params sanitize safely; Vietnamese query/tags/course & pageSize round-trip
+    const invalid = parseProblemFilters('#/problems?scope=bogus&sort=evil:up&page=-3&pageSize=999');
+    assert.equal(invalid.scope, 'all');
+    assert.deepEqual(invalid.sort, { key: 'id', dir: 'asc' });
+    assert.equal(invalid.page, 1);
+    assert.equal(invalid.pageSize, 30);
+
+    const richState = {
+      scope: 'enrolled',
+      query: 'tổng hai số',
+      course: 'Kỹ Thuật Lập Trình - [ C ]',
+      difficulty: 'Khó',
+      status: 'tried',
+      tags: ['Mảng 1 chiều', 'Chuỗi'],
+      hideSolved: true,
+      sort: { key: 'solved', dir: 'desc' },
+      page: 3,
+      pageSize: 50,
+    };
+    assert.deepEqual(parseProblemFilters(serializeProblemFilters(richState)), richState);
+  });
+
+  test('filterAndSortProblems handles multi-tag intersection, 4 scopes, and % AC sorting', async () => {
+    const { filterAndSortProblems } = await import('../public/js/views/problems.js');
+    const sample = [
+      { id: 'P01', title: 'Tổng', difficulty: 'Dễ', tags: ['Mang', 'CoBan'], courses: ['KTLT'], setTitles: ['Ch01'], setId: 'ch01', solved: 10, acRate: 50, my: 'ac', isLibrary: false, friendSolved: true, friendSolvedCount: 2 },
+      { id: 'P02', title: 'Xâu', difficulty: 'Trung bình', tags: ['Mang', 'Chuoi'], courses: ['Thư viện đề'], setTitles: [], setId: null, solved: 30, acRate: 90, my: '', isLibrary: true, friendSolved: false, friendSolvedCount: 0 },
+      { id: 'P03', title: 'Sắp xếp', difficulty: 'Khó', tags: ['Mang', 'Chuoi', 'Sort'], courses: ['KTLT', 'Thư viện đề'], setTitles: ['Ch02'], setId: 'ch02', solved: 5, acRate: 25, my: 'tried', isLibrary: true, friendSolved: true, friendSolvedCount: 1 },
+    ];
+
+    // Multi-tag intersection: ['Mang', 'Chuoi'] matches P02 & P03 (not P01)
+    const multi = filterAndSortProblems(sample, { tags: ['Mang', 'Chuoi'], sort: { key: 'acRate', dir: 'desc' } });
+    assert.deepEqual(multi.map((p) => p.id), ['P02', 'P03']);
+
+    // Scope: enrolled -> P01, P03 (P02 has no set/course)
+    assert.deepEqual(filterAndSortProblems(sample, { scope: 'enrolled' }).map((p) => p.id), ['P01', 'P03']);
+    // Scope: library -> P02, P03
+    assert.deepEqual(filterAndSortProblems(sample, { scope: 'library' }).map((p) => p.id), ['P02', 'P03']);
+    // Scope: friends -> P01, P03
+    assert.deepEqual(filterAndSortProblems(sample, { scope: 'friends' }).map((p) => p.id), ['P01', 'P03']);
+
+    // Hide solved + status=tried
+    assert.deepEqual(filterAndSortProblems(sample, { hideSolved: true }).map((p) => p.id), ['P02', 'P03']);
+    assert.deepEqual(filterAndSortProblems(sample, { status: 'tried' }).map((p) => p.id), ['P03']);
+    assert.deepEqual(filterAndSortProblems(sample, { status: 'idle' }).map((p) => p.id), ['P02']);
+  });
+
+  test('render resets stale filters on account switch (ownerUsername) and renders 0/0 without 352 fallback', async () => {
+    const { render } = await import('../public/js/views/problems.js');
+    const origWindow = globalThis.window;
+    const origDoc = globalThis.document;
+    const origLoc = globalThis.location;
+    const origHist = globalThis.history;
+    const origFetch = globalThis.fetch;
+
+    const listeners = [];
+    const replacedHashes = [];
+    globalThis.window = {
+      addEventListener: (ev, fn) => listeners.push({ ev, fn }),
+      removeEventListener: (ev, fn) => {
+        const idx = listeners.findIndex((x) => x.ev === ev && x.fn === fn);
+        if (idx >= 0) listeners.splice(idx, 1);
+      },
+      scrollTo: () => {},
+    };
+    globalThis.document = { activeElement: null };
+    globalThis.location = { hash: '#/problems?scope=friends&tags=Mang' };
+    globalThis.history = {
+      replaceState: (_s, _t, url) => {
+        replacedHashes.push(url);
+        globalThis.location.hash = url;
+      },
+    };
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ problems: [], totalCount: 0, classSize: 0 }),
+    });
+
+    const fakeRoot = {
+      innerHTML: '',
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      getBoundingClientRect: () => ({ top: 0 }),
+    };
+
+    try {
+      // Mount as User A with scoped filter query
+      const cleanupA = await render({
+        view: fakeRoot,
+        user: { username: 'user_alpha' },
+        query: new URLSearchParams('scope=friends&tags=Mang'),
+      });
+      assert.ok(fakeRoot.innerHTML.includes('(0)'), 'Empty list must show (0) instead of hardcoded 352');
+      assert.ok(fakeRoot.innerHTML.includes('0/0'), 'Empty list must show 0/0 stats');
+      assert.equal(fakeRoot.innerHTML.includes('352'), false);
+      assert.ok(fakeRoot.innerHTML.includes('Bạn bè đã giải'));
+      assert.ok(fakeRoot.innerHTML.includes('Lớp &amp; Khóa học của tôi'));
+      assert.ok(fakeRoot.innerHTML.includes('Thư viện đề 🏛️'));
+      assert.ok(fakeRoot.innerHTML.includes('🎲 Gợi ý 1 bài'));
+      assert.ok(fakeRoot.innerHTML.includes('Đang lọc:'));
+      assert.ok(fakeRoot.innerHTML.includes('Xóa bộ lọc'));
+      cleanupA();
+
+      // Switch to User B with clean '#/problems' (empty query) -> stale User A filters MUST reset
+      globalThis.location.hash = '#/problems';
+      const cleanupB = await render({
+        view: fakeRoot,
+        user: { username: 'user_beta' },
+        query: new URLSearchParams(''),
+      });
+      assert.equal(globalThis.location.hash, '#/problems');
+      assert.equal(fakeRoot.innerHTML.includes('Đang lọc:'), false, 'Account switch must clear active filters from previous user');
+      cleanupB();
+      assert.equal(listeners.length, 0, 'Cleanup must remove keydown listeners');
+    } finally {
+      globalThis.window = origWindow;
+      globalThis.document = origDoc;
+      globalThis.location = origLoc;
+      globalThis.history = origHist;
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  test('Neo-Brutalist CSS tokens, mobile % AC + solve link, and cache-busters are properly configured', () => {
+    const problemsJs = fs.readFileSync(path.join(WEB, 'public/js/views/problems.js'), 'utf8');
+    const pagesCss = fs.readFileSync(path.join(WEB, 'public/css/pages.css'), 'utf8');
+    const mainJs = fs.readFileSync(path.join(WEB, 'public/js/main.js'), 'utf8');
+    const indexHtml = fs.readFileSync(path.join(WEB, 'public/index.html'), 'utf8');
+
+    assert.equal(problemsJs.includes('352'), false, 'Must not hardcode 352 in problems.js');
+    const probsetStart = pagesCss.indexOf('/* ---------- Kho bài tập');
+    const probsetEnd = pagesCss.indexOf('/* ---------- Đăng nhập:', probsetStart);
+    assert.ok(probsetStart >= 0 && probsetEnd > probsetStart);
+    const probsetCss = pagesCss.slice(probsetStart, probsetEnd);
+    assert.ok(probsetCss.includes('--ink'));
+    assert.ok(probsetCss.includes('--hard'));
+    assert.ok(probsetCss.includes('Bricolage Grotesque'));
+    assert.doesNotMatch(probsetCss, /#[0-9a-fA-F]{3,8}\b/, 'No hardcoded hex colors in .probset* styles');
+    assert.match(probsetCss, /@media\s*\(max-width:\s*640px\)[\s\S]*td:nth-child\(6\)\s*\{[^}]*grid-area:\s*ac/);
+    assert.match(probsetCss, /@media\s*\(max-width:\s*640px\)[\s\S]*td:nth-child\(7\)\s*\{[^}]*grid-area:\s*act/);
+
+    assert.ok(mainJs.includes('./views/problems.js?v=311'));
+    assert.ok(indexHtml.includes('css/pages.css?v=316'));
+    assert.ok(indexHtml.includes('js/main.js?v=314'));
+  });
 });
