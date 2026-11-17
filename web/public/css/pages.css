@@ -719,9 +719,6 @@
   transition: color 0.15s;
   z-index: 3;
 }
-  transition: color 0.15s;
-  z-index: 3;
-}
 .auth-box .form-control .pw-toggle:hover {
   color: #38bdf8;
 }
@@ -1642,3 +1639,33 @@
 @media(max-width:800px){.probset{padding:28px 16px 40px}.probset-header{display:block}.probset-stats{flex-wrap:wrap;gap:5px 16px;margin-top:16px}.probset-toolbar{display:grid;grid-template-columns:1fr 1fr}.probset-search{grid-column:1/-1}.probset-check{margin-left:0}.probset-pagination{flex-wrap:wrap}.probset-pagination>span{order:3;width:100%}}
 /* Điện thoại: mỗi bài là một thẻ gọn (mã + độ khó trên, tên + thẻ dưới) thay vì bảng phải cuộn ngang. */
 @media(max-width:640px){.probset-table{min-width:0}.probset-table thead{display:none}.probset-table tbody tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"st id diff" "st title title";column-gap:8px;row-gap:2px;padding:12px 4px;border-top:1px solid var(--line)}.probset-table tbody td{height:auto;padding:0;border:0}.probset-table tbody td:nth-child(1){grid-area:st;padding-top:1px}.probset-table tbody td:nth-child(2){grid-area:id}.probset-table tbody td:nth-child(3){grid-area:title}.probset-table tbody td:nth-child(4){grid-area:diff}.probset-table tbody td:nth-child(5),.probset-table tbody td:nth-child(6){display:none}.probset-table tbody td.probset-empty{grid-column:1/-1;height:120px!important;display:grid;place-items:center}.probset-title{font-size:14px}}
+
+/* ---------- Đăng nhập: chuyển cảnh mở/đóng form ----------
+   Ảnh bìa vẫn hiện sau thẻ đăng nhập, phóng to nhẹ và mờ vừa phải; chữ/nút của bìa ẩn đi.
+   Để chuyển cảnh mượt (đặt cuối file để thắng các luật .auth-box/.hero-* phía trên):
+   - lớp phủ chỉ đổi opacity, không đổi blur giữa hai trạng thái (trước đây lúc đóng bị lóe tối);
+   - bìa không bao giờ bị ẩn (trước đây lúc đóng bìa tắt rồi bật lại sau 150 ms);
+   - làm mờ bằng filter ngay trên ảnh, rẻ hơn backdrop-filter phủ lên ảnh đang phóng to. */
+.auth::before {
+  background: rgba(3, 7, 18, 0.22);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.auth .hero-container.hidden-state {
+  opacity: 1; visibility: visible; transform: none; pointer-events: none;
+}
+.auth .hero-content, .auth .hero-canvas-footer {
+  transition: opacity 0.35s ease 0.1s, visibility 0.35s ease 0.1s;
+}
+.auth[data-mode="auth"] .hero-content,
+.auth[data-mode="auth"] .hero-canvas-footer {
+  opacity: 0; visibility: hidden; transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+.auth .hero-canvas {
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, filter;
+}
+.auth[data-mode="auth"] .hero-canvas { transform: scale(1.12); filter: blur(6px) saturate(115%); }
+.auth .auth-box { transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1); will-change: opacity, transform; }
+@media (prefers-reduced-motion: reduce) { .auth[data-mode="auth"] .hero-canvas { transform: none; } }
