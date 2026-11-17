@@ -660,7 +660,7 @@ function bindEvents(root) {
   });
 }
 
-export async function render(ctx) {
+export function render(ctx) {
   const root = getRoot(ctx);
   let disposed = false;
 
@@ -680,21 +680,8 @@ export async function render(ctx) {
     Object.assign(state, parseProblemFilters(rawQuery));
   }
 
-  async function loadProblems() {
-    root.innerHTML = `<div class="probset-loading">${SPINNER || '<span class="spinner"></span>'}<span>Đang tải bài tập…</span></div>`;
-    try {
-      const payload = await api('/api/problems');
-      if (disposed) return;
-      state.all = Array.isArray(payload?.problems) ? payload.problems : [];
-      renderView(root);
-    } catch (error) {
-      if (disposed) return;
-      root.innerHTML = `<div class="probset-error"><strong>Không thể tải kho bài tập.</strong><span>${esc(error?.message || 'Vui lòng thử lại sau.')}</span><button type="button" data-retry>Thử lại</button></div>`;
-      root.querySelector('[data-retry]')?.addEventListener('click', () => loadProblems());
-    }
-  }
-
   const onDocKeyDown = (e) => {
+    if (disposed) return;
     const tag = document.activeElement?.tagName;
     if (
       e.key === '/' &&
@@ -709,9 +696,36 @@ export async function render(ctx) {
       root.querySelector('[data-search]')?.focus();
     }
   };
-  window.addEventListener('keydown', onDocKeyDown);
 
-  await loadProblems();
+  async function loadProblems() {
+    if (disposed) return;
+    root.innerHTML = `<div class="probset-loading">${SPINNER || '<span class="spinner"></span>'}<span>Đang tải bài tập…</span></div>`;
+    try {
+      const payload = await api('/api/problems');
+      if (disposed) return;
+      state.all = Array.isArray(payload?.problems) ? payload.problems : [];
+      renderView(root);
+    } catch (error) {
+      if (disposed) return;
+      if (error?.status === 401) {
+        go('#/login');
+        return;
+      }
+      if (error?.status === 423 && error?.data?.contestId) {
+        go(`#/contest/${error.data.contestId}`);
+        return;
+      }
+      root.innerHTML = `<div class="probset-error"><strong>Không thể tải kho bài tập.</strong><span>${esc(error?.message || 'Vui lòng thử lại sau.')}</span><button type="button" data-retry>Thử lại</button></div>`;
+      root.querySelector('[data-retry]')?.addEventListener('click', () => {
+        if (!disposed) loadProblems();
+      });
+    }
+  }
+
+  if (!disposed) {
+    window.addEventListener('keydown', onDocKeyDown);
+    loadProblems();
+  }
 
   return () => {
     disposed = true;

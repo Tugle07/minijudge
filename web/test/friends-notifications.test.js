@@ -564,12 +564,15 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
     };
 
     try {
-      // Mount as User A with scoped filter query
-      const cleanupA = await render({
+      // Mount as User A with scoped filter query (cleanup returns synchronously before fetch settles)
+      const cleanupA = render({
         view: fakeRoot,
         user: { username: 'user_alpha' },
         query: new URLSearchParams('scope=friends&tags=Mang'),
       });
+      assert.equal(typeof cleanupA, 'function');
+      await new Promise((r) => setTimeout(r, 0));
+
       assert.ok(fakeRoot.innerHTML.includes('(0)'), 'Empty list must show (0) instead of hardcoded 352');
       assert.ok(fakeRoot.innerHTML.includes('0/0'), 'Empty list must show 0/0 stats');
       assert.equal(fakeRoot.innerHTML.includes('352'), false);
@@ -583,11 +586,13 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
 
       // Switch to User B with clean '#/problems' (empty query) -> stale User A filters MUST reset
       globalThis.location.hash = '#/problems';
-      const cleanupB = await render({
+      const cleanupB = render({
         view: fakeRoot,
         user: { username: 'user_beta' },
         query: new URLSearchParams(''),
       });
+      await new Promise((r) => setTimeout(r, 0));
+
       assert.equal(globalThis.location.hash, '#/problems');
       assert.equal(fakeRoot.innerHTML.includes('Đang lọc:'), false, 'Account switch must clear active filters from previous user');
       cleanupB();
@@ -601,7 +606,97 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
     }
   });
 
-  test('Neo-Brutalist CSS tokens, mobile % AC + solve link, and cache-busters are properly configured', () => {
+  test('immediate cleanup before pending /api/problems resolves aborts stale render and removes keydown listener', async () => {
+    const { render } = await import('../public/js/views/problems.js');
+    const origWindow = globalThis.window;
+    const origDoc = globalThis.document;
+    const origLoc = globalThis.location;
+    const origHist = globalThis.history;
+    const origFetch = globalThis.fetch;
+
+    const listeners = [];
+    const replacedHashes = [];
+    let resolveFetch;
+    let rejectFetch;
+
+    globalThis.window = {
+      addEventListener: (ev, fn) => listeners.push({ ev, fn }),
+      removeEventListener: (ev, fn) => {
+        const idx = listeners.findIndex((x) => x.ev === ev && x.fn === fn);
+        if (idx >= 0) listeners.splice(idx, 1);
+      },
+      scrollTo: () => {},
+    };
+    globalThis.document = { activeElement: null };
+    globalThis.location = { hash: '#/problems' };
+    globalThis.history = {
+      replaceState: (_s, _t, url) => {
+        replacedHashes.push(url);
+      },
+    };
+    globalThis.fetch = () =>
+      new Promise((resolve, reject) => {
+        resolveFetch = resolve;
+        rejectFetch = reject;
+      });
+
+    const fakeRoot = {
+      innerHTML: '',
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      getBoundingClientRect: () => ({ top: 0 }),
+    };
+
+    try {
+      // Case 1: Late resolve after synchronous unmount must NOT overwrite navigated view
+      const cleanup1 = render({ view: fakeRoot, user: { username: 'user_alpha' }, query: new URLSearchParams('') });
+      assert.equal(typeof cleanup1, 'function', 'render() must return cleanup synchronously');
+      assert.ok(fakeRoot.innerHTML.includes('probset-loading'));
+      assert.equal(listeners.length, 1);
+
+      // Navigate away mid-flight
+      cleanup1();
+      assert.equal(listeners.length, 0, 'Cleanup must immediately remove keydown listener');
+      fakeRoot.innerHTML = '<main class="home">Navigated Away</main>';
+      globalThis.location.hash = '#/home';
+
+      resolveFetch({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          problems: [{ id: 'P01', title: 'Stale', difficulty: 'Dễ', tags: [], courses: [], setTitles: [], setId: null, solved: 0, acRate: 0, my: '', isLibrary: false, friendSolved: false, friendSolvedCount: 0 }],
+        }),
+      });
+      await new Promise((r) => setTimeout(r, 10));
+
+      assert.equal(fakeRoot.innerHTML, '<main class="home">Navigated Away</main>');
+      assert.equal(replacedHashes.length, 0);
+      assert.equal(listeners.length, 0);
+
+      // Case 2: Late rejection after synchronous unmount must NOT render .probset-error
+      globalThis.location.hash = '#/problems';
+      const cleanup2 = render({ view: fakeRoot, user: { username: 'user_alpha' }, query: new URLSearchParams('') });
+      assert.equal(listeners.length, 1);
+      cleanup2();
+      assert.equal(listeners.length, 0);
+      fakeRoot.innerHTML = '<main class="profile">Profile View</main>';
+      globalThis.location.hash = '#/profile';
+
+      rejectFetch(new Error('network aborted'));
+      await new Promise((r) => setTimeout(r, 10));
+
+      assert.equal(fakeRoot.innerHTML, '<main class="profile">Profile View</main>');
+      assert.equal(listeners.length, 0);
+    } finally {
+      globalThis.window = origWindow;
+      globalThis.document = origDoc;
+      globalThis.location = origLoc;
+      globalThis.history = origHist;
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  test('Neo-Brutalist CSS tokens, mobile select grid bounds, mobile % AC + solve link, and cache-busters are properly configured', () => {
     const problemsJs = fs.readFileSync(path.join(WEB, 'public/js/views/problems.js'), 'utf8');
     const pagesCss = fs.readFileSync(path.join(WEB, 'public/css/pages.css'), 'utf8');
     const mainJs = fs.readFileSync(path.join(WEB, 'public/js/main.js'), 'utf8');
@@ -616,11 +711,21 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
     assert.ok(probsetCss.includes('--hard'));
     assert.ok(probsetCss.includes('Bricolage Grotesque'));
     assert.doesNotMatch(probsetCss, /#[0-9a-fA-F]{3,8}\b/, 'No hardcoded hex colors in .probset* styles');
+
+    // Mobile <=800px toolbar grid bounds prevent long <option> strings from overflowing 360px-412px screens
+    const mobile800Match = probsetCss.match(/@media\s*\(max-width:\s*800px\)\s*\{([\s\S]*?)@media\s*\(max-width:\s*640px\)/);
+    assert.ok(mobile800Match, 'Missing @media (max-width: 800px) block');
+    const mobile800 = mobile800Match[1];
+    assert.match(mobile800, /\.probset-toolbar\s*\{[^}]*display:\s*grid/);
+    assert.match(mobile800, /\.probset-select\s*\{[^}]*min-width:\s*0/);
+    assert.match(mobile800, /\.probset-select\s+select\s*\{[^}]*width:\s*100%[^}]*max-width:\s*100%[^}]*min-width:\s*0/);
+    assert.match(mobile800, /\.probset-check\s*\{[^}]*min-width:\s*0/);
+
     assert.match(probsetCss, /@media\s*\(max-width:\s*640px\)[\s\S]*td:nth-child\(6\)\s*\{[^}]*grid-area:\s*ac/);
     assert.match(probsetCss, /@media\s*\(max-width:\s*640px\)[\s\S]*td:nth-child\(7\)\s*\{[^}]*grid-area:\s*act/);
 
-    assert.ok(mainJs.includes('./views/problems.js?v=311'));
-    assert.ok(indexHtml.includes('css/pages.css?v=316'));
-    assert.ok(indexHtml.includes('js/main.js?v=314'));
+    assert.ok(mainJs.includes('./views/problems.js?v=312'));
+    assert.ok(indexHtml.includes('css/pages.css?v=317'));
+    assert.ok(indexHtml.includes('js/main.js?v=315'));
   });
 });
