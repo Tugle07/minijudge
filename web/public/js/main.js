@@ -5,9 +5,9 @@ import * as authView from './views/auth.js?v=96';
 import * as contestView from './views/contest.js?v=36';
 import * as contestsView from './views/contests.js?v=38';
 import * as homeView from './views/home.js?v=39';
-import * as problemsView from './views/problems.js?v=36';
+import * as problemsView from './views/problems.js?v=37';
 import * as problemView from './views/problem.js?v=36';
-import * as profileView from './views/profile.js?v=40';
+import * as profileView from './views/profile.js?v=41';
 import * as courseView from './views/course.js?v=36';
 import * as setView from './views/set.js?v=36';
 import * as classView from './views/class.js?v=36';
@@ -37,6 +37,17 @@ const NAV = [
   ['problems', 'Bài tập'],
   ['contests', 'Cuộc thi'],
 ];
+
+/* Thanh điều hướng dưới đáy cho điện thoại: trên màn hẹp menu chính bị ẩn, trước đây phải mở menu tài khoản mới thấy. */
+const TAB_ICONS = {
+  home: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14z"/>',
+  problems: '<path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13.5 5-3 14"/>',
+  contests: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4"/><path d="M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4"/><path d="M8 20h8"/>',
+  profile: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/>',
+};
+const TABS = [...NAV, ['profile', 'Tôi']];
+const tabIcon = (k) =>
+  `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICONS[k]}</svg>`;
 
 const app = { user: null, cleanup: null };
 
@@ -107,7 +118,8 @@ function renderTopbar(active) {
         <button role="menuitem" data-act="profile">Hồ sơ</button>
         <button role="menuitem" class="danger" data-act="logout">Đăng xuất</button>
       </div>
-    </div>`;
+    </div>
+    <nav class="tabbar" aria-label="Điều hướng chính">${TABS.map(([k, label]) => `<button class="${k === active ? 'on' : ''}" data-go="#/${k}"${k === active ? ' aria-current="page"' : ''}>${tabIcon(k)}<span>${label}</span></button>`).join('')}</nav>`;
   topbar.hidden = false;
 }
 
@@ -182,6 +194,8 @@ async function router() {
   window.scrollTo(0, 0);
   if (route.nav) renderTopbar(route.nav);
   else topbar.hidden = true;
+  /* Trang làm bài có thanh nút riêng ở đáy màn hình nên không hiện thanh điều hướng. */
+  document.body.classList.toggle('has-tabbar', Boolean(route.nav) && page !== 'problem');
   document.title = `${page === 'problem' && arg ? decodeURIComponent(arg) : route.title} · MiniJudge`;
 
   try {
@@ -212,9 +226,15 @@ api('/api/me')
   .finally(router);
 
 let gclassPromptChecked = false;
+/* "Để sau" ở hộp mời liên kết Classroom được nhớ 1 ngày; trước đây F5 là hộp hiện lại. */
+const GCLASS_SNOOZE_MS = 24 * 60 * 60 * 1000;
+const gclassSnoozeKey = () => `mj_gclass_snooze_${app.user?.username || ''}`;
 async function checkStudentClassroomPrompt() {
   if (gclassPromptChecked) return;
   if (!app.user || app.user.role !== 'student') return;
+  try {
+    if (Number(localStorage.getItem(gclassSnoozeKey())) > Date.now()) return;
+  } catch {}
 
   try {
     const status = await api('/api/classroom/status');
@@ -288,6 +308,9 @@ async function checkStudentClassroomPrompt() {
     dlg.querySelector('[data-prompt-connect]')?.focus();
 
     const dismiss = () => {
+      try {
+        localStorage.setItem(gclassSnoozeKey(), String(Date.now() + GCLASS_SNOOZE_MS));
+      } catch {}
       dlg.close();
       dlg.remove();
     };
@@ -303,8 +326,9 @@ async function checkStudentClassroomPrompt() {
       }
     });
 
-    dlg.addEventListener('cancel', () => {
-      dlg.remove();
+    dlg.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      dismiss();
     });
 
     dlg.addEventListener('click', (e) => {
