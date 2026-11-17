@@ -8,6 +8,7 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
   const r = Router();
   const isBootstrapAdmin = (name) => adminUsers.has(name.toLowerCase());
   const countTaClasses = db.prepare("SELECT COUNT(*) AS n FROM classroom_teachers WHERE user_id = ? AND kind = 'ta' AND status = 'active'");
+  const countUnreadNotifications = db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL');
   const serializeUser = (user) => ({
     username: user.username,
     fullName: user.full_name || '',
@@ -16,6 +17,7 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
     mustChangePw: Boolean(user.must_change_pw),
     /* Số lớp đang trợ giảng — sinh viên trợ giảng được vào trang Quản lý lớp. */
     taClasses: user.role === 'student' ? countTaClasses.get(user.id).n : 0,
+    unreadNotifications: countUnreadNotifications.get(user.id).n,
   });
 
   r.get('/config', (_req, res) => {
@@ -52,7 +54,7 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
       .prepare('INSERT INTO users (username, pass_hash, salt, role, created_at) VALUES (?, ?, ?, ?, ?)')
       .run(username, hash, salt, role, Date.now());
     auth.startSession(res, Number(lastInsertRowid));
-    res.status(201).json({ username, fullName: '', role, avatar: '' });
+    res.status(201).json({ username, fullName: '', role, avatar: '', mustChangePw: false, taClasses: 0, unreadNotifications: 0 });
   });
 
   r.post('/login', authLimit, (req, res) => {

@@ -212,6 +212,32 @@ export function openDatabase(file) {
       google_coursework_title TEXT NOT NULL,
       created_at              INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS friendships (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      requester_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      addressee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status       TEXT NOT NULL CHECK(status IN ('pending','accepted')),
+      created_at   INTEGER NOT NULL,
+      updated_at   INTEGER NOT NULL,
+      UNIQUE(requester_id, addressee_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_friendships_addressee ON friendships(addressee_id, status);
+    CREATE INDEX IF NOT EXISTS idx_friendships_requester ON friendships(requester_id, status);
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type       TEXT NOT NULL,
+      actor_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      ref_id     TEXT,
+      title      TEXT NOT NULL,
+      body       TEXT,
+      link_hash  TEXT,
+      read_at    INTEGER,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON notifications(user_id, read_at, created_at DESC);
   `);
   migrate(db);
   return db;

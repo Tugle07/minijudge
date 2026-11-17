@@ -26,6 +26,7 @@ import { profileRoutes } from './routes/profile-routes.js';
 import { submissionRoutes } from './routes/submission-routes.js';
 import { createGoogleClassroomService } from './lib/google-classroom.js';
 import { createClassroomRouter } from './routes/classroom-routes.js';
+import { createFriendRouter } from './routes/friend-routes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -200,6 +201,7 @@ app.use('/api', catalogRoutes({ db, catalog, stats, auth, settings }));
 app.use('/api', contestRoutes({ db, catalog, contests, auth, queue, settings, submitLimit }));
 app.use('/api', submissionRoutes({ db, catalog, stats, auth, queue, judge, settings, submitLimit, runLimit, checkLimit }));
 app.use('/api', profileRoutes({ db, catalog, stats, contests, auth, authLimit }));
+app.use('/api', createFriendRouter(db, auth));
 app.use('/api/admin', adminRoutes({ db, catalog, auth, queue, judge, settings, adminStats }));
 app.use('/api/admin', adminContestRoutes({ db, catalog, contests, auth }));
 app.use('/api/admin', adminProblemRoutes({ db, catalog, auth, judge, store, adminStats }));
