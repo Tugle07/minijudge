@@ -652,7 +652,7 @@ export async function render(ctx) {
         <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)">
           <div style="flex:1;min-width:0">
             <div style="font-weight:600;font-size:14px">${esc(m.full_name || m.username)}</div>
-            <div class="faint" style="font-size:12.5px"><span class="mono">@${esc(m.username)}</span>${m.last_seen ? ` · vào ${fmtAgo(m.last_seen)}` : ''}</div>
+            <div class="faint" style="font-size:12.5px"><span class="mono">@${esc(m.username)}</span>${m.last_seen ? ` · ${fmtAgo(m.last_seen)}` : ''}</div>
           </div>
           ${m.is_owner
             ? '<span style="padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid var(--ac);color:var(--ac)">Giảng viên chính</span>'
