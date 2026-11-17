@@ -81,10 +81,10 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     }
   });
 
-  // 1.5. Khởi tạo đăng nhập Google
+  // 1.5. Khởi tạo đăng nhập Google (chỉ xin quyền cơ bản openid, email, profile để tránh bị Google chặn xác minh)
   router.get('/auth/google/login', (req, res) => {
     try {
-      res.redirect(classroomService.getAuthUrl(setOAuthState(res, 'login'), callbackUri(req)));
+      res.redirect(classroomService.getAuthUrl(setOAuthState(res, 'login'), callbackUri(req), ['openid', 'email', 'profile']));
     } catch (err) {
       errorPage(res, 'Lỗi kết nối Google:', err);
     }

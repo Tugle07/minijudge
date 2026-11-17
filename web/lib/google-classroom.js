@@ -28,14 +28,15 @@ export function createGoogleClassroomService(db) {
     return config;
   }
 
-  function getAuthUrl(state = '', redirectUri = '') {
+  function getAuthUrl(state = '', redirectUri = '', scopes = null) {
     const c = getClient();
     const uri = redirectUri || c.redirect_uris[0];
+    const s = scopes || c.scopes || [];
     const params = new URLSearchParams({
       client_id: c.client_id,
       redirect_uri: uri,
       response_type: 'code',
-      scope: (c.scopes || []).join(' '),
+      scope: s.join(' '),
       access_type: 'offline',
       prompt: 'consent',
       state: state || 'minijudge-classroom'

@@ -695,6 +695,9 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
   });
 
   r.put('/settings', (req, res) => {
+    if (req.user?.role !== 'admin') {
+      return res.status(403).json({ error: 'Chỉ Quản trị viên mới có quyền cập nhật cài đặt hệ thống' });
+    }
     settings.update(req.body ?? {});
     res.json({
       registerCode: settings.registerCode,
