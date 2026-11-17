@@ -22,3 +22,5 @@ bang-diem-*.csv
 docs/Tai_Khoan/
 scratch/
 problems-28tech/
+.worktrees/
+.superpowers/
