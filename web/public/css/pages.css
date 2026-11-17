@@ -89,19 +89,17 @@
   pointer-events: none;
 }
 
-/* HERO CANVAS: Luôn khóa cứng tỷ lệ chuẩn 16:9 của bức tranh (Bất biến trên mọi thiết bị) */
+/* HERO CANVAS: Tràn viền toàn màn hình (Full-bleed Immersive) trên mọi độ phân giải */
 .hero-canvas {
   position: relative;
-  width: min(100vw, calc(100dvh * 16 / 9));
-  height: min(100dvh, calc(100vw * 9 / 16));
-  aspect-ratio: 16 / 9;
+  width: 100vw;
+  height: 100dvh;
   max-width: 100vw;
   max-height: 100dvh;
   background-image: url('../img/hero-bg-night.jpg?v=300');
-  background-size: 100% 100%;
+  background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
-  box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -109,6 +107,7 @@
   z-index: 6;
   container-type: size;
   transition: background-image 0.4s ease;
+  overflow: hidden;
 }
 
 [data-theme="light"] .hero-canvas {
@@ -119,15 +118,122 @@
   background-image: url('../img/hero-bg-night.jpg?v=300');
 }
 
+/* HERO STAGE: Tỷ lệ 16:9 đồng bộ hoàn hảo với background-size: cover để căn tọa độ các điểm chạm trên tranh */
+.hero-stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100vw, calc(100dvh * 16 / 9));
+  height: max(100dvh, calc(100vw * 9 / 16));
+  pointer-events: none;
+  z-index: 7;
+}
+
 /* Clickable Sun & Moon Celestial Toggle (Tọa độ chuẩn xác tại Mặt trời / Mặt trăng ngoài cửa sổ) */
 .celestial-toggle {
   position: absolute;
   left: 5.38%;
   top: 12.05%;
   transform: translate(-50%, -50%);
-  width: clamp(34px, 6.2cqh, 56px);
-  height: clamp(34px, 6.2cqh, 56px);
+  width: clamp(34px, 5.5vh, 56px);
+  height: clamp(34px, 5.5vh, 56px);
   border-radius: 50%;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  z-index: 25;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* HERO DOCK: Thanh công cụ kính mờ ở đáy màn hình */
+.hero-dock {
+  position: absolute;
+  bottom: clamp(16px, 3vh, 32px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(10, 17, 33, 0.72);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.6), 0 0 24px rgba(56, 189, 248, 0.15);
+  border-radius: 9999px;
+  z-index: 20;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.hero-dock:hover {
+  border-color: rgba(56, 189, 248, 0.4);
+  box-shadow: 0 14px 40px -4px rgba(0, 0, 0, 0.75), 0 0 35px rgba(56, 189, 248, 0.3);
+}
+
+.hero-dock-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  color: #e2e8f0;
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 500;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+}
+
+.hero-dock-item:hover {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  transform: translateY(-2px);
+}
+
+.hero-dock-item .dock-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.hero-dock-item.hero-dock-auth {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(56, 189, 248, 0.35));
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #38bdf8;
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+.hero-dock-item.hero-dock-auth:hover {
+  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.6);
+  border-color: transparent;
+}
+
+@media (max-width: 640px) {
+  .hero-dock {
+    gap: 4px;
+    padding: 5px 8px;
+    bottom: 12px;
+  }
+  .hero-dock-item {
+    padding: 6px 10px;
+    font-size: 12.5px;
+    gap: 5px;
+  }
+}
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -1711,126 +1817,9 @@
   .auth-box .swap-in { animation: none; }
 }
 
-/* ---------- Ô nhập: viền có khe thật cho nhãn nổi (kiểu "notched outline") ----------
-   Thay cho cách cũ (phủ dải màu lên viền, lộ thành mảng tối vì không trùng được nền phía sau).
-   Viền được vẽ bởi <fieldset class="notch">; <legend> ẩn chữ nhưng giữ đúng bề rộng nhãn để tạo khe
-   trong suốt thật. Khe mở dần khi nhãn bay lên; khi chọn ô viền phát sáng (drop-shadow ôm theo viền,
-   tự hở đúng khe). Ô nhập không còn viền riêng. */
+/* Ô nhập & Nhãn nổi chuẩn */
 .auth-box .form-control { position: relative; }
-.auth-box .input,
-.auth-box .input:focus,
-.auth-box .input.err,
-.auth-box .input:-webkit-autofill,
-.auth-box .input:-webkit-autofill:hover,
-.auth-box .input:-webkit-autofill:focus,
-.auth-box .input:-webkit-autofill:active,
-.auth-box .input:autofill {
-  border-color: transparent !important;
-  background-clip: padding-box;
-}
-.auth-box .input:focus { box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.10) !important; }
-.auth-box .input.err { box-shadow: none !important; }
-.auth-box .input:-webkit-autofill:focus,
-.auth-box .input:autofill:focus {
-  -webkit-box-shadow: 0 0 0 1000px #0c162e inset !important;
-  box-shadow: 0 0 0 1000px #0c162e inset !important;
-}
-
-.auth-box .notch {
-  position: absolute;
-  left: 0; right: 0; top: -6px;
-  height: 56px; /* ô cao 50px + 6px nhô lên cho legend */
-  margin: 0;
-  padding: 0 12px;
-  border: 1.5px solid rgba(255, 255, 255, 0.16);
-  border-radius: 14px;
-  pointer-events: none;
-  z-index: 1;
-  min-width: 0;
-  transition: border-color 0.2s ease, filter 0.25s ease;
-}
-.auth-box .notch legend {
-  display: block;
-  float: none;
-  width: auto;
-  max-width: 0.01px;
-  height: 11px;
-  padding: 0;
-  margin: 0;
-  overflow: hidden;
-  visibility: hidden;
-  white-space: nowrap;
-  font-size: 11.9px; /* = cỡ nhãn khi bay lên (14px × 0.85) */
-  font-weight: 600;
-  line-height: 11px;
-  transition: max-width 0.05s ease;
-}
-.auth-box .notch legend span { display: inline-block; padding: 0 5px; }
-
-/* Nhãn bay lên ⇒ mở khe */
-.auth-box .input:focus ~ .notch legend,
-.auth-box .input:not(:placeholder-shown) ~ .notch legend,
-.auth-box .input:-webkit-autofill ~ .notch legend,
-.auth-box .input:autofill ~ .notch legend,
-.auth-box .form-control:has(.user-label.floated) .notch legend {
-  max-width: 100%;
-  transition: max-width 0.12s ease 0.04s;
-}
-
-.auth-box .input:hover ~ .notch { border-color: rgba(255, 255, 255, 0.3); }
-.auth-box .input:focus ~ .notch {
-  border-color: #38bdf8;
-  filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.75)) drop-shadow(0 0 10px rgba(56, 189, 248, 0.35));
-}
-.auth-box .input.err ~ .notch { border-color: #ef4444; filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.5)); }
-
-/* Nhãn: không còn nền (khe đã trong suốt). Căn chữ khớp với khe. */
-.auth-box .user-label,
-.auth-box .input:focus ~ .user-label,
-.auth-box .input:not(:placeholder-shown) ~ .user-label,
-.auth-box .input:-webkit-autofill ~ .user-label,
-.auth-box .input:autofill ~ .user-label,
-.auth-box .user-label.floated,
-.auth-box .input:not(:focus):not(:placeholder-shown) ~ .user-label,
-.auth-box .input:not(:focus):-webkit-autofill ~ .user-label,
-.auth-box .input:not(:focus):autofill ~ .user-label {
-  background: none !important;
-  border-radius: 0 !important;
-  padding: 0 5px !important;
-}
-.auth-box .user-label { left: 13.5px; }
 .auth-box .pw-toggle { z-index: 3; }
-
-/* Đầu viền ở khe được bo tròn: mỗi đầu cắt gắn một nửa hình tròn (đường kính = độ dày viền) cùng màu viền,
-   nằm ngay trong khe nên không chồng lên viền (không bị đậm màu chỗ nối). Màu viền đi qua biến --notch-c. */
-.auth-box .notch { --notch-c: rgba(255, 255, 255, 0.16); --notch-w: 1.5px; border-color: var(--notch-c); border-width: var(--notch-w); }
-.auth-box .input:hover ~ .notch { --notch-c: rgba(255, 255, 255, 0.3); }
-.auth-box .input:focus ~ .notch { --notch-c: #38bdf8; }
-.auth-box .input.err ~ .notch { --notch-c: #ef4444; }
-.auth-box .notch legend { position: relative; overflow: visible; visibility: visible; color: transparent; }
-.auth-box .notch legend::before,
-.auth-box .notch legend::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  width: calc(var(--notch-w) / 2);
-  height: var(--notch-w);
-  transform: translateY(-50%);
-  background: var(--notch-c);
-  opacity: 0;
-  transition: opacity 0.1s ease, background-color 0.2s ease;
-}
-.auth-box .notch legend::before { left: 0; border-radius: 0 999px 999px 0; }
-.auth-box .notch legend::after { right: 0; border-radius: 999px 0 0 999px; }
-.auth-box .input:focus ~ .notch legend::before, .auth-box .input:focus ~ .notch legend::after,
-.auth-box .input:not(:placeholder-shown) ~ .notch legend::before, .auth-box .input:not(:placeholder-shown) ~ .notch legend::after,
-.auth-box .input:-webkit-autofill ~ .notch legend::before, .auth-box .input:-webkit-autofill ~ .notch legend::after,
-.auth-box .input:autofill ~ .notch legend::before, .auth-box .input:autofill ~ .notch legend::after,
-.auth-box .form-control:has(.user-label.floated) .notch legend::before,
-.auth-box .form-control:has(.user-label.floated) .notch legend::after {
-  opacity: 1;
-  transition-delay: 0.08s;
-}
 
 /* ---------- Ảnh bìa trên màn hình dọc (điện thoại, tablet dọc) ----------
    Khung 16:9 cố định khiến ảnh chỉ còn một dải nhỏ giữa màn hình, chữ tí hon đè lên màn hình trong ảnh.

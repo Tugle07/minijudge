@@ -54,11 +54,29 @@ export async function render(ctx) {
               </div>
 
               <!-- Tương tác trực tiếp: Click vào Mặt trời (ban ngày) hoặc Mặt trăng (buổi tối) ngoài cửa sổ để đổi thời khắc -->
-              <button class="celestial-toggle" id="btnCelestial" type="button" aria-label="Chuyển đổi Ngày / Đêm"></button>
-
-              <div class="hero-canvas-footer">
-                MiniJudge — Luyện Code mỗi ngày · Kỹ thuật Lập trình &amp; Thuật toán
+              <div class="hero-stage" aria-hidden="true">
+                <button class="celestial-toggle" id="btnCelestial" type="button" aria-label="Chuyển đổi Ngày / Đêm"></button>
               </div>
+
+              <!-- Thanh Footer Dock hiện đại ở đáy bàn (Khu vực viền đỏ bên dưới) -->
+              <nav class="hero-dock" aria-label="Lối tắt hệ thống">
+                <a href="#/problems" class="hero-dock-item" title="Kho bài tập thuật toán">
+                  <span class="dock-icon">📘</span>
+                  <span class="dock-label">Bài tập</span>
+                </a>
+                <a href="#/classes" class="hero-dock-item" title="Lớp học & Khóa học">
+                  <span class="dock-icon">🏫</span>
+                  <span class="dock-label">Khóa học</span>
+                </a>
+                <a href="#/leaderboard" class="hero-dock-item" title="Bảng xếp hạng cày code">
+                  <span class="dock-icon">🏆</span>
+                  <span class="dock-label">Xếp hạng</span>
+                </a>
+                <button type="button" class="hero-dock-item hero-dock-auth" id="btnDockAuth" title="Đăng nhập hoặc đăng ký">
+                  <span class="dock-icon">⚡</span>
+                  <span class="dock-label">Đăng nhập</span>
+                </button>
+              </nav>
             </div>
           </div>
 
@@ -85,7 +103,7 @@ export async function render(ctx) {
             <form class="form" novalidate>
               <div class="input-group form-control" data-field="user">
                 <input class="input ${state.errors.user && isLogin ? 'err' : ''}" name="user" value="${esc(state.form.user)}" required placeholder=" " autocomplete="username" />
-                <label class="user-label">Tên đăng nhập</label><fieldset class="notch" aria-hidden="true"><legend><span>Tên đăng nhập</span></legend></fieldset>
+                <label class="user-label">Tên đăng nhập</label>
                 <div class="field-rules user-rules">
                   <span class="rule-chip" data-rule="len"><span class="rule-icon">•</span> 3–24 ký tự</span>
                   <span class="rule-chip" data-rule="chars"><span class="rule-icon">•</span> Chữ không dấu, số, _</span>
@@ -96,7 +114,7 @@ export async function render(ctx) {
 
               <div class="input-group form-control" data-field="pw">
                 <input class="input ${state.errors.pw && isLogin ? 'err' : ''}" type="${pwType}" name="pw" value="${esc(state.form.pw)}" required placeholder=" " autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
-                <label class="user-label">Mật khẩu</label><fieldset class="notch" aria-hidden="true"><legend><span>Mật khẩu</span></legend></fieldset>
+                <label class="user-label">Mật khẩu</label>
                 <button type="button" class="pw-toggle" data-pw aria-label="Ẩn/hiện mật khẩu">${state.showPw ? 'Ẩn' : 'Hiện'}</button>
                 <div class="field-rules pw-rules">
                   <div class="pw-meter"><div class="pw-meter-bar"></div></div>
@@ -114,7 +132,7 @@ export async function render(ctx) {
               <div class="register-only"><div class="register-inner">
                 <div class="input-group form-control" data-field="pw2">
                   <input class="input ${state.errors.pw2 && isLogin ? 'err' : ''}" type="${pwType}" name="pw2" value="${esc(state.form.pw2)}" ${!isLogin ? 'required' : ''} placeholder=" " autocomplete="new-password" />
-                  <label class="user-label">Nhập lại mật khẩu</label><fieldset class="notch" aria-hidden="true"><legend><span>Nhập lại mật khẩu</span></legend></fieldset>
+                  <label class="user-label">Nhập lại mật khẩu</label>
                   <div class="field-rules pw2-rules">
                     <span class="rule-chip" data-rule="match"><span class="rule-icon">•</span> <span class="rule-text">Trùng khớp với mật khẩu trên</span></span>
                   </div>
@@ -123,7 +141,7 @@ export async function render(ctx) {
 
                 <div class="input-group form-control" data-field="code">
                   <input class="input code ${state.errors.code ? 'err' : ''}" name="code" value="${esc(state.form.code)}" placeholder=" " autocomplete="off" />
-                  <label class="user-label">Mã giới thiệu</label><fieldset class="notch" aria-hidden="true"><legend><span>Mã giới thiệu</span></legend></fieldset>
+                  <label class="user-label">Mã giới thiệu</label>
                   ${state.errors.code ? `<span class="err-text">${esc(state.errors.code)}</span>` : '<span class="help-text">Không bắt buộc (để trống nếu học tự do)</span>'}
                 </div>
               </div></div>
@@ -526,7 +544,7 @@ export async function render(ctx) {
       return;
     }
 
-    const btnStart = e.target.closest('#btnStart');
+    const btnStart = e.target.closest('#btnStart, #btnDockAuth');
     if (btnStart) {
       e.preventDefault();
       e.stopPropagation();
