@@ -202,8 +202,7 @@ export async function render(ctx) {
         </div>
         <div class="course-content">
           <div class="course-rating-row">
-            ${renderStarsHtml(meta.rating || '5.0 (Đề cương chính thức)')}
-            <span class="course-rating-text">${esc(meta.rating || '5.0 (Đề cương chính thức)')}</span>
+            <span class="course-rating-text" style="font-weight:600;color:var(--ac);font-size:12.5px">📘 ${esc(meta.rating || 'Đề cương chính thức')}</span>
           </div>
           <h3 class="course-title-main">${esc(name)}</h3>
           <div class="course-meta-list">

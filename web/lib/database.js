@@ -257,6 +257,7 @@ function migrate(db) {
     db.exec("UPDATE users SET email = lower((SELECT g.email FROM google_tokens g WHERE g.user_id = users.id)) WHERE EXISTS (SELECT 1 FROM google_tokens g WHERE g.user_id = users.id AND g.email <> '')");
   }
   db.exec("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email <> ''");
+  if (!users.has('must_change_pw')) db.exec('ALTER TABLE users ADD COLUMN must_change_pw INTEGER NOT NULL DEFAULT 0');
   const meta = columnsOf(db, 'problem_meta');
   if (meta.size && !meta.has('subtasks')) db.exec('ALTER TABLE problem_meta ADD COLUMN subtasks TEXT');
   if (meta.size && !meta.has('visibility')) db.exec("ALTER TABLE problem_meta ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'");

@@ -428,6 +428,27 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   const classSubmissionCols = `s.id, s.user_id, u.username, u.full_name, s.problem_id, s.verdict, s.time_ms, s.memory_kb,
     s.tests_passed, s.test_count, COALESCE(s.lang, 'c') AS lang, s.created_at`;
   const inClass = `s.user_id IN (SELECT user_id FROM classroom_students WHERE classroom_id = ? AND (status = 'approved' OR status IS NULL))`;
+  function activeTimedProblemIds(classId) {
+    const now = Date.now();
+    const rows = db.prepare(`
+      SELECT problem_set_id FROM classroom_assignments
+      WHERE classroom_id = ? AND is_timed = 1
+        AND (start_at IS NULL OR start_at <= ?)
+        AND (end_at IS NULL OR end_at > ?)
+    `).all(classId, now, now);
+    const pids = new Set();
+    for (const r of rows) {
+      try {
+        const pset = db.prepare('SELECT data FROM problem_sets WHERE id = ?').get(r.problem_set_id);
+        if (pset) {
+          const d = JSON.parse(pset.data);
+          for (const p of d.problems || []) pids.add(p);
+        }
+      } catch {}
+    }
+    return pids;
+  }
+
   router.get('/classes/:id/submissions', requireUser, (req, res) => {
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(Number(req.params.id));
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
@@ -440,8 +461,13 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     if (problem) where.push('s.problem_id LIKE ?') && args.push(`%${problem}%`);
     if (['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'IE'].includes(req.query.verdict)) where.push('s.verdict = ?') && args.push(req.query.verdict);
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 300);
-    res.json(db.prepare(`SELECT ${classSubmissionCols} FROM submissions s JOIN users u ON u.id = s.user_id
-      WHERE ${where.join(' AND ')} ORDER BY s.id DESC LIMIT ${limit}`).all(...args));
+    let subs = db.prepare(`SELECT ${classSubmissionCols} FROM submissions s JOIN users u ON u.id = s.user_id
+      WHERE ${where.join(' AND ')} ORDER BY s.id DESC LIMIT ${limit}`).all(...args);
+    if (classRole(cls, req.user) === 'ta') {
+      const lockedPids = activeTimedProblemIds(cls.id);
+      if (lockedPids.size) subs = subs.filter((s) => !lockedPids.has(s.problem_id));
+    }
+    res.json(subs);
   });
 
   router.get('/classes/:id/submissions/:subId', requireUser, (req, res) => {
@@ -451,6 +477,12 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     const sub = db.prepare(`SELECT ${classSubmissionCols}, s.source, s.compile_log, s.tests_json, s.fail_output
       FROM submissions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND ${inClass}`).get(Number(req.params.subId), cls.id);
     if (!sub) return res.status(404).json({ error: 'Không tìm thấy bài nộp của sinh viên lớp này' });
+    if (classRole(cls, req.user) === 'ta') {
+      const lockedPids = activeTimedProblemIds(cls.id);
+      if (lockedPids.has(sub.problem_id)) {
+        return res.status(403).json({ error: 'Bài kiểm tra đang diễn ra, trợ giảng chưa xem được bài nộp' });
+      }
+    }
     let tests = [];
     try { tests = JSON.parse(sub.tests_json || '[]'); } catch {}
     delete sub.tests_json;
@@ -506,6 +538,42 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     res.json({ ok: true });
   });
 
+  // Chuyển giao quyền sở hữu lớp (GV chính → đồng quản trị đang hoạt động)
+  router.post('/classes/:id/transfer', requireTeacher, (req, res) => {
+    const classId = Number(req.params.id);
+    const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
+    if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
+    if (classRole(cls, req.user) !== 'owner') {
+      return res.status(403).json({ error: 'Chỉ giảng viên chính mới chuyển giao được quyền sở hữu lớp' });
+    }
+    const targetUserId = Number(req.body?.targetUserId);
+    if (!targetUserId) return res.status(400).json({ error: 'Chưa chọn người nhận chuyển giao' });
+    if (targetUserId === req.user.id) return res.status(400).json({ error: 'Bạn đã là giảng viên chính của lớp' });
+
+    const targetUser = db.prepare('SELECT id, username, role FROM users WHERE id = ?').get(targetUserId);
+    if (!targetUser || targetUser.role !== 'teacher') {
+      return res.status(400).json({ error: 'Người nhận phải là tài khoản Giảng viên' });
+    }
+
+    const coStaff = db.prepare("SELECT 1 FROM classroom_teachers WHERE classroom_id = ? AND user_id = ? AND kind = 'co' AND status = 'active'").get(classId, targetUserId);
+    if (!coStaff) {
+      return res.status(400).json({ error: 'Người nhận phải là đồng quản trị đang hoạt động trong lớp' });
+    }
+
+    db.exec('BEGIN');
+    try {
+      db.prepare('UPDATE classrooms SET teacher_id = ? WHERE id = ?').run(targetUserId, classId);
+      db.prepare('DELETE FROM classroom_teachers WHERE classroom_id = ? AND user_id = ?').run(classId, targetUserId);
+      db.prepare("INSERT OR REPLACE INTO classroom_teachers (classroom_id, user_id, kind, status, added_at) VALUES (?, ?, 'co', 'active', ?)").run(classId, req.user.id, Date.now());
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+
+    res.json({ ok: true, newOwner: targetUser.username, managers: listManagers(cls) });
+  });
+
   // Nhập danh sách sinh viên hàng loạt & Tự sinh mật khẩu
   router.post('/classes/:id/students/import', requireTeacher, (req, res) => {
     const classId = Number(req.params.id);
@@ -525,8 +593,8 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     const accountList = [];
 
     const insertUser = db.prepare(`
-      INSERT INTO users (username, pass_hash, salt, created_at, role, full_name, locked, avatar)
-      VALUES (?, ?, ?, ?, 'student', ?, 0, '')
+      INSERT INTO users (username, pass_hash, salt, created_at, role, full_name, locked, avatar, must_change_pw)
+      VALUES (?, ?, ?, ?, 'student', ?, 0, '', 1)
     `);
     const linkStudent = db.prepare(`
       INSERT OR IGNORE INTO classroom_students (classroom_id, user_id, joined_at)
@@ -582,6 +650,23 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     });
   });
 
+  // Gỡ sinh viên khỏi lớp (Giảng viên chính hoặc Đồng quản trị)
+  router.delete('/classes/:id/students/:userId', requireTeacher, (req, res) => {
+    const classId = Number(req.params.id);
+    const targetUserId = Number(req.params.userId);
+    const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
+    if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
+    if (!can('manage', cls, req.user)) {
+      return res.status(403).json({ error: 'Chỉ giảng viên chính hoặc đồng quản trị mới gỡ được sinh viên' });
+    }
+    const member = db.prepare('SELECT 1 FROM classroom_students WHERE classroom_id = ? AND user_id = ?').get(classId, targetUserId);
+    if (!member) return res.status(404).json({ error: 'Sinh viên không thuộc lớp này' });
+
+    db.prepare('DELETE FROM classroom_students WHERE classroom_id = ? AND user_id = ?').run(classId, targetUserId);
+    db.prepare("DELETE FROM classroom_teachers WHERE classroom_id = ? AND user_id = ? AND kind = 'ta'").run(classId, targetUserId);
+    res.json({ ok: true });
+  });
+
   // Giao bài tập hoặc Bài kiểm tra tính giờ cho Lớp
   router.post('/classes/:id/assignments', requireUser, (req, res) => {
     const classId = Number(req.params.id);
@@ -629,6 +714,64 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
+  });
+
+  // Sửa bài đã giao (Giảng viên chính, đồng quản trị hoặc trợ giảng)
+  router.put('/classes/:id/assignments/:assignId', requireUser, (req, res) => {
+    const classId = Number(req.params.id);
+    const assignId = Number(req.params.assignId);
+    const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
+    if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
+    if (!can('assist', cls, req.user)) {
+      return res.status(403).json({ error: 'Bạn không có quyền sửa bài tập lớp này' });
+    }
+    const assign = db.prepare('SELECT * FROM classroom_assignments WHERE id = ? AND classroom_id = ?').get(assignId, classId);
+    if (!assign) return res.status(404).json({ error: 'Không tìm thấy bài tập đã giao' });
+
+    const {
+      title,
+      problemSetId,
+      deadline,
+      isTimed,
+      durationMinutes,
+      startAt,
+      endAt,
+      hideSolutions
+    } = req.body || {};
+
+    const updates = [];
+    const params = [];
+    if (typeof title === 'string' && title.trim()) { updates.push('title = ?'); params.push(title.trim()); }
+    if (problemSetId !== undefined) { updates.push('problem_set_id = ?'); params.push(problemSetId); }
+    if (deadline !== undefined) { updates.push('deadline = ?'); params.push(deadline ? Number(deadline) : null); }
+    if (isTimed !== undefined) { updates.push('is_timed = ?'); params.push(isTimed ? 1 : 0); }
+    if (durationMinutes !== undefined) { updates.push('duration_minutes = ?'); params.push(Number(durationMinutes) || 45); }
+    if (startAt !== undefined) { updates.push('start_at = ?'); params.push(startAt ? Number(startAt) : null); }
+    if (endAt !== undefined) { updates.push('end_at = ?'); params.push(endAt ? Number(endAt) : null); }
+    if (hideSolutions !== undefined) { updates.push('hide_solutions = ?'); params.push(hideSolutions ? 1 : 0); }
+
+    if (!updates.length) return res.status(400).json({ error: 'Không có dữ liệu cần sửa' });
+    params.push(assignId);
+    db.prepare(`UPDATE classroom_assignments SET ${updates.join(', ')} WHERE id = ?`).run(...params);
+    const updated = db.prepare('SELECT * FROM classroom_assignments WHERE id = ?').get(assignId);
+    res.json({ ok: true, assignment: updated });
+  });
+
+  // Xóa bài đã giao (Giảng viên chính hoặc đồng quản trị)
+  router.delete('/classes/:id/assignments/:assignId', requireUser, (req, res) => {
+    const classId = Number(req.params.id);
+    const assignId = Number(req.params.assignId);
+    const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
+    if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
+    if (!can('manage', cls, req.user)) {
+      return res.status(403).json({ error: 'Chỉ giảng viên chính hoặc đồng quản trị mới xóa được bài đã giao' });
+    }
+    const assign = db.prepare('SELECT * FROM classroom_assignments WHERE id = ? AND classroom_id = ?').get(assignId, classId);
+    if (!assign) return res.status(404).json({ error: 'Không tìm thấy bài tập đã giao' });
+
+    db.prepare('DELETE FROM student_assignment_timers WHERE assignment_id = ?').run(assignId);
+    db.prepare('DELETE FROM classroom_assignments WHERE id = ?').run(assignId);
+    res.json({ ok: true });
   });
 
   // ==========================================
@@ -921,7 +1064,7 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     }
 
     const { hash, salt } = hashPassword(newPassword);
-    db.prepare('UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?').run(hash, salt, targetUserId);
+    db.prepare('UPDATE users SET pass_hash = ?, salt = ?, must_change_pw = 1 WHERE id = ?').run(hash, salt, targetUserId);
 
     // Thu hồi session cũ để bắt buộc đăng nhập lại
     auth.endAllSessions(targetUserId);

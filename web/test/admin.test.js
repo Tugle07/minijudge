@@ -156,6 +156,38 @@ describe('Admin', () => {
     assert.equal((await co(`/api/classes/${classId}/co-managers/${ids.sv_a}`, { method: 'DELETE' })).status, 200);
     assert.equal((await student(`/api/classes/${classId}`)).status, 403);
 
+    // Tính năng mới P1: Sửa & xóa bài đã giao
+    const assList = (await owner(`/api/classes/${classId}`)).data.assignments;
+    const aId = assList[0].id;
+    assert.equal((await co(`/api/classes/${classId}/assignments/${aId}`, { method: 'PUT', body: { title: 'Tuần 1 - Đã sửa' } })).status, 200);
+    assert.equal((await owner(`/api/classes/${classId}`)).data.assignments[0].title, 'Tuần 1 - Đã sửa');
+    // Trợ giảng không xóa được bài đã giao (chỉ GV chính / Đồng QT)
+    assert.equal((await student(`/api/classes/${classId}/assignments/${aId}`, { method: 'DELETE' })).status, 403);
+    assert.equal((await co(`/api/classes/${classId}/assignments/${aId}`, { method: 'DELETE' })).status, 200);
+    assert.equal((await owner(`/api/classes/${classId}`)).data.assignments.length, 0);
+
+    // Tính năng mới P1: Gỡ sinh viên khỏi lớp
+    // Sinh viên sv_a đang là thành viên lớp; gỡ khỏi lớp
+    assert.equal((await co(`/api/classes/${classId}/students/${ids.sv_a}`, { method: 'DELETE' })).status, 200);
+    assert.ok(!(await owner(`/api/classes/${classId}`)).data.students.some((s) => s.id === ids.sv_a));
+
+    // Tính năng mới P1: Chuyển giao quyền sở hữu lớp (Owner -> active Co-manager)
+    // Người không phải owner không chuyển giao được
+    assert.equal((await co(`/api/classes/${classId}/transfer`, { method: 'POST', body: { targetUserId: ids.gv_dong } })).status, 403);
+    // Chuyển cho người không phải co-manager bị từ chối
+    assert.equal((await owner(`/api/classes/${classId}/transfer`, { method: 'POST', body: { targetUserId: ids.gv_khac } })).status, 400);
+    // Owner chuyển giao cho gv_dong
+    assert.equal((await owner(`/api/classes/${classId}/transfer`, { method: 'POST', body: { targetUserId: ids.gv_dong } })).status, 200);
+    const coNowOwner = await co(`/api/classes/${classId}`);
+    assert.equal(coNowOwner.data.myRole, 'owner');
+    assert.equal(coNowOwner.data.perms.deleteClass, true);
+    const oldOwnerNowCo = await owner(`/api/classes/${classId}`);
+    assert.equal(oldOwnerNowCo.data.myRole, 'co');
+    assert.equal(oldOwnerNowCo.data.perms.deleteClass, false);
+
+    // Chuyển lại cho gv_chinh để tiếp tục test hạ quyền
+    assert.equal((await co(`/api/classes/${classId}/transfer`, { method: 'POST', body: { targetUserId: ids.gv_chinh } })).status, 200);
+
     // Hạ đồng quản trị xuống Sinh viên thì mất quyền lớp; nâng lại thì có lại.
     assert.equal((await admin(`/api/admin/users/${ids.gv_dong}`, { method: 'PATCH', body: { role: 'student' } })).status, 200);
     assert.equal((await co(`/api/classes/${classId}`)).status, 403, 'đồng quản trị bị hạ xuống SV mất quyền');
@@ -170,6 +202,24 @@ describe('Admin', () => {
     assert.equal((await owner(`/api/classes/${classId}`)).status, 403);
     assert.equal((await admin(`/api/classes/${classId}`)).status, 200);
     assert.equal((await admin(`/api/admin/users/${ids.gv_chinh}`, { method: 'PATCH', body: { role: 'teacher' } })).status, 200);
+
+    // Bắt đổi mật khẩu lần đầu: import sinh viên được gắn cờ must_change_pw = 1
+    const imp = await owner(`/api/classes/${classId}/students/import`, {
+      method: 'POST',
+      body: { students: [{ mssv: 'sv_import_test', fullName: 'SV Import Test', dob: '01012005' }] }
+    });
+    assert.equal(imp.status, 200);
+    assert.equal(imp.data.createdCount, 1);
+    const impClient = client();
+    const impLogin = await impClient('/api/login', { method: 'POST', body: { username: 'sv_import_test', password: imp.data.accountList[0].password } });
+    assert.equal(impLogin.status, 200);
+    assert.equal(impLogin.data.mustChangePw, true);
+    // Đổi mật khẩu thì xóa cờ mustChangePw
+    const pwChange = await impClient('/api/me/password', { method: 'POST', body: { current: imp.data.accountList[0].password, next: 'matkhau-moi-123' } });
+    assert.equal(pwChange.status, 200);
+    const meCheck = await impClient('/api/me');
+    assert.equal(meCheck.data.user.mustChangePw, false);
+
     assert.equal((await owner(`/api/classes/${classId}`, { method: 'DELETE' })).status, 200, 'GV chính xóa được lớp');
   });
 

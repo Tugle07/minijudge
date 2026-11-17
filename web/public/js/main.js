@@ -20,8 +20,8 @@ const view = document.getElementById('view');
 const ROUTES = {
   login: { view: authView, nav: null, title: 'Đăng nhập' },
   register: { view: authView, nav: null, title: 'Đăng ký' },
-  home: { view: homeView, nav: 'home', title: 'Lớp học' },
-  courses: { view: homeView, nav: 'home', title: 'Lớp học' },
+  home: { view: homeView, nav: 'home', title: 'Khóa học' },
+  courses: { view: homeView, nav: 'home', title: 'Khóa học' },
   problems: { view: problemsView, nav: 'problems', title: 'Bài tập' },
   contests: { view: contestsView, nav: 'contests', title: 'Cuộc thi' },
   contest: { view: contestView, nav: null, title: 'Phòng thi' },
@@ -33,7 +33,7 @@ const ROUTES = {
   classes: { view: profileView, nav: 'profile', title: 'Lớp học của tôi' },
 };
 const NAV = [
-  ['home', 'Lớp học'],
+  ['home', 'Khóa học'],
   ['problems', 'Bài tập'],
   ['contests', 'Cuộc thi'],
 ];
@@ -162,12 +162,15 @@ document.addEventListener('click', async (e) => {
 function onLoggedIn(userOrName, role = 'student', avatar = '', fullName = '') {
   gclassPromptChecked = false;
   sessionStorage.removeItem('mj_dismiss_gclass_prompt');
+  let mustChangePw = false;
   if (userOrName && typeof userOrName === 'object') {
+    mustChangePw = Boolean(userOrName.mustChangePw);
     app.user = {
       username: userOrName.username,
       role: userOrName.role || 'student',
       avatar: userOrName.avatar || '',
       fullName: userOrName.fullName || '',
+      mustChangePw,
     };
   } else {
     app.user = {
@@ -178,7 +181,12 @@ function onLoggedIn(userOrName, role = 'student', avatar = '', fullName = '') {
     };
   }
   setDraftOwner(app.user.username);
-  go('#/home');
+  if (mustChangePw) {
+    toast('⚠️ Bạn đang dùng mật khẩu mặc định. Vui lòng đổi mật khẩu mới để bảo mật tài khoản.');
+    go('#/profile');
+  } else {
+    go('#/home');
+  }
 }
 
 async function router() {
@@ -188,6 +196,10 @@ async function router() {
   const route = ROUTES[page] || ROUTES.home;
   if (!app.user && route.view !== authView) return go('#/login');
   if (app.user && route.view === authView) return go('#/home');
+  if (app.user?.mustChangePw && page !== 'profile' && route.view !== authView) {
+    toast('⚠️ Bạn cần đổi mật khẩu mặc định trước khi tiếp tục.');
+    return go('#/profile');
+  }
 
   app.cleanup?.();
   app.cleanup = null;

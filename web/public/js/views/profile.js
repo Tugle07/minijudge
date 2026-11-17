@@ -276,8 +276,23 @@ export async function render(ctx) {
     `)
     : '';
 
+  const mustChangePwBanner = isSelf && ctx.user?.mustChangePw
+    ? `
+      <div class="card-box" style="padding:16px 20px;background:color-mix(in oklch, var(--wa) 14%, var(--bg2));border:1px solid color-mix(in oklch, var(--wa) 40%, transparent);border-radius:var(--r-md);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div style="display:flex;align-items:center;gap:12px">
+          <span style="font-size:24px">⚠️</span>
+          <div>
+            <b style="font-size:14.5px;color:var(--fg)">Bạn đang sử dụng mật khẩu mặc định được cấp từ danh sách lớp</b>
+            <div class="faint" style="font-size:13px">Để bảo mật tài khoản cá nhân, vui lòng đổi sang mật khẩu mới trước khi tiếp tục.</div>
+          </div>
+        </div>
+        <button class="btn-primary" data-pw-open style="background:#d97706;border-color:#d97706;padding:8px 18px">Đổi mật khẩu ngay →</button>
+      </div>`
+    : '';
+
   ctx.view.innerHTML = `
     <main class="page" style="max-width:1000px;gap:24px">
+      ${mustChangePwBanner}
       <!-- Header Hồ sơ -->
       <div class="pf-head card-box" style="padding:20px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:18px;min-width:0;flex:1 1 280px;">
@@ -633,7 +648,8 @@ export async function render(ctx) {
       try {
         await api('/api/me/password', { method: 'POST', body: { current: data.current, next: data.next } });
         dialog.close();
-        toast('Đã đổi mật khẩu');
+        if (ctx.user) ctx.user.mustChangePw = false;
+        toast('Đã đổi mật khẩu thành công');
       } catch (err) {
         showErr(err.fields || {});
         if (!err.fields) toast(err.message);

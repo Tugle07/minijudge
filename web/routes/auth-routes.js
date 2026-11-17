@@ -50,13 +50,13 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
     const { username, password } = req.body ?? {};
     const user =
       typeof username === 'string' &&
-      db.prepare('SELECT id, username, pass_hash, salt, role, locked, full_name, avatar FROM users WHERE username = ?').get(username);
+      db.prepare('SELECT id, username, pass_hash, salt, role, locked, full_name, avatar, COALESCE(must_change_pw, 0) AS must_change_pw FROM users WHERE username = ?').get(username);
     if (!user || typeof password !== 'string' || !verifyPassword(password, user.salt, user.pass_hash)) {
       return res.status(401).json({ error: 'Sai tên đăng nhập hoặc mật khẩu', fields: { pw: 'Sai tên đăng nhập hoặc mật khẩu' } });
     }
     if (user.locked) return res.status(403).json({ error: 'Tài khoản đã bị khóa. Liên hệ lớp trưởng để mở lại.' });
     auth.startSession(res, user.id);
-    res.json({ username: user.username, fullName: user.full_name || '', role: user.role, avatar: user.avatar || '' });
+    res.json({ username: user.username, fullName: user.full_name || '', role: user.role, avatar: user.avatar || '', mustChangePw: Boolean(user.must_change_pw) });
   });
 
   r.post('/logout', (req, res) => {
@@ -72,6 +72,7 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
             fullName: req.user.full_name || '',
             role: req.user.role,
             avatar: req.user.avatar || '',
+            mustChangePw: Boolean(req.user.must_change_pw),
             /* Số lớp đang trợ giảng — sinh viên trợ giảng được vào trang Quản lý lớp. */
             taClasses: req.user.role === 'student' ? countTaClasses.get(req.user.id).n : 0,
           }

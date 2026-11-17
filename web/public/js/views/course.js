@@ -375,7 +375,7 @@ export async function render(ctx) {
               <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:rgba(255,255,255,0.75);margin-top:2px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.1)">
                 <span>📚 ${courseSets.length} khối học</span>
                 <span>💻 ${total} bài tập</span>
-                <span>⭐ ${esc(meta.rating || '5.0')}</span>
+                <span>📘 ${esc(meta.rating || 'Đề cương chuẩn')}</span>
               </div>
 
               ${

@@ -182,7 +182,7 @@ export function profileRoutes({ db, catalog, stats, contests, auth, authLimit })
     }
     if (next === current) return res.status(400).json({ error: 'Mật khẩu mới phải khác mật khẩu cũ', fields: { next: 'Mật khẩu mới phải khác mật khẩu cũ' } });
     const { hash, salt } = hashPassword(next);
-    db.prepare('UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?').run(hash, salt, req.user.id);
+    db.prepare('UPDATE users SET pass_hash = ?, salt = ?, must_change_pw = 0 WHERE id = ?').run(hash, salt, req.user.id);
     auth.endAllSessions(req.user.id);
     auth.startSession(res, req.user.id);
     res.json({ ok: true });

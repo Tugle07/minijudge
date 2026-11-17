@@ -472,9 +472,12 @@ export async function render(ctx) {
                     <td style="padding:12px 16px;text-align:center;color:var(--fg2)">${s.total_subs || 0}</td>
                     <td style="padding:12px 16px;text-align:center;color:var(--fg3);font-size:12.5px">${fmtAgo(s.last_seen)}</td>
                     <td style="padding:12px 16px;text-align:center">
-                      <button class="btn-ghost" data-reset-pwd="${s.id}" data-username="${esc(s.username)}" data-name="${esc(s.full_name || '')}" style="font-size:12px;padding:4px 8px;display:inline-flex;align-items:center;gap:4px" title="Đổi / Reset mật khẩu cho sinh viên">
-                        🔑 Đổi MK
-                      </button>
+                      <div style="display:inline-flex;align-items:center;gap:4px">
+                        <button class="btn-ghost" data-reset-pwd="${s.id}" data-username="${esc(s.username)}" data-name="${esc(s.full_name || '')}" style="font-size:12px;padding:4px 8px;display:inline-flex;align-items:center;gap:4px" title="Đổi / Reset mật khẩu cho sinh viên">
+                          🔑 Đổi MK
+                        </button>
+                        ${perms.manage ? `<button class="btn-ghost danger" data-remove-student="${s.id}" data-student-name="${esc(s.full_name || s.username)}" style="font-size:12px;padding:4px 8px;display:inline-flex;align-items:center;gap:4px" title="Gỡ sinh viên khỏi lớp">✕ Gỡ</button>` : ''}
+                      </div>
                     </td>
                   </tr>
                 `).join('') : `
@@ -533,9 +536,13 @@ export async function render(ctx) {
                     `}
                   </div>
 
-                  <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between">
+                  <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
                     <a class="btn-ghost" href="/#/set/${encodeURIComponent(a.problem_set_id)}" target="_blank" style="font-size:13px">Xem khối bài →</a>
-                    <span class="faint" style="font-size:12px">${a.hide_solutions ? '🔒 Khóa test case' : 'Mở test case'}</span>
+                    <div style="display:flex;align-items:center;gap:6px">
+                      <span class="faint" style="font-size:12px">${a.hide_solutions ? '🔒 Khóa test' : 'Mở test'}</span>
+                      ${perms.assist ? `<button class="btn-ghost" data-edit-assignment="${a.id}" style="font-size:12px;padding:3px 7px" title="Sửa bài giao">✏️ Sửa</button>` : ''}
+                      ${perms.manage ? `<button class="btn-ghost danger" data-delete-assignment="${a.id}" data-assign-title="${esc(a.title)}" style="font-size:12px;padding:3px 7px" title="Xóa bài giao">🗑️ Xóa</button>` : ''}
+                    </div>
                   </div>
                 </div>
               `).join('')}
@@ -744,6 +751,17 @@ export async function render(ctx) {
               </div>
               <span class="faint" style="font-size:12.5px">Đồng quản trị phải là tài khoản Giảng viên và chỉ có quyền sau khi bấm Đồng ý. Trợ giảng có hiệu lực ngay, vai trò tài khoản giữ nguyên.</span>
             </form>` : '<p class="faint" style="margin:0;font-size:13px">Chỉ giảng viên chính (và đồng quản trị, với trợ giảng) mới phân quyền được.</p>'}
+          ${currentClass.myRole === 'owner' && managers.filter(m => m.kind === 'co' && m.status === 'active' && !m.is_owner).length ? `
+            <div style="background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px 22px;display:flex;flex-direction:column;gap:10px">
+              <b style="font-size:14px">Chuyển giao quyền sở hữu lớp</b>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <select class="ctl" data-transfer-target style="flex:1;min-width:200px">
+                  ${managers.filter(m => m.kind === 'co' && m.status === 'active' && !m.is_owner).map(m => `<option value="${m.id}">${esc(m.full_name || m.username)} (@${esc(m.username)})</option>`).join('')}
+                </select>
+                <button class="btn-ghost danger" data-transfer-ownership style="height:36px;padding:0 14px;font-size:13px;font-weight:600">🔄 Chuyển giao</button>
+              </div>
+              <span class="faint" style="font-size:12.5px">Bạn sẽ chuyển quyền Giảng viên chính cho người nhận và trở thành Đồng quản trị. Chỉ chuyển cho đồng quản trị đang hoạt động trong lớp.</span>
+            </div>` : ''}
         </div>
       `;
     }
@@ -991,6 +1009,82 @@ export async function render(ctx) {
       const username = resetBtn.dataset.username;
       const fullName = resetBtn.dataset.name;
       showResetPasswordModal({ id: uId, username, full_name: fullName });
+      return;
+    }
+
+    // Gỡ sinh viên khỏi lớp
+    const removeStudentBtn = t.closest('[data-remove-student]');
+    if (removeStudentBtn) {
+      const studentId = removeStudentBtn.dataset.removeStudent;
+      const studentName = removeStudentBtn.dataset.studentName || 'Sinh viên này';
+      const ok = await confirmDialog({
+        title: 'Gỡ sinh viên khỏi lớp?',
+        body: `${studentName} sẽ bị gỡ khỏi danh sách lớp. Các bài nộp cá nhân của sinh viên không bị xóa.`,
+        cta: 'Gỡ khỏi lớp',
+      });
+      if (!ok) return;
+      try {
+        await api(`/api/classes/${currentClass.classroom.id}/students/${studentId}`, { method: 'DELETE' });
+        toast('Đã gỡ sinh viên khỏi lớp');
+        loadData();
+      } catch (err) {
+        toast(`Lỗi: ${err.message}`);
+      }
+      return;
+    }
+
+    // Xóa bài đã giao
+    const deleteAssignBtn = t.closest('[data-delete-assignment]');
+    if (deleteAssignBtn) {
+      const assignId = deleteAssignBtn.dataset.deleteAssignment;
+      const assignTitle = deleteAssignBtn.dataset.assignTitle || 'Bài tập';
+      const ok = await confirmDialog({
+        title: 'Xóa bài đã giao?',
+        body: `Bài "${assignTitle}" sẽ bị xóa khỏi lớp. Sinh viên sẽ không còn thấy bài này trong danh sách bài giao.`,
+        cta: 'Xóa bài',
+      });
+      if (!ok) return;
+      try {
+        await api(`/api/classes/${currentClass.classroom.id}/assignments/${assignId}`, { method: 'DELETE' });
+        toast('Đã xóa bài giao');
+        loadData();
+      } catch (err) {
+        toast(`Lỗi: ${err.message}`);
+      }
+      return;
+    }
+
+    // Sửa bài đã giao
+    const editAssignBtn = t.closest('[data-edit-assignment]');
+    if (editAssignBtn) {
+      const assignId = Number(editAssignBtn.dataset.editAssignment);
+      const assign = currentClass.assignments?.find(a => a.id === assignId);
+      if (assign) showEditAssignmentModal(assign);
+      return;
+    }
+
+    // Chuyển giao quyền sở hữu lớp
+    if (t.closest('[data-transfer-ownership]')) {
+      const sel = ctx.page.querySelector('[data-transfer-target]');
+      const targetId = sel?.value;
+      if (!targetId) return toast('Chưa chọn người nhận chuyển giao');
+      const targetName = sel.options[sel.selectedIndex]?.textContent || '';
+      const ok = await confirmDialog({
+        title: 'Chuyển giao quyền sở hữu lớp?',
+        body: `Bạn sẽ chuyển quyền Giảng viên chính của lớp này cho ${targetName.trim()}. Bạn sẽ tiếp tục là Đồng quản trị của lớp.`,
+        cta: 'Chuyển giao',
+      });
+      if (!ok) return;
+      try {
+        await api(`/api/classes/${currentClass.classroom.id}/transfer`, {
+          method: 'POST',
+          body: { targetUserId: Number(targetId) }
+        });
+        toast('Đã chuyển giao quyền sở hữu lớp thành công!');
+        loadData();
+      } catch (err) {
+        toast(`Lỗi: ${err.message}`);
+      }
       return;
     }
   };
@@ -1497,6 +1591,125 @@ export async function render(ctx) {
           }
         });
         toast('Giao bài tập thành công!');
+        overlay.remove();
+        loadData();
+      } catch (err) {
+        toast(`Lỗi: ${err.message}`);
+      }
+    };
+  }
+
+  // Modal Sửa bài đã giao
+  async function showEditAssignmentModal(assign) {
+    const overlay = document.createElement('div');
+    overlay.className = 'overlay';
+
+    const fmtDt = (ts) => ts ? new Date(ts - new Date(ts).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+    const fmtDateOnly = (ts) => ts ? new Date(ts - new Date(ts).getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '';
+
+    const startVal = fmtDt(assign.start_at);
+    const endVal = fmtDt(assign.end_at);
+    const deadlineVal = fmtDateOnly(assign.deadline);
+
+    overlay.innerHTML = `
+      <div class="dialog" style="width:min(540px, 95vw);padding:24px;border-radius:14px;background:var(--bg2);display:flex;flex-direction:column;gap:18px">
+        <h3 style="margin:0;font-size:18px;font-weight:700">Sửa Bài Giao: ${esc(assign.title)}</h3>
+        
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div>
+            <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px">Tên bài thực hành / Tiêu đề kiểm tra *</label>
+            <input class="ctl" data-edit-title value="${esc(assign.title)}" style="width:100%" />
+          </div>
+
+          <div>
+            <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px">Khối bài tập</label>
+            <input class="ctl" value="${esc(assign.problem_set_id)}" disabled style="width:100%;opacity:0.7" />
+          </div>
+
+          <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer">
+            <input type="checkbox" data-edit-timed ${assign.is_timed ? 'checked' : ''} />
+            <span>⏱️ <b>Đây là Bài kiểm tra tính giờ</b></span>
+          </label>
+
+          <div data-edit-timed-options style="display:${assign.is_timed ? 'flex' : 'none'};flex-direction:column;gap:12px;background:var(--bg3);padding:14px;border-radius:8px;border:1px solid var(--line)">
+            <div>
+              <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Thời lượng làm bài (phút):</label>
+              <input class="ctl" type="number" data-edit-duration min="5" max="300" value="${assign.duration_minutes || 45}" style="width:100px" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div>
+                <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Thời điểm mở đề:</label>
+                <input class="ctl" type="datetime-local" data-edit-start value="${startVal}" style="width:100%" />
+              </div>
+              <div>
+                <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Thời điểm đóng đề:</label>
+                <input class="ctl" type="datetime-local" data-edit-end value="${endVal}" style="width:100%" />
+              </div>
+            </div>
+          </div>
+
+          <div data-edit-deadline-box style="display:${assign.is_timed ? 'none' : 'block'}">
+            <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px">Hạn chót nộp bài (Deadline):</label>
+            <input class="ctl" type="date" data-edit-deadline value="${deadlineVal}" style="width:100%" />
+          </div>
+
+          <div>
+            <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px">Chế độ hiển thị Test Case</label>
+            <select class="ctl" data-edit-hide-solutions style="width:100%">
+              <option value="1" ${assign.hide_solutions ? 'selected' : ''}>🔒 Ẩn kết quả chi tiết & test ẩn</option>
+              <option value="0" ${!assign.hide_solutions ? 'selected' : ''}>🔓 Mở toàn bộ test case cho sinh viên xem</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px">
+          <button class="btn-ghost" data-cancel>Hủy</button>
+          <button class="btn-primary" data-save-edit>Lưu thay đổi</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const timedCheckbox = overlay.querySelector('[data-edit-timed]');
+    const timedOptions = overlay.querySelector('[data-edit-timed-options]');
+    const deadlineBox = overlay.querySelector('[data-edit-deadline-box]');
+
+    timedCheckbox.onchange = () => {
+      timedOptions.style.display = timedCheckbox.checked ? 'flex' : 'none';
+      deadlineBox.style.display = timedCheckbox.checked ? 'none' : 'block';
+    };
+
+    overlay.querySelector('[data-cancel]').onclick = () => overlay.remove();
+    overlay.querySelector('[data-save-edit]').onclick = async () => {
+      const title = overlay.querySelector('[data-edit-title]').value.trim();
+      const isTimed = timedCheckbox.checked;
+      const durationMinutes = Number(overlay.querySelector('[data-edit-duration]').value) || 45;
+      const hideSolutions = overlay.querySelector('[data-edit-hide-solutions]').value === '1';
+
+      const startAtVal = overlay.querySelector('[data-edit-start]').value;
+      const endAtVal = overlay.querySelector('[data-edit-end]').value;
+      const deadlineVal = overlay.querySelector('[data-edit-deadline]').value;
+
+      const startAt = startAtVal ? new Date(startAtVal).getTime() : null;
+      const endAt = endAtVal ? new Date(endAtVal).getTime() : null;
+      const deadline = (!isTimed && deadlineVal) ? new Date(deadlineVal).getTime() + (24 * 3600 * 1000 - 1000) : null;
+
+      if (!title) return toast('Vui lòng nhập tiêu đề bài');
+
+      try {
+        await api(`/api/classes/${currentClass.classroom.id}/assignments/${assign.id}`, {
+          method: 'PUT',
+          body: {
+            title,
+            deadline,
+            isTimed,
+            durationMinutes,
+            startAt,
+            endAt,
+            hideSolutions
+          }
+        });
+        toast('Đã cập nhật bài tập!');
         overlay.remove();
         loadData();
       } catch (err) {
