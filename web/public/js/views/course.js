@@ -322,7 +322,7 @@ export async function render(ctx) {
     ctx.view.innerHTML = `
       <main class="page home">
         <nav class="crumbs" aria-label="breadcrumb">
-          <button class="link-btn" data-go="#/home">‹ Khóa học</button><span>/</span>
+          <button class="link-btn" data-go="#/home">‹ Lớp học</button><span>/</span>
           <span class="current">${esc(courseName)}</span>
         </nav>
 

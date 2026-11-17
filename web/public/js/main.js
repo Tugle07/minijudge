@@ -5,11 +5,11 @@ import * as authView from './views/auth.js?v=100';
 import * as contestView from './views/contest.js?v=36';
 import * as contestsView from './views/contests.js?v=38';
 import * as homeView from './views/home.js?v=39';
-import * as problemsView from './views/problems.js?v=36';
-import * as problemView from './views/problem.js?v=36';
-import * as profileView from './views/profile.js?v=40';
-import * as courseView from './views/course.js?v=36';
-import * as setView from './views/set.js?v=36';
+import * as problemsView from './views/problems.js?v=37';
+import * as problemView from './views/problem.js?v=37';
+import * as profileView from './views/profile.js?v=41';
+import * as courseView from './views/course.js?v=37';
+import * as setView from './views/set.js?v=37';
 import * as classView from './views/class.js?v=36';
 
 try { sessionStorage.removeItem('mj_dismiss_gclass_prompt'); } catch {}
@@ -20,8 +20,8 @@ const view = document.getElementById('view');
 const ROUTES = {
   login: { view: authView, nav: null, title: 'Đăng nhập' },
   register: { view: authView, nav: null, title: 'Đăng ký' },
-  home: { view: homeView, nav: 'home', title: 'Khóa học' },
-  courses: { view: homeView, nav: 'home', title: 'Khóa học' },
+  home: { view: homeView, nav: 'home', title: 'Lớp học' },
+  courses: { view: homeView, nav: 'home', title: 'Lớp học' },
   problems: { view: problemsView, nav: 'problems', title: 'Bài tập' },
   contests: { view: contestsView, nav: 'contests', title: 'Cuộc thi' },
   contest: { view: contestView, nav: null, title: 'Phòng thi' },
@@ -33,10 +33,21 @@ const ROUTES = {
   classes: { view: profileView, nav: 'profile', title: 'Lớp học của tôi' },
 };
 const NAV = [
-  ['home', 'Khóa học'],
+  ['home', 'Lớp học'],
   ['problems', 'Bài tập'],
   ['contests', 'Cuộc thi'],
 ];
+
+/* Thanh điều hướng dưới đáy cho điện thoại: trên màn hẹp menu chính bị ẩn, trước đây phải mở menu tài khoản mới thấy. */
+const TAB_ICONS = {
+  home: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14z"/>',
+  problems: '<path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13.5 5-3 14"/>',
+  contests: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4"/><path d="M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4"/><path d="M8 20h8"/>',
+  profile: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/>',
+};
+const TABS = [...NAV, ['profile', 'Tôi']];
+const tabIcon = (k) =>
+  `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICONS[k]}</svg>`;
 
 const app = { user: null, cleanup: null };
 
@@ -107,7 +118,8 @@ function renderTopbar(active) {
         <button role="menuitem" data-act="profile">Hồ sơ</button>
         <button role="menuitem" class="danger" data-act="logout">Đăng xuất</button>
       </div>
-    </div>`;
+    </div>
+    <nav class="tabbar" aria-label="Điều hướng chính">${TABS.map(([k, label]) => `<button class="${k === active ? 'on' : ''}" data-go="#/${k}"${k === active ? ' aria-current="page"' : ''}>${tabIcon(k)}<span>${label}</span></button>`).join('')}</nav>`;
   topbar.hidden = false;
 }
 
@@ -182,6 +194,8 @@ async function router() {
   window.scrollTo(0, 0);
   if (route.nav) renderTopbar(route.nav);
   else topbar.hidden = true;
+  /* Trang làm bài có thanh nút riêng ở đáy màn hình nên không hiện thanh điều hướng. */
+  document.body.classList.toggle('has-tabbar', Boolean(route.nav) && page !== 'problem');
   document.title = `${page === 'problem' && arg ? decodeURIComponent(arg) : route.title} · MiniJudge`;
 
   try {
@@ -212,9 +226,15 @@ api('/api/me')
   .finally(router);
 
 let gclassPromptChecked = false;
+/* "Để sau" ở hộp mời liên kết Classroom được nhớ 1 ngày; trước đây F5 là hộp hiện lại. */
+const GCLASS_SNOOZE_MS = 24 * 60 * 60 * 1000;
+const gclassSnoozeKey = () => `mj_gclass_snooze_${app.user?.username || ''}`;
 async function checkStudentClassroomPrompt() {
   if (gclassPromptChecked) return;
   if (!app.user || app.user.role !== 'student') return;
+  try {
+    if (Number(localStorage.getItem(gclassSnoozeKey())) > Date.now()) return;
+  } catch {}
 
   try {
     const status = await api('/api/classroom/status');
@@ -269,11 +289,11 @@ async function checkStudentClassroomPrompt() {
         </div>
 
         <!-- Action buttons (Centered) -->
-        <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-top:4px">
-          <button type="button" class="btn-ghost" data-prompt-dismiss style="height:38px;padding:0 18px;font-size:13.5px;font-weight:500;border-radius:var(--r-sm);border:1px solid var(--line2);background:transparent;color:var(--fg2);cursor:pointer;outline:none;transition:all .15s" onmouseover="this.style.background='var(--bg3)';this.style.color='var(--fg)'" onmouseout="this.style.background='transparent';this.style.color='var(--fg2)'">
+        <div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap-reverse;gap:10px;margin-top:4px">
+          <button type="button" class="btn-ghost" data-prompt-dismiss style="height:38px;padding:0 18px;white-space:nowrap;font-size:13.5px;font-weight:500;border-radius:var(--r-sm);border:1px solid var(--line2);background:transparent;color:var(--fg2);cursor:pointer;outline:none;transition:all .15s" onmouseover="this.style.background='var(--bg3)';this.style.color='var(--fg)'" onmouseout="this.style.background='transparent';this.style.color='var(--fg2)'">
             Để sau
           </button>
-          <button type="button" class="btn-primary" data-prompt-connect style="height:38px;padding:0 18px;font-size:13.5px;font-weight:600;border-radius:var(--r-sm);background:#1a73e8;border:1px solid #1a73e8;color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(26,115,232,0.35);outline:none;transition:all .15s" onmouseover="this.style.background='#1557b0'" onmouseout="this.style.background='#1a73e8'">
+          <button type="button" class="btn-primary" data-prompt-connect style="height:38px;padding:0 18px;white-space:nowrap;font-size:13.5px;font-weight:600;border-radius:var(--r-sm);background:#1a73e8;border:1px solid #1a73e8;color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(26,115,232,0.35);outline:none;transition:all .15s" onmouseover="this.style.background='#1557b0'" onmouseout="this.style.background='#1a73e8'">
             <svg width="15" height="15" viewBox="0 0 24 24"><path fill="#fff" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#fff" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#fff" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#fff" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
             <span>Kết nối Google Classroom</span>
           </button>
@@ -288,6 +308,9 @@ async function checkStudentClassroomPrompt() {
     dlg.querySelector('[data-prompt-connect]')?.focus();
 
     const dismiss = () => {
+      try {
+        localStorage.setItem(gclassSnoozeKey(), String(Date.now() + GCLASS_SNOOZE_MS));
+      } catch {}
       dlg.close();
       dlg.remove();
     };
@@ -303,8 +326,9 @@ async function checkStudentClassroomPrompt() {
       }
     });
 
-    dlg.addEventListener('cancel', () => {
-      dlg.remove();
+    dlg.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      dismiss();
     });
 
     dlg.addEventListener('click', (e) => {

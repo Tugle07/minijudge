@@ -280,7 +280,7 @@ export async function render(ctx) {
     <main class="page" style="max-width:1000px;gap:24px">
       <!-- Header Hồ sơ -->
       <div class="pf-head card-box" style="padding:20px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:center;gap:18px;min-width:0;flex:1;">
+        <div style="display:flex;align-items:center;gap:18px;min-width:0;flex:1 1 280px;">
           <div class="pf-avatar-wrapper" style="position:relative;width:76px;height:76px;flex:none;">
             <div data-avatar-display style="width:76px;height:76px;cursor:${isSelf ? 'pointer' : 'default'}" title="${isSelf ? 'Bấm để đổi ảnh đại diện' : esc(p.fullName || p.username)}">
               ${renderAvatar(p.username, p.avatar, 76, p.fullName)}
