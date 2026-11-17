@@ -51,7 +51,7 @@ export async function render(ctx) {
       <nav class="crumbs" aria-label="breadcrumb">
         ${
           set.group
-            ? `<button class="link-btn" data-go="#/home">Khóa học</button><span>›</span><button class="link-btn" data-go="#/course/${encodeURIComponent(set.group)}">${esc(set.group)}</button>`
+            ? `<button class="link-btn" data-go="#/home">Lớp học</button><span>›</span><button class="link-btn" data-go="#/course/${encodeURIComponent(set.group)}">${esc(set.group)}</button>`
             : `<button class="link-btn" data-go="#/home">Bài tập</button>`
         }
         <span>›</span><span class="current">${esc(set.title)}</span>

@@ -105,7 +105,7 @@ function statementHtml(p, set) {
       <nav class="crumbs" aria-label="breadcrumb">
         ${
           p.set
-            ? `<button class="link-btn" data-go="#/home">Khóa học</button><span>›</span><button class="link-btn" data-go="#/set/${encodeURIComponent(p.set.id)}">${esc(p.set.short)}</button>`
+            ? `<button class="link-btn" data-go="#/home">Lớp học</button><span>›</span><button class="link-btn" data-go="#/set/${encodeURIComponent(p.set.id)}">${esc(p.set.short)}</button>`
             : `<button class="link-btn" data-go="#/problems">Bài tập</button>`
         }
         <span>›</span><span class="current">${esc(p.id)}</span>

@@ -6,10 +6,10 @@ import * as contestView from './views/contest.js?v=36';
 import * as contestsView from './views/contests.js?v=38';
 import * as homeView from './views/home.js?v=39';
 import * as problemsView from './views/problems.js?v=37';
-import * as problemView from './views/problem.js?v=36';
+import * as problemView from './views/problem.js?v=37';
 import * as profileView from './views/profile.js?v=41';
-import * as courseView from './views/course.js?v=36';
-import * as setView from './views/set.js?v=36';
+import * as courseView from './views/course.js?v=37';
+import * as setView from './views/set.js?v=37';
 import * as classView from './views/class.js?v=36';
 
 try { sessionStorage.removeItem('mj_dismiss_gclass_prompt'); } catch {}
@@ -20,8 +20,8 @@ const view = document.getElementById('view');
 const ROUTES = {
   login: { view: authView, nav: null, title: 'Đăng nhập' },
   register: { view: authView, nav: null, title: 'Đăng ký' },
-  home: { view: homeView, nav: 'home', title: 'Khóa học' },
-  courses: { view: homeView, nav: 'home', title: 'Khóa học' },
+  home: { view: homeView, nav: 'home', title: 'Lớp học' },
+  courses: { view: homeView, nav: 'home', title: 'Lớp học' },
   problems: { view: problemsView, nav: 'problems', title: 'Bài tập' },
   contests: { view: contestsView, nav: 'contests', title: 'Cuộc thi' },
   contest: { view: contestView, nav: null, title: 'Phòng thi' },
@@ -33,7 +33,7 @@ const ROUTES = {
   classes: { view: profileView, nav: 'profile', title: 'Lớp học của tôi' },
 };
 const NAV = [
-  ['home', 'Khóa học'],
+  ['home', 'Lớp học'],
   ['problems', 'Bài tập'],
   ['contests', 'Cuộc thi'],
 ];
