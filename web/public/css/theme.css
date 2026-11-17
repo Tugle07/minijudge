@@ -196,7 +196,6 @@ body {
 }
 @media (max-width: 480px) {
   .role-pill { max-width: 84px; font-size: 11.5px; padding: 0 7px; height: 32px; }
-  .notif-btn { width: 32px; height: 32px; }
 }
 
 /* Chuông thông báo & Popover Neo-Brutalist */
@@ -212,6 +211,9 @@ body {
 .notif-btn:hover { background: var(--bg3); box-shadow: var(--hard); }
 .notif-btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
 .notif-btn[aria-expanded="true"] { background: var(--bg3); box-shadow: var(--hard); }
+@media (max-width: 480px) {
+  .notif-btn { width: 32px; height: 32px; }
+}
 .notif-icon { font-size: 16px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
 .notif-badge {
   position: absolute; top: -6px; right: -6px; min-width: 19px; height: 19px; padding: 0 5px;

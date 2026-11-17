@@ -426,7 +426,7 @@ describe('Task 2: Notification Bell Widget (notifications.js)', () => {
         actorAvatar: '',
         refId: '42',
         title: '<script>alert(1)</script> đã gửi lời mời kết bạn',
-        body: 'Nhấn Đồng ý để kết bạn',
+        body: 'Nhấn Đồng ý <img src=x onerror=alert(1)> để kết bạn',
         linkHash: '#/profile?tab=friends',
         readAt: null,
         createdAt: Date.now() - 5000,
@@ -479,8 +479,12 @@ describe('Task 2: Notification Bell Widget (notifications.js)', () => {
 
     assert.equal(popover.hidden, false);
     assert.equal(toggleBtn.getAttribute('aria-expanded'), 'true');
-    assert.ok(!popover.innerHTML.includes('<script>'), 'Must escape script tags');
-    assert.ok(!popover.innerHTML.includes('<img src=x'), 'Must escape img tags');
+    const bodyHtml = host.querySelector('.notif-body').innerHTML;
+    assert.ok(bodyHtml.length > 0);
+    assert.ok(bodyHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), 'Must escape script tags');
+    assert.ok(bodyHtml.includes('&lt;img src=x onerror=alert(1)&gt;'), 'Must escape img tags');
+    assert.ok(!bodyHtml.includes('<script>'), 'Must not contain raw script tags');
+    assert.ok(!bodyHtml.includes('<img src=x'), 'Must not contain raw img tags');
 
     // Accept friend request inline
     const acceptBtn = host.querySelector('[data-notif-action="accept"]');
@@ -641,6 +645,9 @@ describe('Task 2: CSS, Index & Main Navbar Structure Checks', () => {
     }
     assert.match(themeCss, /\.notif-popover\s*\{[^}]*border:\s*1\.5px\s+solid\s+var\(--ink\)/s);
     assert.match(themeCss, /\.notif-popover\s*\{[^}]*box-shadow:\s*var\(--hard\)/s);
+    const baseNotifBtnIdx = themeCss.search(/\.notif-btn\s*\{[^}]*width:\s*36px/s);
+    const mobileNotifBtnIdx = themeCss.search(/@media\s*\(max-width:\s*480px\)\s*\{[^}]*\.notif-btn\s*\{[^}]*width:\s*32px/s);
+    assert.ok(baseNotifBtnIdx > -1 && mobileNotifBtnIdx > baseNotifBtnIdx, 'Mobile @media (max-width: 480px) .notif-btn override must follow base .notif-btn rule');
   });
 
   test('main.js defines 5-item NAV/TABS, role pills, TA roleText, bell mount, and zero inline script handlers', () => {
