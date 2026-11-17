@@ -1711,9 +1711,81 @@
   .auth-box .swap-in { animation: none; }
 }
 
-/* ---------- Nhãn nổi: cắt viền gọn ----------
-   Trước đây nhãn nổi có ô nền tối bo góc đè lên viền sáng, nhìn như miếng dán.
-   Giờ chỉ phủ một dải mảnh (đúng vùng viền + vòng sáng) cùng màu thẻ, nên viền chỉ bị ngắt sau chữ. */
+/* ---------- Ô nhập: viền có khe thật cho nhãn nổi (kiểu "notched outline") ----------
+   Thay cho cách cũ (phủ dải màu lên viền, lộ thành mảng tối vì không trùng được nền phía sau).
+   Viền được vẽ bởi <fieldset class="notch">; <legend> ẩn chữ nhưng giữ đúng bề rộng nhãn để tạo khe
+   trong suốt thật. Khe mở dần khi nhãn bay lên; khi chọn ô viền phát sáng (drop-shadow ôm theo viền,
+   tự hở đúng khe). Ô nhập không còn viền riêng. */
+.auth-box .form-control { position: relative; }
+.auth-box .input,
+.auth-box .input:focus,
+.auth-box .input.err,
+.auth-box .input:-webkit-autofill,
+.auth-box .input:-webkit-autofill:hover,
+.auth-box .input:-webkit-autofill:focus,
+.auth-box .input:-webkit-autofill:active,
+.auth-box .input:autofill {
+  border-color: transparent !important;
+  background-clip: padding-box;
+}
+.auth-box .input:focus { box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.10) !important; }
+.auth-box .input.err { box-shadow: none !important; }
+.auth-box .input:-webkit-autofill:focus,
+.auth-box .input:autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #0c162e inset !important;
+  box-shadow: 0 0 0 1000px #0c162e inset !important;
+}
+
+.auth-box .notch {
+  position: absolute;
+  left: 0; right: 0; top: -6px;
+  height: 56px; /* ô cao 50px + 6px nhô lên cho legend */
+  margin: 0;
+  padding: 0 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  pointer-events: none;
+  z-index: 1;
+  min-width: 0;
+  transition: border-color 0.2s ease, filter 0.25s ease;
+}
+.auth-box .notch legend {
+  display: block;
+  float: none;
+  width: auto;
+  max-width: 0.01px;
+  height: 11px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: nowrap;
+  font-size: 11.9px; /* = cỡ nhãn khi bay lên (14px × 0.85) */
+  font-weight: 600;
+  line-height: 11px;
+  transition: max-width 0.05s ease;
+}
+.auth-box .notch legend span { display: inline-block; padding: 0 5px; }
+
+/* Nhãn bay lên ⇒ mở khe */
+.auth-box .input:focus ~ .notch legend,
+.auth-box .input:not(:placeholder-shown) ~ .notch legend,
+.auth-box .input:-webkit-autofill ~ .notch legend,
+.auth-box .input:autofill ~ .notch legend,
+.auth-box .form-control:has(.user-label.floated) .notch legend {
+  max-width: 100%;
+  transition: max-width 0.12s ease 0.04s;
+}
+
+.auth-box .input:hover ~ .notch { border-color: rgba(255, 255, 255, 0.3); }
+.auth-box .input:focus ~ .notch {
+  border-color: #38bdf8;
+  filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.75)) drop-shadow(0 0 10px rgba(56, 189, 248, 0.35));
+}
+.auth-box .input.err ~ .notch { border-color: #ef4444; filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.5)); }
+
+/* Nhãn: không còn nền (khe đã trong suốt). Căn chữ khớp với khe. */
+.auth-box .user-label,
 .auth-box .input:focus ~ .user-label,
 .auth-box .input:not(:placeholder-shown) ~ .user-label,
 .auth-box .input:-webkit-autofill ~ .user-label,
@@ -1722,25 +1794,9 @@
 .auth-box .input:not(:focus):not(:placeholder-shown) ~ .user-label,
 .auth-box .input:not(:focus):-webkit-autofill ~ .user-label,
 .auth-box .input:not(:focus):autofill ~ .user-label {
-  background: linear-gradient(to bottom,
-    transparent calc(50% - 3px),
-    var(--auth-notch, #0d1320) calc(50% - 3px),
-    var(--auth-notch, #0d1320) calc(50% + 5px),
-    transparent calc(50% + 5px)) !important;
+  background: none !important;
   border-radius: 0 !important;
   padding: 0 5px !important;
 }
-
-/* Ô đang chọn: vòng sáng nằm PHÍA TRONG viền (inset). Vòng sáng ngoài viền trước đây bị dải cắt viền của nhãn
-   cắt thành một thanh tối; giờ nhãn chỉ cần cắt đúng đường viền 1.5px như khi chưa chọn. */
-.auth-box .input:focus {
-  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45), inset 0 0 18px rgba(56, 189, 248, 0.14);
-}
-.auth-box .input:-webkit-autofill:focus,
-.auth-box .input:autofill:focus {
-  -webkit-box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 0 1000px #0c162e inset !important;
-  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 0 1000px #0c162e inset !important;
-}
-.auth-box .input.err {
-  box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.45) !important;
-}
+.auth-box .user-label { left: 13.5px; }
+.auth-box .pw-toggle { z-index: 3; }
