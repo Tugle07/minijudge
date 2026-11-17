@@ -183,9 +183,9 @@ export async function render(ctx) {
       : `
         <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-lg);padding:40px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px">
           <span style="font-size:48px">🏫</span>
-          <div style="font-weight:700;font-size:17px">Chưa có lớp học nào</div>
-          <div class="faint" style="font-size:14px;max-width:460px">Tạo lớp học đầu tiên của bạn để nhập danh sách sinh viên, giao bài tập tự luyện và liên kết với Google Classroom.</div>
-          <button class="btn-primary" data-new-class style="margin-top:8px;border-radius:var(--r-sm)">Tạo Lớp Học Ngay</button>
+          <div style="font-weight:700;font-size:17px">${studentTA ? 'Bạn chưa được phân công trợ giảng lớp nào' : readOnlyAdmin ? 'Chưa có lớp học nào trong hệ thống' : 'Chưa có lớp học nào'}</div>
+          <div class="faint" style="font-size:14px;max-width:460px">${studentTA ? 'Khi giảng viên phân công bạn làm trợ giảng cho một lớp học, lớp sẽ xuất hiện tại đây.' : readOnlyAdmin ? 'Khi giảng viên tạo lớp học mới, danh sách lớp toàn hệ thống sẽ xuất hiện tại đây.' : 'Tạo lớp học đầu tiên của bạn để nhập danh sách sinh viên, giao bài tập tự luyện và liên kết với Google Classroom.'}</div>
+          ${!studentTA && !readOnlyAdmin ? '<button class="btn-primary" data-new-class style="margin-top:8px;border-radius:var(--r-sm)">Tạo Lớp Học Ngay</button>' : ''}
         </div>
       `;
 
@@ -930,13 +930,15 @@ export async function render(ctx) {
 
     // Đồng bộ sinh viên từ Google Classroom
     if (t.closest('[data-sync-google-students]')) {
+      const classId = getClassId();
+      if (!classId) return;
       const btn = t.closest('[data-sync-google-students]');
       btn.disabled = true;
       btn.textContent = 'Đang đồng bộ...';
       try {
-        const res = await api(`/api/classes/${currentClassId}/sync-google-students`, { method: 'POST' });
+        const res = await api(`/api/classes/${classId}/sync-google-students`, { method: 'POST' });
         toast(res.message || 'Đã đồng bộ sinh viên thành công!');
-        loadClassDetail(currentClassId);
+        await loadData();
       } catch (err) {
         toast(`Lỗi: ${err.message}`);
         btn.disabled = false;

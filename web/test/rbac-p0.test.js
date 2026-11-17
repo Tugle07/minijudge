@@ -18,7 +18,7 @@ let dataDir;
 
 function client() {
   let cookie = '';
-  return async (url, { method = 'GET', body } = {}) => {
+  const raw = async (url, { method = 'GET', body } = {}) => {
     const res = await fetch(BASE + url, {
       method,
       headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
@@ -26,8 +26,14 @@ function client() {
     });
     const set = res.headers.get('set-cookie');
     if (set) cookie = set.split(';')[0];
+    return res;
+  };
+  const req = async (url, opts) => {
+    const res = await raw(url, opts);
     return { status: res.status, data: await res.json().catch(() => ({})) };
   };
+  req.raw = raw;
+  return req;
 }
 
 before(async () => {
@@ -343,5 +349,53 @@ describe('RBAC P0: Login taClasses sync & Teacher student-profile visibility', (
     assert.equal(afterAccept.status, 200);
     assert.equal(afterAccept.data.isPrivateHidden, false, 'Active co-manager in class_staff must see student details');
     assert.equal(afterAccept.data.recent.length, 1);
+  });
+
+  test('GET /api/classes/:id/export-dossier maps Python submissions to .py (not .cpp) in ZIP entries', async () => {
+    const users = (await admin('/api/admin/users')).data;
+    const svAId = users.find((u) => u.username === 'sv_a').id;
+
+    const db = new DatabaseSync(path.join(dataDir, 'minijudge.db'));
+    try {
+      const insertAc = db.prepare(
+        `INSERT INTO submissions (user_id, problem_id, source, verdict, time_ms, memory_kb, tests_passed, test_count, lang, created_at)
+         VALUES (?, ?, ?, 'AC', 15, 2048, 1, 1, ?, ?)`,
+      );
+      const now = Date.now();
+      insertAc.run(svAId, 'P01', 'print(int(input()) * 2)\n', 'py', now);
+      insertAc.run(svAId, 'ADM_PUB', 'print(1)\n', 'pypy3', now + 1);
+      insertAc.run(svAId, 'TCH_A1', 'int main(){return 0;}\n', 'c', now + 2);
+    } finally {
+      db.close();
+    }
+
+    const res = await teacherA.raw(`/api/classes/${classAId}/export-dossier`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type') || '', /application\/zip/i);
+
+    const buf = Buffer.from(await res.arrayBuffer());
+    const eocdPos = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    assert.notEqual(eocdPos, -1, 'ZIP End of Central Directory must be present');
+    const totalEntries = buf.readUInt16LE(eocdPos + 10);
+    let pos = buf.readUInt32LE(eocdPos + 16);
+    const names = [];
+    for (let i = 0; i < totalEntries; i++) {
+      assert.equal(buf.readUInt32LE(pos), 0x02014b50, 'Central directory signature must match');
+      const nameLen = buf.readUInt16LE(pos + 28);
+      const extraLen = buf.readUInt16LE(pos + 30);
+      const commentLen = buf.readUInt16LE(pos + 32);
+      names.push(buf.toString('utf8', pos + 46, pos + 46 + nameLen));
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+
+    assert.equal(names.some((n) => n.endsWith('/P01_AC.py')), true, `Expected .py entry for P01, got: ${names.join(', ')}`);
+    assert.equal(names.some((n) => n.endsWith('/P01_AC.cpp')), false, 'P01 with lang=py must not be exported as .cpp');
+    assert.equal(names.some((n) => n.endsWith('/ADM_PUB_AC.py')), true, `Expected .py entry for pypy3 ADM_PUB, got: ${names.join(', ')}`);
+    assert.equal(names.some((n) => n.endsWith('/ADM_PUB_AC.cpp')), false, 'ADM_PUB with lang=pypy3 must not be exported as .cpp');
+    assert.equal(names.some((n) => n.endsWith('/TCH_A1_AC.c')), true, `Expected .c entry for TCH_A1, got: ${names.join(', ')}`);
+
+    // TA in class still receives 403 on dossier export
+    const taRes = await studentTa.raw(`/api/classes/${classAId}/export-dossier`);
+    assert.equal(taRes.status, 403);
   });
 });

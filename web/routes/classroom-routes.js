@@ -6,6 +6,9 @@ import { createZipBuffer } from '../lib/zip-stream.js';
 const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+const LANG_EXT = { c: 'c', py: 'py', pypy3: 'py', cpp: 'cpp', cpp14: 'cpp' };
+const extOfLang = (lang) => LANG_EXT[String(lang || '').toLowerCase()] || 'cpp';
+
 /* Chống giả mạo OAuth: state ngẫu nhiên lưu trong cookie, callback phải khớp đúng cookie đó. */
 const STATE_COOKIE = 'g_oauth';
 const STATE_TTL_SEC = 600;
@@ -1442,7 +1445,7 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
       for (const sub of subs) {
         if (seenProblems.has(sub.problem_id)) continue;
         seenProblems.add(sub.problem_id);
-        const ext = sub.lang === 'c' ? 'c' : 'cpp';
+        const ext = extOfLang(sub.lang);
         const dateStr = new Date(sub.created_at).toLocaleString('vi-VN');
         const header = `/**\n * MiniJudge Submission Backup - Hồ sơ minh chứng học phần\n * Sinh viên: ${student.full_name || ''} (${student.mssv})\n * Lớp: ${cls.name} (${cls.class_code})\n * Bài tập: ${sub.problem_id}\n * Kết quả: ${sub.verdict} (${sub.tests_passed}/${sub.test_count} tests)\n * Thời gian nộp: ${dateStr}\n */\n\n`;
         entries.push({
