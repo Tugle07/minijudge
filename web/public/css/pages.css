@@ -1800,3 +1800,34 @@
 }
 .auth-box .user-label { left: 13.5px; }
 .auth-box .pw-toggle { z-index: 3; }
+
+/* Đầu viền ở khe được bo tròn: mỗi đầu cắt gắn một nửa hình tròn (đường kính = độ dày viền) cùng màu viền,
+   nằm ngay trong khe nên không chồng lên viền (không bị đậm màu chỗ nối). Màu viền đi qua biến --notch-c. */
+.auth-box .notch { --notch-c: rgba(255, 255, 255, 0.16); --notch-w: 1.5px; border-color: var(--notch-c); border-width: var(--notch-w); }
+.auth-box .input:hover ~ .notch { --notch-c: rgba(255, 255, 255, 0.3); }
+.auth-box .input:focus ~ .notch { --notch-c: #38bdf8; }
+.auth-box .input.err ~ .notch { --notch-c: #ef4444; }
+.auth-box .notch legend { position: relative; overflow: visible; visibility: visible; color: transparent; }
+.auth-box .notch legend::before,
+.auth-box .notch legend::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: calc(var(--notch-w) / 2);
+  height: var(--notch-w);
+  transform: translateY(-50%);
+  background: var(--notch-c);
+  opacity: 0;
+  transition: opacity 0.1s ease, background-color 0.2s ease;
+}
+.auth-box .notch legend::before { left: 0; border-radius: 0 999px 999px 0; }
+.auth-box .notch legend::after { right: 0; border-radius: 999px 0 0 999px; }
+.auth-box .input:focus ~ .notch legend::before, .auth-box .input:focus ~ .notch legend::after,
+.auth-box .input:not(:placeholder-shown) ~ .notch legend::before, .auth-box .input:not(:placeholder-shown) ~ .notch legend::after,
+.auth-box .input:-webkit-autofill ~ .notch legend::before, .auth-box .input:-webkit-autofill ~ .notch legend::after,
+.auth-box .input:autofill ~ .notch legend::before, .auth-box .input:autofill ~ .notch legend::after,
+.auth-box .form-control:has(.user-label.floated) .notch legend::before,
+.auth-box .form-control:has(.user-label.floated) .notch legend::after {
+  opacity: 1;
+  transition-delay: 0.08s;
+}
