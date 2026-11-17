@@ -437,6 +437,161 @@ describe('Friends & Notifications API', () => {
     assert.strictEqual(p01Two.friendSolved, true);
     assert.strictEqual(p01Two.friendSolvedCount, 2);
   });
+
+  test('10. PATCH /api/me/profile validates fullName (2..60 chars, 400 on invalid, 200 on valid) and persists on /api/me', async () => {
+    const unauth = await anon('/api/me/profile', { method: 'PATCH', body: { fullName: 'Hợp Lệ' } });
+    assert.equal(unauth.status, 401);
+
+    for (const bad of ['', '   ', 'A', 'X'.repeat(61), 123, null]) {
+      const r = await userA('/api/me/profile', { method: 'PATCH', body: { fullName: bad } });
+      assert.equal(r.status, 400, `Expected 400 for fullName=${JSON.stringify(bad)}`);
+      assert.ok(r.data.fields?.fullName || r.data.error);
+    }
+
+    const minValid = await userA('/api/me/profile', { method: 'PATCH', body: { fullName: 'An' } });
+    assert.equal(minValid.status, 200);
+    assert.equal(minValid.data.fullName, 'An');
+
+    const maxValid = await userA('/api/me/profile', { method: 'PATCH', body: { fullName: 'B'.repeat(60) } });
+    assert.equal(maxValid.status, 200);
+    assert.equal(maxValid.data.fullName, 'B'.repeat(60));
+
+    const normValid = await userA('/api/me/profile', { method: 'PATCH', body: { fullName: '  Trần   Văn   Alpha Mới  ' } });
+    assert.equal(normValid.status, 200);
+    assert.equal(normValid.data.fullName, 'Trần Văn Alpha Mới');
+
+    const me = await userA('/api/me');
+    assert.equal(me.status, 200);
+    assert.equal(me.data.user.fullName, 'Trần Văn Alpha Mới');
+
+    const prof = await userA('/api/me/profile');
+    assert.equal(prof.status, 200);
+    assert.equal(prof.data.fullName, 'Trần Văn Alpha Mới');
+  });
+
+  test('11. GET /api/me/profile retains 182-day activity + returns byLang/friendsCount/taClasses; /api/users/:username/profile returns friendStatus & friendshipId', async () => {
+    const db = new DatabaseSync(path.join(dataDir, 'minijudge.db'));
+    const now = Date.now();
+    try {
+      const ins = db.prepare(
+        `INSERT INTO submissions (user_id, problem_id, source, verdict, time_ms, memory_kb, tests_passed, test_count, lang, created_at)
+         VALUES (?, ?, 'int main(){return 0;}', ?, 12, 1024, ?, 1, ?, ?)`,
+      );
+      ins.run(ids.sv_alpha, 'P01', 'AC', 1, 'c', now - 40_000);
+      ins.run(ids.sv_alpha, 'P02', 'AC', 1, 'cpp', now - 30_000);
+      ins.run(ids.sv_alpha, 'P03', 'WA', 0, 'python', now - 20_000);
+    } finally {
+      db.close();
+    }
+
+    const meProf = await userA('/api/me/profile');
+    assert.equal(meProf.status, 200);
+    assert.equal(meProf.data.activity.length, 182);
+    assert.equal(meProf.data.activeDays, 1);
+    assert.ok(meProf.data.bestDay.count >= 3);
+    assert.equal(typeof meProf.data.byLang, 'object');
+    assert.equal(meProf.data.byLang.c, 1);
+    assert.equal(meProf.data.byLang.cpp, 1);
+    assert.equal(meProf.data.byLang.py, 1);
+    assert.equal(meProf.data.friendsCount, 2);
+    assert.equal(meProf.data.taClasses, 0);
+
+    // sv_beta and sv_gamma are NOT friends yet -> friendStatus === 'none'
+    const noneView = await userB('/api/users/sv_gamma/profile');
+    assert.equal(noneView.status, 200);
+    assert.equal(noneView.data.friendStatus, 'none');
+    assert.equal(noneView.data.friendshipId, null);
+    assert.equal(noneView.data.activity.length, 182);
+    assert.equal(typeof noneView.data.byLang, 'object');
+    assert.equal(noneView.data.byLang.c, 1);
+    assert.equal(noneView.data.friendsCount, 1);
+
+    // sv_beta sends request to sv_gamma -> pending_sent for beta, pending_received for gamma
+    const reqBC = await userB('/api/friends/request', { method: 'POST', body: { targetUserId: ids.sv_gamma } });
+    assert.equal(reqBC.status, 201);
+    const fid = reqBC.data.friendshipId;
+
+    const sentView = await userB('/api/users/sv_gamma/profile');
+    assert.equal(sentView.data.friendStatus, 'pending_sent');
+    assert.equal(sentView.data.friendshipId, fid);
+
+    const recvView = await userC('/api/users/sv_beta/profile');
+    assert.equal(recvView.data.friendStatus, 'pending_received');
+    assert.equal(recvView.data.friendshipId, fid);
+
+    // sv_gamma accepts -> accepted for both
+    assert.equal((await userC(`/api/friends/${fid}/accept`, { method: 'POST' })).status, 200);
+    const accView = await userB('/api/users/sv_gamma/profile');
+    assert.equal(accView.data.friendStatus, 'accepted');
+    assert.equal(accView.data.friendshipId, fid);
+  });
+
+  test('12. GET /api/me/submissions supports pagination + verdict/lang/q filters scoped to req.user, while GET /api/submissions remains Array', async () => {
+    assert.equal((await anon('/api/me/submissions')).status, 401);
+
+    const db = new DatabaseSync(path.join(dataDir, 'minijudge.db'));
+    const now = Date.now();
+    try {
+      const ins = db.prepare(
+        `INSERT INTO submissions (user_id, problem_id, source, verdict, time_ms, memory_kb, tests_passed, test_count, lang, contest_id, created_at)
+         VALUES (?, ?, ?, ?, 15, 1024, ?, 1, ?, ?, ?)`,
+      );
+      for (let i = 0; i < 10; i++) {
+        ins.run(ids.sv_alpha, 'P01', 'int main(){return 0;}', 'AC', 1, 'c', null, now + i * 100);
+      }
+      ins.run(ids.sv_alpha, 'P02', 'print(1)', 'CE', 0, 'py', null, now + 2000);
+      // Contest submission should not mix into practice /api/me/submissions
+      ins.run(ids.sv_alpha, 'P01', 'int main(){return 0;}', 'AC', 1, 'c', 999, now + 3000);
+    } finally {
+      db.close();
+    }
+
+    // Total practice submissions for sv_alpha: 3 from test 11 + 11 here = 14
+    const page1 = await userA('/api/me/submissions?page=1&limit=10');
+    assert.equal(page1.status, 200);
+    assert.equal(page1.data.total, 14);
+    assert.equal(page1.data.page, 1);
+    assert.equal(page1.data.pages, 2);
+    assert.equal(page1.data.rows.length, 10);
+    assert.equal(Object.hasOwn(page1.data.rows[0], 'source'), false, 'List endpoint must not leak source');
+
+    const page2 = await userA('/api/me/submissions?page=2&limit=10');
+    assert.equal(page2.status, 200);
+    assert.equal(page2.data.page, 2);
+    assert.equal(page2.data.rows.length, 4);
+
+    const onlyAc = await userA('/api/me/submissions?page=1&limit=10&verdict=AC');
+    assert.equal(onlyAc.status, 200);
+    assert.equal(onlyAc.data.total, 12);
+    assert.equal(onlyAc.data.pages, 2);
+    assert.equal(onlyAc.data.rows.length, 10);
+    assert.ok(onlyAc.data.rows.every((r) => r.verdict === 'AC'));
+
+    const onlyPy = await userA('/api/me/submissions?lang=py');
+    assert.equal(onlyPy.status, 200);
+    assert.equal(onlyPy.data.total, 2);
+    assert.ok(onlyPy.data.rows.every((r) => r.lang === 'py'));
+
+    const byTitle = await userA('/api/me/submissions?q=' + encodeURIComponent('Đoạn con'));
+    assert.equal(byTitle.status, 200);
+    assert.equal(byTitle.data.total, 2);
+    assert.ok(byTitle.data.rows.every((r) => r.problemId === 'P02'));
+
+    // Strictly scoped to req.user (sv_beta sees only sv_beta's 2 practice submissions, never sv_alpha's)
+    const betaSubs = await userB('/api/me/submissions');
+    assert.equal(betaSubs.status, 200);
+    assert.equal(betaSubs.data.total, 2);
+    assert.ok(betaSubs.data.rows.every((r) => r.problemId === 'P01' || r.problemId === 'P03'));
+
+    // Non-authorized user cannot view sv_alpha's submissions via /api/users/:username/submissions
+    const forbidOther = await userC('/api/users/sv_alpha/submissions');
+    assert.equal(forbidOther.status, 403);
+
+    // Backwards compatibility: GET /api/submissions continues returning an Array
+    const legacyArr = await userA('/api/submissions');
+    assert.equal(legacyArr.status, 200);
+    assert.equal(Array.isArray(legacyArr.data), true);
+  });
 });
 
 describe('Problemset Pure Filter Helpers & Static Checks', () => {
@@ -725,7 +880,215 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
     assert.match(probsetCss, /@media\s*\(max-width:\s*640px\)[\s\S]*td:nth-child\(7\)\s*\{[^}]*grid-area:\s*act/);
 
     assert.ok(mainJs.includes('./views/problems.js?v=312'));
-    assert.ok(indexHtml.includes('css/pages.css?v=317'));
-    assert.ok(indexHtml.includes('js/main.js?v=315'));
+    assert.ok(mainJs.includes('./views/profile.js?v=311'));
+    assert.ok(indexHtml.includes('css/pages.css?v=318'));
+    assert.ok(indexHtml.includes('js/main.js?v=316'));
+  });
+});
+
+describe('Task 4: Profile Helpers, Privacy, Role Badges & Neo-Brutalist UI Checks', () => {
+  test('resolveInitialTab enforces ?tab= precedence over #/classes and gates by tab availability', async () => {
+    const { resolveInitialTab } = await import('../public/js/views/profile.js');
+    assert.equal(typeof resolveInitialTab, 'function');
+
+    // #/classes opens classes when available
+    assert.equal(
+      resolveInitialTab({ ctxPage: 'classes', hash: '#/classes', availability: { hasClassesTab: true } }),
+      'classes',
+    );
+    // Explicit ?tab=overview overrides #/classes
+    assert.equal(
+      resolveInitialTab({
+        ctxPage: 'classes',
+        hash: '#/classes?tab=overview',
+        query: new URLSearchParams('tab=overview'),
+        availability: { hasClassesTab: true },
+      }),
+      'overview',
+    );
+    // ?tab=friends and ?tab=history open on self, fall back to overview when unavailable
+    assert.equal(
+      resolveInitialTab({
+        ctxPage: 'profile',
+        hash: '#/profile?tab=friends',
+        query: new URLSearchParams('tab=friends'),
+        availability: { hasFriendsTab: true },
+      }),
+      'friends',
+    );
+    assert.equal(
+      resolveInitialTab({
+        ctxPage: 'profile',
+        hash: '#/profile/other?tab=friends',
+        query: new URLSearchParams('tab=friends'),
+        availability: { hasFriendsTab: false },
+      }),
+      'overview',
+    );
+    assert.equal(
+      resolveInitialTab({
+        ctxPage: 'profile',
+        hash: '#/profile?tab=history',
+        query: new URLSearchParams('tab=history'),
+        availability: { hasHistoryTab: true },
+      }),
+      'history',
+    );
+    assert.equal(
+      resolveInitialTab({
+        ctxPage: 'profile',
+        hash: '#/profile/other?tab=history',
+        query: new URLSearchParams('tab=history'),
+        availability: { hasHistoryTab: false },
+      }),
+      'overview',
+    );
+    assert.equal(
+      resolveInitialTab({
+        ctxPage: 'profile',
+        hash: '#/profile?tab=unsolved',
+        query: new URLSearchParams('tab=unsolved'),
+        availability: { hasUnsolvedTab: true },
+      }),
+      'unsolved',
+    );
+    assert.equal(
+      resolveInitialTab({
+        ctxPage: 'profile',
+        hash: '#/profile?tab=contests',
+        query: new URLSearchParams('tab=contests'),
+        availability: { hasContestsTab: true },
+      }),
+      'contests',
+    );
+  });
+
+  test('profile.js renders role-accurate badges, suppresses student flavor on GV/Admin, renders byLang/friends/history & privacy tooltip', async () => {
+    const { render } = await import('../public/js/views/profile.js');
+    const origLoc = globalThis.location;
+    const origHist = globalThis.history;
+    const origFetch = globalThis.fetch;
+
+    const activity = Array(182).fill(0);
+    activity[181] = 2;
+
+    let profilePayload;
+    globalThis.location = { hash: '#/profile' };
+    globalThis.history = { replaceState: () => {} };
+    globalThis.fetch = async (url) => {
+      if (url === '/api/me/profile' || url.startsWith('/api/users/')) {
+        return { ok: true, status: 200, json: async () => profilePayload };
+      }
+      if (url === '/api/my-classes') return { ok: true, status: 200, json: async () => [] };
+      if (url === '/api/classroom/status') return { ok: true, status: 200, json: async () => ({ connected: false }) };
+      if (url === '/api/friends') return { ok: true, status: 200, json: async () => ({ friends: [], incoming: [], outgoing: [] }) };
+      if (url.startsWith('/api/me/submissions')) return { ok: true, status: 200, json: async () => ({ total: 0, page: 1, pages: 1, rows: [] }) };
+      return { ok: true, status: 200, json: async () => ({}) };
+    };
+
+    const fakeRoot = {
+      innerHTML: '',
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+
+    try {
+      // 1. Teacher self-profile: must show "Giảng viên", must suppress "Tân thủ C" & "Mẹo: nhập MSSV" & "Soi bạn học"
+      profilePayload = {
+        id: 10,
+        username: 'gv_tuan',
+        fullName: 'Thầy Tuấn',
+        role: 'teacher',
+        taClasses: 0,
+        avatar: '',
+        createdAt: Date.now() - 86_400_000,
+        isSelf: true,
+        isAdminViewer: false,
+        isPrivateHidden: false,
+        friendsCount: 3,
+        solved: 0,
+        tried: 0,
+        submissions: 2,
+        acRate: 50,
+        streak: 1,
+        verdicts: { AC: 1, WA: 1 },
+        byLang: { c: 1, py: 1 },
+        activity,
+        activityEnd: Date.now(),
+        activeDays: 1,
+        longestStreak: 1,
+        bestDay: { at: Date.now(), count: 2 },
+        unsolved: [],
+        unsolvedTotal: 0,
+        recent: [],
+        practiceVerdicts: { AC: 1, WA: 1 },
+        contests: [],
+        sets: [],
+      };
+      const cleanTeacher = await render({ view: fakeRoot, page: 'profile', user: { username: 'gv_tuan', role: 'teacher' }, query: new URLSearchParams('') });
+      assert.ok(fakeRoot.innerHTML.includes('Giảng viên'));
+      assert.equal(fakeRoot.innerHTML.includes('Tân thủ C'), false, 'GV profile must not show student coder rank');
+      assert.equal(fakeRoot.innerHTML.includes('Mẹo:'), false, 'GV profile must not show student MSSV tip');
+      assert.equal(fakeRoot.innerHTML.includes('Soi bạn học'), false, 'Lookup moved into Friends tab');
+      assert.ok(fakeRoot.innerHTML.includes('Đổi tên hiển thị'));
+      assert.ok(fakeRoot.innerHTML.includes('Bạn bè'));
+      assert.ok(fakeRoot.innerHTML.includes('Lịch sử nộp bài'));
+      assert.ok(fakeRoot.innerHTML.includes('Ngôn ngữ lập trình'));
+      assert.ok(fakeRoot.innerHTML.includes('Python 3'));
+      cleanTeacher?.();
+
+      // 2. Admin self-profile: must show "Quản trị viên", suppress "Tân thủ C"
+      profilePayload = { ...profilePayload, username: 'adm_root', fullName: 'Admin Hệ Thống', role: 'admin' };
+      const cleanAdmin = await render({ view: fakeRoot, page: 'profile', user: { username: 'adm_root', role: 'admin' }, query: new URLSearchParams('') });
+      assert.ok(fakeRoot.innerHTML.includes('Quản trị viên'));
+      assert.equal(fakeRoot.innerHTML.includes('Tân thủ C'), false, 'Admin profile must not show student coder rank');
+      cleanAdmin?.();
+
+      // 3. Student TA other-profile: shows "Sinh viên · Trợ giảng 2 lớp", contextual friend button, and updated privacy tooltip
+      globalThis.location.hash = '#/profile/sv_ta';
+      profilePayload = {
+        ...profilePayload,
+        id: 22,
+        username: 'sv_ta',
+        fullName: 'Nguyễn Trợ Giảng',
+        role: 'student',
+        taClasses: 2,
+        isSelf: false,
+        friendStatus: 'pending_received',
+        friendshipId: 77,
+        solved: 1,
+        unsolvedTotal: 1,
+        unsolved: [{ problemId: 'P02', title: 'Bài 2', verdict: 'WA', tries: 1, testsPassed: 0, testCount: 1, createdAt: Date.now() }],
+        recent: [{ problemId: 'P02', title: 'Bài 2', verdict: 'WA', testsPassed: 0, testCount: 1, createdAt: Date.now() }],
+      };
+      const cleanTa = await render({ view: fakeRoot, page: 'profile', arg: 'sv_ta', user: { username: 'gv_tuan', role: 'teacher' }, query: new URLSearchParams('') });
+      assert.ok(fakeRoot.innerHTML.includes('Sinh viên · Trợ giảng 2 lớp'));
+      assert.ok(fakeRoot.innerHTML.includes('Đồng ý'));
+      assert.ok(fakeRoot.innerHTML.includes('Từ chối'));
+      assert.ok(fakeRoot.innerHTML.includes('Chỉ bạn, Giảng viên lớp và Admin mới nhìn thấy'));
+      assert.equal(fakeRoot.innerHTML.includes('Chỉ bạn và Admin mới nhìn thấy'), false);
+      cleanTa?.();
+    } finally {
+      globalThis.location = origLoc;
+      globalThis.history = origHist;
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  test('Task 4 CSP & Neo-Brutalist CSS checks: zero inline handlers in profile.js and zero hardcoded hex in new .pf-* CSS', () => {
+    const profileJs = fs.readFileSync(path.join(WEB, 'public/js/views/profile.js'), 'utf8');
+    const pagesCss = fs.readFileSync(path.join(WEB, 'public/css/pages.css'), 'utf8');
+    const mainJs = fs.readFileSync(path.join(WEB, 'public/js/main.js'), 'utf8');
+
+    assert.doesNotMatch(profileJs, /\son[a-z]+=/i, 'profile.js must not contain inline event handlers');
+    assert.ok(mainJs.includes('updateUserFullName'));
+
+    const t4Start = pagesCss.indexOf('/* ---------- Hồ sơ Task 4:');
+    const t4End = pagesCss.indexOf('/* ---------- Bài nộp của tôi / Xếp hạng ---------- */', t4Start);
+    assert.ok(t4Start >= 0 && t4End > t4Start);
+    const t4Css = pagesCss.slice(t4Start, t4End);
+    assert.ok(t4Css.includes('--ink'));
+    assert.ok(t4Css.includes('--hard'));
+    assert.doesNotMatch(t4Css, /#[0-9a-fA-F]{3,8}\b/, 'New .pf-* CSS must not use hardcoded hex colors');
   });
 });

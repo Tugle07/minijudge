@@ -1450,6 +1450,359 @@
 .pf-dialog::backdrop { background: rgb(0 0 0 / .4); }
 .pf-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+/* ---------- Hồ sơ Task 4: Vai trò, Bạn bè, Ngôn ngữ & Lịch sử (Neo-Brutalist) ---------- */
+.pf-role-badge.ta {
+  border-color: var(--ink);
+  color: var(--ac);
+  background: color-mix(in oklch, var(--ac) 14%, var(--bg2));
+}
+.pf-friend-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pf-friend-btn.is-accepted {
+  background: color-mix(in oklch, var(--ac) 14%, var(--bg2));
+  color: var(--ac);
+  border: var(--bw) solid var(--ink);
+  box-shadow: var(--hard-sm);
+}
+.pf-friend-btn.is-pending {
+  background: var(--bg3);
+  color: var(--fg2);
+  border: var(--bw) solid var(--ink);
+}
+.pf-btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.pf-btn-danger:hover {
+  color: var(--wa);
+  border-color: var(--wa);
+}
+
+/* Language breakdown bars */
+.pf-lang-list { display: flex; flex-direction: column; gap: 12px; }
+.pf-lang-row { display: flex; flex-direction: column; gap: 5px; }
+.pf-lang-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.pf-lang-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--fg); }
+.pf-lang-meta { font-size: 12.5px; }
+.pf-lang-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid var(--ink);
+  display: inline-block;
+  background: var(--accent);
+}
+.pf-lang-track {
+  height: 10px;
+  border-radius: var(--r-xs);
+  border: var(--bw) solid var(--ink);
+  background: var(--bg3);
+  overflow: hidden;
+}
+.pf-lang-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width .22s ease;
+}
+.pf-lang-dot[data-lang="c"], .pf-lang-fill[data-lang="c"] { background: var(--fg2); }
+.pf-lang-dot[data-lang="cpp14"], .pf-lang-fill[data-lang="cpp14"] { background: var(--ac); }
+.pf-lang-dot[data-lang="cpp"], .pf-lang-fill[data-lang="cpp"] { background: var(--accent); }
+.pf-lang-dot[data-lang="py"], .pf-lang-fill[data-lang="py"] { background: var(--tle); }
+.pf-lang-dot[data-lang="pypy3"], .pf-lang-fill[data-lang="pypy3"] { background: var(--re); }
+
+/* Friends tab */
+.pf-friend-search-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pf-friend-search-input {
+  flex: 1 1 240px;
+  min-width: 0;
+  height: 40px;
+  border: var(--bw) solid var(--ink);
+}
+.pf-hint-line { font-size: 13px; display: block; }
+.pf-friend-search-list { display: flex; flex-direction: column; gap: 10px; }
+.pf-friend-search-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: var(--bw) solid var(--ink);
+  background: var(--bg3);
+  box-shadow: var(--hard-sm);
+}
+.pf-friend-who { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 220px; }
+.pf-friend-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pf-friend-name-line { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.pf-friend-name { font-weight: 700; font-size: 14.5px; color: var(--fg); text-decoration: none; }
+.pf-friend-name:hover { color: var(--accent-text); text-decoration: underline; }
+.pf-mini-role {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--ink);
+  background: var(--bg2);
+  color: var(--fg2);
+}
+.pf-mini-role.admin { color: var(--wa); }
+.pf-mini-role.teacher { color: var(--accent-text); }
+.pf-mini-role.ta { color: var(--ac); }
+.pf-friend-actions-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pf-friend-chip {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  border: var(--bw) solid var(--ink);
+  background: color-mix(in oklch, var(--ac) 14%, var(--bg2));
+  color: var(--ac);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+}
+.pf-friend-requests-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+.pf-friends-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.pf-friend-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--r-md);
+  border: var(--bw) solid var(--ink);
+  background: var(--bg2);
+  box-shadow: var(--hard);
+}
+.pf-friend-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pf-friend-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--bg3);
+}
+.pf-friend-stat-label { font-size: 11.5px; color: var(--fg3); font-weight: 600; }
+.pf-friend-stat b { font-size: 16px; color: var(--fg); }
+.pf-friend-stat small { font-size: 11px; }
+.pf-friend-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.pf-empty-box {
+  padding: 20px;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--line2);
+  background: var(--bg3);
+  text-align: center;
+}
+
+/* History tab & code-view modal */
+.pf-hist-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pf-hist-search {
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 38px;
+  border: var(--bw) solid var(--ink);
+}
+.pf-hist-toolbar .ctl {
+  height: 38px;
+  border: var(--bw) solid var(--ink);
+}
+.pf-hist-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r-md);
+  background: var(--bg2);
+}
+.pf-hist-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.pf-hist-table th {
+  text-align: left;
+  padding: 11px 12px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  background: color-mix(in oklch, var(--accent) 9%, var(--bg3));
+  border-bottom: var(--bw) solid var(--ink);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.pf-hist-table td {
+  padding: 11px 12px;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+.pf-hist-table tbody tr:hover { background: var(--bg3); }
+.pf-hist-prob {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 260px;
+  color: var(--fg);
+  text-decoration: none;
+}
+.pf-hist-prob:hover b { color: var(--accent-text); text-decoration: underline; }
+.pf-hist-verdict { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.pf-hist-act { text-align: right; white-space: nowrap; }
+.pf-hist-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.pf-hist-pager-btns { display: flex; align-items: center; gap: 8px; }
+.pf-hist-page-label { font-size: 13px; font-weight: 600; color: var(--fg2); }
+
+.pf-code-dialog {
+  width: min(820px, calc(100vw - 24px));
+  max-height: min(86dvh, 760px);
+  padding: 0;
+  overflow: hidden;
+  border: var(--bw) solid var(--ink);
+  box-shadow: var(--hard);
+}
+.pf-code-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: var(--bw) solid var(--ink);
+  background: var(--bg3);
+}
+.pf-code-modal-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.pf-code-modal-title b { font-family: var(--font-display); font-size: 17px; }
+.pf-code-modal-body {
+  padding: 18px;
+  overflow-y: auto;
+  max-height: calc(86dvh - 64px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pf-code-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pf-code-badges { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pf-code-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pf-code-log {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--r-sm);
+  border: var(--bw) solid var(--ink);
+  background: var(--bg3);
+  font-family: var(--font-code);
+  font-size: 12.5px;
+  overflow-x: auto;
+  color: var(--wa);
+}
+.pf-code-viewer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  overflow: auto;
+  max-height: 440px;
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.pf-code-gutter {
+  margin: 0;
+  padding: 12px 10px;
+  text-align: right;
+  color: var(--fg3);
+  background: var(--bg3);
+  border-right: 1px solid var(--line);
+  user-select: none;
+}
+.pf-code-pre {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+}
+
+@media (max-width: 720px) {
+  .pf-hist-table thead { display: none; }
+  .pf-hist-table, .pf-hist-table tbody, .pf-hist-table tr, .pf-hist-table td { display: block; width: 100%; }
+  .pf-hist-table tr { padding: 10px 12px; border-top: 1px solid var(--line); }
+  .pf-hist-table tr:first-child { border-top: 0; }
+  .pf-hist-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 0;
+    border: 0;
+  }
+  .pf-hist-table td::before {
+    content: attr(data-label);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--fg3);
+  }
+  .pf-hist-table td.pf-hist-act::before { content: none; }
+  .pf-hist-table td.pf-hist-act { justify-content: flex-end; padding-top: 8px; }
+  .pf-hist-prob { max-width: 100%; text-align: right; }
+  .pf-hist-toolbar { display: grid; grid-template-columns: 1fr; }
+}
+
 /* ---------- Bài nộp của tôi / Xếp hạng ---------- */
 .sub-cols { grid-template-columns: 76px 130px minmax(0, 1fr) minmax(0, 200px) 170px; }
 .vdist { display: flex; flex-direction: column; gap: 10px; }

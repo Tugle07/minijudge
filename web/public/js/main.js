@@ -7,7 +7,7 @@ import * as contestsView from './views/contests.js?v=38';
 import * as homeView from './views/home.js?v=309';
 import * as problemsView from './views/problems.js?v=312';
 import * as problemView from './views/problem.js?v=300';
-import * as profileView from './views/profile.js?v=310';
+import * as profileView from './views/profile.js?v=311';
 import * as courseView from './views/course.js?v=310';
 import * as setView from './views/set.js?v=300';
 import * as classView from './views/class.js?v=36';
@@ -102,6 +102,13 @@ function handleNotifChanged() {
 window.updateUserAvatar = (avatar) => {
   if (app.user) {
     app.user.avatar = avatar;
+    if (!topbar.hidden) renderTopbar(currentNav);
+  }
+};
+
+window.updateUserFullName = (fullName) => {
+  if (app.user) {
+    app.user.fullName = fullName;
     if (!topbar.hidden) renderTopbar(currentNav);
   }
 };

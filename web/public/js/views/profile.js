@@ -1,9 +1,12 @@
 import { api } from '../api.js';
-import { badge, esc, fmtWhen, renderAvatar, toast, verdictLabel, verdictVar } from '../ui.js';
+import { highlightCode } from '../highlight.js';
+import { badge, esc, fmtWhen, langBadge, langName, renderAvatar, statLine, toast, verdictLabel, verdictVar } from '../ui.js';
 
 const DAY = 86_400_000;
 const VERDICTS = ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE'];
+const LANG_ORDER = ['c', 'cpp14', 'cpp', 'py', 'pypy3'];
 const WEEKDAYS = ['T2', '', 'T4', '', 'T6', '', 'CN'];
+const HISTORY_LIMIT = 15;
 const pad = (n) => String(n).padStart(2, '0');
 const dmy = (ms) => {
   const d = new Date(ms);
@@ -31,6 +34,61 @@ function getCoderRank(solvedCount) {
   if (solvedCount < 25) return { label: 'Thợ code chăm chỉ', icon: '💻', color: '#10b981', bg: '#10b98118' };
   if (solvedCount < 45) return { label: 'Chiến binh thuật toán', icon: '⚔️', color: '#8b5cf6', bg: '#8b5cf618' };
   return { label: 'Bậc thầy MiniJudge', icon: '👑', color: '#f59e0b', bg: '#f59e0b18' };
+}
+
+/**
+ * Resolves the initial active tab in profile/classes views, prioritizing explicit `?tab=` over `#/classes`.
+ */
+export function resolveInitialTab({ ctxPage = '', hash = '', query = null, availability = {} } = {}) {
+  const hashStr = String(hash || '');
+  const queryTab = (
+    query?.get?.('tab') ||
+    new URLSearchParams(hashStr.split('?')[1] || '').get('tab') ||
+    ''
+  ).trim().toLowerCase();
+  const isClassesRoute = ctxPage === 'classes' || /^#\/classes(?:[?/]|$)/i.test(hashStr);
+  const requestedTab = queryTab || (isClassesRoute ? 'classes' : '');
+  const available = {
+    overview: true,
+    classes: Boolean(availability.hasClassesTab),
+    friends: Boolean(availability.hasFriendsTab),
+    history: Boolean(availability.hasHistoryTab),
+    unsolved: Boolean(availability.hasUnsolvedTab),
+    contests: Boolean(availability.hasContestsTab),
+  };
+  return available[requestedTab] ? requestedTab : 'overview';
+}
+
+function renderRoleBadge(p) {
+  if (p.role === 'admin') return '<span class="pf-role-badge admin">Quản trị viên</span>';
+  if (p.role === 'teacher') return '<span class="pf-role-badge teacher">Giảng viên</span>';
+  const ta = Number(p.taClasses || 0);
+  if (ta > 0) return `<span class="pf-role-badge ta">Sinh viên · Trợ giảng ${ta} lớp</span>`;
+  return '<span class="pf-role-badge student">Sinh viên</span>';
+}
+
+function renderCompactRoleTag(u) {
+  if (u.role === 'admin') return '<span class="pf-mini-role admin">Quản trị viên</span>';
+  if (u.role === 'teacher') return '<span class="pf-mini-role teacher">Giảng viên</span>';
+  if (u.role === 'student' && Number(u.taClasses) > 0) return '<span class="pf-mini-role ta">Trợ giảng</span>';
+  return '';
+}
+
+function renderHeroFriendActions(p) {
+  if (p.isSelf) return '';
+  const st = p.friendStatus || 'none';
+  if (st === 'accepted') {
+    return '<button type="button" class="btn pf-friend-btn is-accepted" data-friend-action="unfriend" title="Bấm để hủy kết bạn">✓ Bạn bè</button>';
+  }
+  if (st === 'pending_sent') {
+    return '<button type="button" class="btn pf-friend-btn is-pending" data-friend-action="cancel" title="Bấm để hủy lời mời kết bạn">Đã gửi</button>';
+  }
+  if (st === 'pending_received') {
+    return `
+      <button type="button" class="btn-primary pf-friend-btn" data-friend-action="accept">Đồng ý</button>
+      <button type="button" class="btn pf-friend-btn" data-friend-action="reject">Từ chối</button>`;
+  }
+  return '<button type="button" class="btn-primary pf-friend-btn" data-friend-action="request">+ Kết bạn</button>';
 }
 
 function emojiSvgDataUrl(emoji, bg) {
@@ -122,6 +180,28 @@ function verdictBar(verdicts) {
   </div>`;
 }
 
+function langBreakdown(byLang = {}) {
+  const entries = Object.entries(byLang || {})
+    .filter(([, count]) => Number(count) > 0)
+    .sort((a, b) => b[1] - a[1] || LANG_ORDER.indexOf(a[0]) - LANG_ORDER.indexOf(b[0]));
+  const total = entries.reduce((sum, [, count]) => sum + Number(count), 0);
+  if (!total) return '<span class="faint">Chưa có dữ liệu ngôn ngữ.</span>';
+  return `<div class="pf-lang-list">${entries
+    .map(([lang, count]) => {
+      const pct = Math.round((count / total) * 100);
+      const safeLang = esc(lang);
+      return `
+        <div class="pf-lang-row">
+          <div class="pf-lang-head">
+            <span class="pf-lang-name"><i class="pf-lang-dot" data-lang="${safeLang}"></i>${esc(langName(lang))}</span>
+            <span class="mono muted pf-lang-meta">${count} bài · ${pct}%</span>
+          </div>
+          <div class="pf-lang-track"><span class="pf-lang-fill" data-lang="${safeLang}" style="width:${pct}%"></span></div>
+        </div>`;
+    })
+    .join('')}</div>`;
+}
+
 function setProgress(sets) {
   return (
     sets
@@ -179,7 +259,212 @@ function renderClassList(classes) {
   }).join('')}</div>`;
 }
 
+function renderUserItemRow(u, subtitle, actionsHtml, avatarSize = 40) {
+  const name = u.fullName || u.username;
+  return `
+    <div class="pf-friend-search-item">
+      <div class="pf-friend-who">
+        ${renderAvatar(u.username, u.avatar, avatarSize, u.fullName)}
+        <div class="pf-friend-meta">
+          <div class="pf-friend-name-line">
+            <a class="pf-friend-name" href="#/profile/${encodeURIComponent(u.username)}">${esc(name)}</a>
+            ${renderCompactRoleTag(u)}
+          </div>
+          <small class="faint mono">${subtitle}</small>
+        </div>
+      </div>
+      <div class="pf-friend-actions-row">${actionsHtml}</div>
+    </div>`;
+}
+
+function renderSearchResults(users, query) {
+  const q = String(query || '').trim();
+  if (!q) {
+    return '<span class="faint pf-hint-line">Nhập tên hiển thị, tên đăng nhập hoặc ID/MSSV để tìm kiếm và kết bạn.</span>';
+  }
+  if (!users.length) {
+    return `<span class="faint pf-hint-line">Không tìm thấy thành viên phù hợp với "<b>${esc(q)}</b>".</span>`;
+  }
+  return `<div class="pf-friend-search-list">${users
+    .map((u) => {
+      let actionHtml = '';
+      if (u.friendStatus === 'accepted') {
+        actionHtml = '<span class="pf-friend-chip">✓ Bạn bè</span>';
+      } else if (u.friendStatus === 'pending_sent') {
+        actionHtml = `<button type="button" class="btn pf-btn-sm" data-friend-cancel="${u.id}">Đã gửi · Hủy</button>`;
+      } else if (u.friendStatus === 'pending_received') {
+        actionHtml = `<button type="button" class="btn-primary pf-btn-sm" data-friend-accept="${u.friendshipId}">Đồng ý</button>`;
+      } else {
+        actionHtml = `<button type="button" class="btn-primary pf-btn-sm" data-friend-send="${u.id}">+ Kết bạn</button>`;
+      }
+      const actions = `<a class="btn pf-btn-sm" href="#/profile/${encodeURIComponent(u.username)}">Xem hồ sơ</a>${actionHtml}`;
+      return renderUserItemRow(u, `@${esc(u.username)} · ID #${u.id} · ${u.solved} bài AC`, actions, 40);
+    })
+    .join('')}</div>`;
+}
+
+function renderRequestsSection(incoming = [], outgoing = []) {
+  if (!incoming.length && !outgoing.length) return '';
+  return `
+    <div class="pf-friend-requests-grid">
+      ${
+        incoming.length
+          ? `<section class="card-box">
+              <div class="pf-box-head"><b>Lời mời kết bạn đến</b><span class="faint">${incoming.length} lời mời</span></div>
+              <div class="pf-friend-search-list">
+                ${incoming
+                  .map((u) =>
+                    renderUserItemRow(
+                      u,
+                      `@${esc(u.username)} · ${u.solved} bài AC`,
+                      `<button type="button" class="btn-primary pf-btn-sm" data-friend-accept="${u.friendshipId}">Đồng ý</button><button type="button" class="btn pf-btn-sm" data-friend-reject="${u.friendshipId}">Từ chối</button>`,
+                      38,
+                    ),
+                  )
+                  .join('')}
+              </div>
+            </section>`
+          : ''
+      }
+      ${
+        outgoing.length
+          ? `<section class="card-box">
+              <div class="pf-box-head"><b>Lời mời đã gửi</b><span class="faint">${outgoing.length} đang chờ</span></div>
+              <div class="pf-friend-search-list">
+                ${outgoing
+                  .map((u) =>
+                    renderUserItemRow(
+                      u,
+                      `@${esc(u.username)} · ${u.solved} bài AC`,
+                      `<a class="btn pf-btn-sm" href="#/profile/${encodeURIComponent(u.username)}">Xem hồ sơ</a><button type="button" class="btn pf-btn-sm" data-friend-cancel="${u.id}">Hủy lời mời</button>`,
+                      38,
+                    ),
+                  )
+                  .join('')}
+              </div>
+            </section>`
+          : ''
+      }
+    </div>`;
+}
+
+function formatDiff(val, mineVal, unit = '') {
+  const diff = Number(val || 0) - Number(mineVal || 0);
+  if (diff === 0) return `Bằng bạn`;
+  return `${diff > 0 ? '+' : ''}${diff}${unit ? ` ${unit}` : ''} so với bạn`;
+}
+
+function renderFriendsGrid(friends = [], meProfile = {}) {
+  if (!friends.length) {
+    return '<div class="pf-empty-box"><span class="faint">Bạn chưa có bạn bè nào. Hãy tìm theo Tên hoặc ID/MSSV ở trên để kết bạn và theo dõi tiến độ cùng nhau.</span></div>';
+  }
+  return `<div class="pf-friends-grid">${friends
+    .map((f) => {
+      const display = f.fullName || f.username;
+      return `
+        <article class="pf-friend-card">
+          <div class="pf-friend-who">
+            ${renderAvatar(f.username, f.avatar, 44, f.fullName)}
+            <div class="pf-friend-meta">
+              <div class="pf-friend-name-line">
+                <a class="pf-friend-name ellipsis" href="#/profile/${encodeURIComponent(f.username)}">${esc(display)}</a>
+                ${renderCompactRoleTag(f)}
+              </div>
+              <small class="faint mono">@${esc(f.username)}</small>
+            </div>
+          </div>
+          <div class="pf-friend-stats">
+            <div class="pf-friend-stat">
+              <span class="pf-friend-stat-label">Đã giải</span>
+              <b class="mono">${f.solved} bài</b>
+              <small class="faint">${formatDiff(f.solved, meProfile.solved)}</small>
+            </div>
+            <div class="pf-friend-stat">
+              <span class="pf-friend-stat-label">Ngày hoạt động</span>
+              <b class="mono">${f.activeDays} ngày</b>
+              <small class="faint">${formatDiff(f.activeDays, meProfile.activeDays, 'ngày')}</small>
+            </div>
+          </div>
+          <div class="pf-friend-card-actions">
+            <a class="btn-primary pf-btn-sm" href="#/profile/${encodeURIComponent(f.username)}">Xem hồ sơ →</a>
+            <button type="button" class="btn pf-btn-sm pf-btn-danger" data-friend-unfriend="${f.id}" data-friend-name="${esc(display)}">Hủy kết bạn</button>
+          </div>
+        </article>`;
+    })
+    .join('')}</div>`;
+}
+
+function renderHistoryRows(data) {
+  if (!data || !data.rows?.length) {
+    return '<div class="pf-empty-box"><span class="faint">Không có lần nộp bài nào phù hợp với bộ lọc hiện tại.</span></div>';
+  }
+  return `
+    <div class="pf-hist-table-wrap">
+      <table class="pf-hist-table">
+        <thead>
+          <tr>
+            <th>#ID</th>
+            <th>Bài tập</th>
+            <th>Kết quả</th>
+            <th>Ngôn ngữ</th>
+            <th>Hiệu năng</th>
+            <th>Thời gian</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${data.rows
+            .map(
+              (r) => `
+            <tr>
+              <td class="mono faint" data-label="ID">#${r.id}</td>
+              <td data-label="Bài tập">
+                <a class="pf-hist-prob" href="#/problem/${encodeURIComponent(r.problemId)}">
+                  <b class="ellipsis">${esc(r.title)}</b>
+                  <small class="mono faint">${esc(r.problemId)}</small>
+                </a>
+              </td>
+              <td data-label="Kết quả">
+                <span class="pf-hist-verdict">${badge(r.verdict)} <small class="faint">${testsText(r)}</small></span>
+              </td>
+              <td data-label="Ngôn ngữ">${langBadge(r.lang)}</td>
+              <td class="mono muted" data-label="Hiệu năng">${statLine(r)}</td>
+              <td class="faint" data-label="Thời gian">${fmtWhen(r.createdAt)}</td>
+              <td class="pf-hist-act">
+                <button type="button" class="btn pf-btn-sm" data-sub-view="${r.id}">Xem code</button>
+              </td>
+            </tr>`,
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function renderHistoryPager(data) {
+  if (!data) return '';
+  const total = Number(data.total || 0);
+  const page = Number(data.page || 1);
+  const pages = Math.max(1, Number(data.pages || 1));
+  const count = data.rows?.length || 0;
+  const start = count ? (page - 1) * HISTORY_LIMIT + 1 : 0;
+  const end = count ? start + count - 1 : 0;
+  return `
+    <div class="pf-hist-pager">
+      <span class="faint">${total ? `Hiển thị ${start}–${end} / ${total} lần nộp` : '0 lần nộp'}</span>
+      <div class="pf-hist-pager-btns">
+        <button type="button" class="btn pf-btn-sm" data-history-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>‹ Trước</button>
+        <span class="mono pf-hist-page-label">Trang ${page} / ${pages}</span>
+        <button type="button" class="btn pf-btn-sm" data-history-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>Sau ›</button>
+      </div>
+    </div>`;
+}
+
 export async function render(ctx) {
+  let alive = true;
+  let friendSearchTimer = null;
+  let historySearchTimer = null;
+
   const targetUser = ctx.arg ? ctx.arg.trim() : '';
   const isOther = Boolean(targetUser && (!ctx.user || targetUser.toLowerCase() !== ctx.user.username.toLowerCase()));
   const url = isOther ? `/api/users/${encodeURIComponent(targetUser)}/profile` : '/api/me/profile';
@@ -188,40 +473,50 @@ export async function render(ctx) {
   try {
     p = await api(url);
   } catch (err) {
+    if (!alive) return;
     ctx.view.innerHTML = `
       <main class="page" style="max-width:720px;gap:20px;align-items:center;text-align:center;padding:50px 20px;">
         <div style="font-size:48px;">🔍</div>
         <h2 style="font-size:20px;font-weight:600;margin:0;">Không tìm thấy hồ sơ thành viên</h2>
         <p class="muted" style="margin:0;">Tài khoản <code class="mono">${esc(targetUser)}</code> không tồn tại trên hệ thống hoặc đã bị gỡ.</p>
         <div style="display:flex;gap:10px;margin-top:10px;">
-          <button class="btn" onclick="history.back()">← Quay lại</button>
-          <button class="btn-primary" data-go="#/profile">Về hồ sơ của tôi</button>
+          <button type="button" class="btn" data-history-back>← Quay lại</button>
+          <button type="button" class="btn-primary" data-go="#/profile">Về hồ sơ của tôi</button>
         </div>
       </main>`;
+    ctx.view.querySelector('[data-history-back]')?.addEventListener('click', () => history.back());
     return;
   }
+  if (!alive) return;
 
-  const isSelf = p.isSelf;
+  const isSelf = Boolean(p.isSelf);
+  const isStudentProfile = p.role === 'student';
   const fresh = !p.submissions && !p.contests.length;
   const firstSet = p.sets.find((s) => s.count);
   const rank = getCoderRank(p.solved || 0);
+  const privacyTooltip = 'Chỉ bạn, Giảng viên lớp và Admin mới nhìn thấy';
 
   let myClasses = [];
   let googleStatus = { connected: false };
+  let friendsState = { friends: [], incoming: [], outgoing: [] };
   if (isSelf) {
-    if (location.hash.includes('connected=1')) {
+    const hashNow = typeof location !== 'undefined' ? (location.hash || '') : '';
+    if (hashNow.includes('connected=1')) {
       toast('Đã liên kết thành công với Google Classroom!');
     }
     try {
-      [myClasses, googleStatus] = await Promise.all([
+      [myClasses, googleStatus, friendsState] = await Promise.all([
         api('/api/my-classes'),
-        api('/api/classroom/status').catch(() => ({ connected: false }))
+        api('/api/classroom/status').catch(() => ({ connected: false })),
+        api('/api/friends').catch(() => ({ friends: [], incoming: [], outgoing: [] })),
       ]);
     } catch {
       myClasses = [];
       googleStatus = { connected: false };
+      friendsState = { friends: [], incoming: [], outgoing: [] };
     }
   }
+  if (!alive) return;
 
   const showGoogleCard = Boolean(googleStatus.connected || googleStatus.requiresGoogle);
   const googleCard = showGoogleCard
@@ -252,7 +547,7 @@ export async function render(ctx) {
             <div class="faint" style="font-size:12.5px;margin-top:2px">Hệ thống sẽ tự động nộp bài và đính kèm code minh chứng lên Google Classroom khi bạn giải AC bài tập thực hành.</div>
           </div>
         </div>
-        <button class="btn-ghost" data-disconnect-google-student style="font-size:12px;height:32px;padding:0 12px;color:var(--re);border-color:color-mix(in oklch, var(--re) 30%, transparent);border-radius:var(--r-sm);cursor:pointer">
+        <button type="button" class="btn-ghost" data-disconnect-google-student style="font-size:12px;height:32px;padding:0 12px;color:var(--re);border-color:color-mix(in oklch, var(--re) 30%, transparent);border-radius:var(--r-sm);cursor:pointer">
           Ngắt kết nối
         </button>
       </div>
@@ -278,7 +573,7 @@ export async function render(ctx) {
             <div class="faint" style="font-size:12.5px;margin-top:2px">Lớp học của bạn yêu cầu liên kết tài khoản Google để tự động nộp bài và đính kèm code minh chứng lên Google Classroom.</div>
           </div>
         </div>
-        <button class="btn-primary" data-connect-google-student style="background:#1a73e8;border:1px solid #1a73e8;color:#fff;font-size:13px;font-weight:600;height:34px;padding:0 16px;border-radius:var(--r-sm);white-space:nowrap;display:inline-flex;align-items:center;gap:8px;cursor:pointer;box-shadow:0 3px 10px rgba(26,115,232,0.3)">
+        <button type="button" class="btn-primary" data-connect-google-student style="background:#1a73e8;border:1px solid #1a73e8;color:#fff;font-size:13px;font-weight:600;height:34px;padding:0 16px;border-radius:var(--r-sm);white-space:nowrap;display:inline-flex;align-items:center;gap:8px;cursor:pointer;box-shadow:0 3px 10px rgba(26,115,232,0.3)">
           <svg width="15" height="15" viewBox="0 0 24 24"><path fill="#fff" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#fff" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#fff" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#fff" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
           <span>Kết nối Google Classroom</span>
         </button>
@@ -296,21 +591,29 @@ export async function render(ctx) {
             <div class="faint" style="font-size:13px">Để bảo mật tài khoản cá nhân, vui lòng đổi sang mật khẩu mới trước khi tiếp tục.</div>
           </div>
         </div>
-        <button class="btn-primary" data-pw-open style="background:#d97706;border-color:#d97706;padding:8px 18px">Đổi mật khẩu ngay →</button>
+        <button type="button" class="btn-primary" data-pw-open style="background:#d97706;border-color:#d97706;padding:8px 18px">Đổi mật khẩu ngay →</button>
       </div>`
     : '';
 
   const hasClassesTab = Boolean(isSelf);
+  const hasFriendsTab = Boolean(isSelf);
+  const hasHistoryTab = Boolean(isSelf);
   const hasUnsolvedTab = Boolean(!p.isPrivateHidden && !fresh && (p.unsolvedTotal || p.recent?.length));
   const hasContestsTab = Boolean(p.contests.length);
   const hashStr = typeof location !== 'undefined' ? (location.hash || '') : '';
-  const queryTab = ctx.query?.get('tab') || new URLSearchParams(hashStr.split('?')[1] || '').get('tab') || '';
-  const isClassesRoute = ctx.page === 'classes' || /^#\/classes(?:[?/]|$)/i.test(hashStr);
-  const requestedTab = isClassesRoute ? 'classes' : queryTab;
-  let activeTab = 'overview';
-  if (requestedTab === 'classes' && hasClassesTab) activeTab = 'classes';
-  else if (requestedTab === 'unsolved' && hasUnsolvedTab) activeTab = 'unsolved';
-  else if (requestedTab === 'contests' && hasContestsTab) activeTab = 'contests';
+  const activeTab = resolveInitialTab({
+    ctxPage: ctx.page,
+    hash: hashStr,
+    query: ctx.query,
+    availability: { hasClassesTab, hasFriendsTab, hasHistoryTab, hasUnsolvedTab, hasContestsTab },
+  });
+
+  const friendsTabBadge = friendsState.incoming.length || friendsState.friends.length || Number(p.friendsCount || 0);
+  const solvedCardSub = isStudentProfile
+    ? rank.label
+    : p.role === 'admin'
+      ? 'Quản trị hệ thống'
+      : 'Giảng viên hướng dẫn';
 
   ctx.view.innerHTML = `
     <main class="page" style="max-width:1040px;gap:24px">
@@ -325,46 +628,40 @@ export async function render(ctx) {
               <div data-avatar-display style="cursor:${isSelf ? 'pointer' : 'default'}" title="${isSelf ? 'Bấm để đổi ảnh đại diện' : esc(p.fullName || p.username)}">
                 ${renderAvatar(p.username, p.avatar, 86, p.fullName)}
               </div>
-              ${isSelf ? `<button class="pf-avatar-edit-badge" data-avatar-open title="Đổi ảnh đại diện">📷</button>` : ''}
+              ${isSelf ? '<button type="button" class="pf-avatar-edit-badge" data-avatar-open title="Đổi ảnh đại diện">📷</button>' : ''}
             </div>
 
             <div class="pf-identity-info">
               <div class="pf-name-row">
-                <h1 class="page-title">${esc(p.fullName || p.username)}</h1>
-                <span class="pf-role-badge ${p.role}">
-                  ${p.role === 'admin' ? 'Admin' : p.role === 'teacher' ? 'Giảng viên' : 'Sinh viên'}
-                </span>
-                <span class="pf-rank-badge" style="color:${rank.color};background:${rank.bg};border-color:${rank.color}40;">
-                  <span>${rank.icon}</span> <span>${rank.label}</span>
-                </span>
-                ${!isSelf ? `<span class="faint" style="font-size:12px;">(Đang soi hồ sơ)</span>` : ''}
+                <h1 class="page-title" data-profile-fullname>${esc(p.fullName || p.username)}</h1>
+                ${renderRoleBadge(p)}
+                ${
+                  isStudentProfile
+                    ? `<span class="pf-rank-badge" style="color:${rank.color};background:${rank.bg};border-color:${rank.color}40;">
+                        <span>${rank.icon}</span> <span>${rank.label}</span>
+                      </span>`
+                    : ''
+                }
               </div>
               <div class="pf-meta-row">
                 <span class="mono" style="font-weight:600;color:var(--fg2);">@${esc(p.username)}</span>
                 <span>•</span>
                 <span>Tham gia ${dmy(p.createdAt)}</span>
+                <span>•</span>
+                <span data-hero-friends-count>${Number(p.friendsCount || 0)} bạn bè</span>
               </div>
             </div>
           </div>
 
           <div class="pf-hero-actions">
-            <!-- Nút Soi bạn học dạng icon kết bạn -->
-            <button type="button" class="btn btn-soi-ban" data-user-lookup-open title="Soi hồ sơ bạn học">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-                <circle cx="9" cy="7" r="4"></circle>
-                <line x1="19" y1="8" x2="19" y2="14"></line>
-                <line x1="22" y1="11" x2="16" y2="11"></line>
-              </svg>
-              <span>Soi bạn học</span>
-            </button>
-
             ${
               isSelf
-                ? `<button class="btn" data-avatar-open>Đổi ảnh</button>
-                   <button class="btn" data-pw-open>Đổi mật khẩu</button>`
-                : `<button class="btn" data-go="#/profile">← Về hồ sơ của tôi</button>
-                   ${ctx.user?.role === 'admin' ? `<a class="btn" href="/admin.html#/users" target="_blank">Quản lý người dùng ↗</a>` : ''}`
+                ? `<button type="button" class="btn" data-name-open>Đổi tên hiển thị</button>
+                   <button type="button" class="btn" data-avatar-open>Đổi ảnh</button>
+                   <button type="button" class="btn" data-pw-open>Đổi mật khẩu</button>`
+                : `<span class="pf-friend-controls" data-friend-controls>${renderHeroFriendActions(p)}</span>
+                   <button type="button" class="btn" data-go="#/profile">← Về hồ sơ của tôi</button>
+                   ${ctx.user?.role === 'admin' ? '<a class="btn" href="/admin.html#/users" target="_blank">Quản lý người dùng ↗</a>' : ''}`
             }
           </div>
         </div>
@@ -373,7 +670,7 @@ export async function render(ctx) {
       <!-- Navigation Tabs -->
       <nav class="pf-nav-tabs" aria-label="Điều hướng hồ sơ">
         <button type="button" class="pf-tab-btn${activeTab === 'overview' ? ' active' : ''}" data-tab="overview">
-          <span>📊</span> <span>Tổng quan & Chiến tích</span>
+          <span>📊</span> <span>Tổng quan &amp; Chiến tích</span>
         </button>
         ${
           hasClassesTab
@@ -384,9 +681,25 @@ export async function render(ctx) {
             : ''
         }
         ${
+          hasFriendsTab
+            ? `<button type="button" class="pf-tab-btn${activeTab === 'friends' ? ' active' : ''}" data-tab="friends">
+                <span>👥</span> <span>Bạn bè</span>
+                <span class="pf-tab-count" data-friends-tab-count${friendsTabBadge ? '' : ' hidden'}>${friendsTabBadge}</span>
+              </button>`
+            : ''
+        }
+        ${
+          hasHistoryTab
+            ? `<button type="button" class="pf-tab-btn${activeTab === 'history' ? ' active' : ''}" data-tab="history">
+                <span>📜</span> <span>Lịch sử nộp bài</span>
+                ${p.submissions ? `<span class="pf-tab-count">${p.submissions}</span>` : ''}
+              </button>`
+            : ''
+        }
+        ${
           hasUnsolvedTab
             ? `<button type="button" class="pf-tab-btn${activeTab === 'unsolved' ? ' active' : ''}" data-tab="unsolved">
-                <span>⏳</span> <span>Bài dở & Lịch sử</span>
+                <span>⏳</span> <span>Bài dở</span>
                 ${p.unsolvedTotal ? `<span class="pf-tab-count">${p.unsolvedTotal}</span>` : ''}
               </button>`
             : ''
@@ -403,14 +716,13 @@ export async function render(ctx) {
 
       <!-- TAB 1: TỔNG QUAN -->
       <div class="pf-tab-pane${activeTab === 'overview' ? ' active' : ''}" data-pane="overview">
-        <!-- Bento Grid 4 Thống kê -->
         <div class="pf-bento-grid">
           <div class="pf-bento-card">
             <div class="pf-bento-icon" style="background:#10b98118;color:#10b981;">🏆</div>
             <div class="pf-bento-text">
               <span class="pf-bento-label">Đã giải thành công</span>
               <b class="pf-bento-val" style="color:#10b981;">${p.solved}</b>
-              <span class="pf-bento-sub">${rank.label}</span>
+              <span class="pf-bento-sub">${esc(solvedCardSub)}</span>
             </div>
           </div>
 
@@ -442,13 +754,12 @@ export async function render(ctx) {
           </div>
         </div>
 
-        <!-- Heatmap Hoạt động 26 tuần -->
         ${
           fresh
             ? `<section class="card-box pf-empty">
                 <b>Chưa có bài nộp nào</b>
                 <span class="muted">${isSelf ? 'Hoạt động, kết quả và các bài đang làm dở sẽ hiện ở đây sau lần nộp đầu tiên.' : 'Thành viên này chưa nộp bài nào trên hệ thống.'}</span>
-                ${isSelf && firstSet ? `<button class="btn-primary" data-go="#/set/${encodeURIComponent(firstSet.id)}">Bắt đầu với ${esc(firstSet.title)}</button>` : ''}
+                ${isSelf && firstSet ? `<button type="button" class="btn-primary" data-go="#/set/${encodeURIComponent(firstSet.id)}">Bắt đầu với ${esc(firstSet.title)}</button>` : ''}
               </section>`
             : `<section class="card-box">
                 <div class="pf-box-head"><b>Hoạt động cày code 26 tuần</b><span class="faint">${p.activity.reduce((a, b) => a + b, 0)} bài nộp</span></div>
@@ -464,12 +775,19 @@ export async function render(ctx) {
               </section>`
         }
 
-        <!-- Hai cột: Phân bổ kết quả & Tiến độ theo khối -->
         <div class="pf-cols">
           <div class="pf-col">
             <section class="card-box">
+              <div class="pf-box-head"><b>Ngôn ngữ lập trình</b><span class="faint">${p.submissions} bài nộp</span></div>
+              ${langBreakdown(p.byLang)}
+            </section>
+            <section class="card-box">
               <div class="pf-box-head"><b>Phân bố kết quả luyện tập</b></div>
-              ${verdictBar(p.practiceVerdicts)}
+              ${
+                p.isPrivateHidden
+                  ? '<span class="faint">🔒 Chi tiết luyện tập được ẩn theo cài đặt riêng tư.</span>'
+                  : verdictBar(p.practiceVerdicts) || '<span class="faint">Chưa có dữ liệu luyện tập.</span>'
+              }
               ${p.recent?.length ? `<div class="pf-list" style="margin-top:6px">${p.recent.slice(0, 5).map(recentRow).join('')}</div>` : ''}
             </section>
           </div>
@@ -493,23 +811,87 @@ export async function render(ctx) {
                   <div class="faint" style="font-size:12.5px;">Quản lý lớp học phần, bài tập và theo dõi phê duyệt từ Giảng viên</div>
                 </div>
               </div>
-              <button class="btn-primary" data-join-class-btn style="font-size:13px;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;">
+              <button type="button" class="btn-primary" data-join-class-btn style="font-size:13px;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;">
                 ➕ Nhập mã xin vào lớp
               </button>
             </div>
-
             ${googleCard}
-
-            <div data-classroom-list>
-              ${renderClassList(myClasses)}
-            </div>
+            <div data-classroom-list>${renderClassList(myClasses)}</div>
           </section>
-        </div>
-      `
+        </div>`
           : ''
       }
 
-      <!-- TAB 3: BÀI DỞ & LỊCH SỬ -->
+      <!-- TAB 3: BẠN BÈ -->
+      ${
+        hasFriendsTab
+          ? `
+        <div class="pf-tab-pane${activeTab === 'friends' ? ' active' : ''}" data-pane="friends">
+          <section class="card-box">
+            <div class="pf-box-head">
+              <b>Tìm kiếm bạn bè &amp; thành viên</b>
+              <span class="faint">Tìm theo Tên hoặc ID/MSSV</span>
+            </div>
+            <form class="pf-friend-search-form" data-friend-search-form>
+              <input class="input pf-friend-search-input" type="search" name="q" data-friend-search-input
+                     placeholder="Nhập Tên, username hoặc ID/MSSV..." autocomplete="off" />
+              <button type="submit" class="btn-primary">Tìm kiếm</button>
+            </form>
+            <div data-friend-search-results>
+              <span class="faint pf-hint-line">Nhập tên hiển thị, tên đăng nhập hoặc ID/MSSV để tìm kiếm và kết bạn.</span>
+            </div>
+          </section>
+          <div data-friend-requests>${renderRequestsSection(friendsState.incoming, friendsState.outgoing)}</div>
+          <section class="card-box">
+            <div class="pf-box-head">
+              <b>Danh sách bạn bè (<span data-friends-count>${friendsState.friends.length}</span>)</b>
+              <span class="faint">So sánh với bạn: ${p.solved} bài AC · ${p.activeDays} ngày hoạt động</span>
+            </div>
+            <div data-friends-grid>${renderFriendsGrid(friendsState.friends, p)}</div>
+          </section>
+        </div>`
+          : ''
+      }
+
+      <!-- TAB 4: LỊCH SỬ NỘP BÀI -->
+      ${
+        hasHistoryTab
+          ? `
+        <div class="pf-tab-pane${activeTab === 'history' ? ' active' : ''}" data-pane="history">
+          <section class="card-box">
+            <div class="pf-box-head">
+              <b>Lịch sử nộp bài luyện tập</b>
+              <span class="faint">Bấm "Xem code" để xem mã nguồn và chi tiết lần nộp</span>
+            </div>
+            <form class="pf-hist-toolbar" data-history-filters>
+              <input class="input pf-hist-search" type="search" name="q" data-history-q placeholder="Tìm mã bài hoặc tên bài..." autocomplete="off" />
+              <select class="ctl" name="verdict" data-history-verdict aria-label="Lọc kết quả">
+                <option value="">Mọi kết quả</option>
+                <option value="AC">AC — Accepted</option>
+                <option value="WA">WA — Wrong Answer</option>
+                <option value="TLE">TLE — Time Limit</option>
+                <option value="MLE">MLE — Memory Limit</option>
+                <option value="RE">RE — Runtime Error</option>
+                <option value="CE">CE — Compile Error</option>
+              </select>
+              <select class="ctl" name="lang" data-history-lang aria-label="Lọc ngôn ngữ">
+                <option value="">Mọi ngôn ngữ</option>
+                <option value="c">C</option>
+                <option value="cpp14">C++14</option>
+                <option value="cpp">C++17</option>
+                <option value="py">Python 3</option>
+                <option value="pypy3">PyPy 3</option>
+              </select>
+              <button type="button" class="btn pf-btn-sm" data-history-reset hidden>Xóa lọc</button>
+            </form>
+            <div data-history-body><span class="faint">Đang tải lịch sử nộp bài...</span></div>
+            <div data-history-pager></div>
+          </section>
+        </div>`
+          : ''
+      }
+
+      <!-- TAB 5: BÀI DỞ -->
       <div class="pf-tab-pane${activeTab === 'unsolved' ? ' active' : ''}" data-pane="unsolved">
         ${
           p.isPrivateHidden
@@ -531,7 +913,7 @@ export async function render(ctx) {
               <section class="card-box">
                 <div class="pf-box-head">
                   <b>Bài tập đang làm dở (Chưa AC)</b>
-                  <span class="faint">${p.unsolvedTotal ? `${p.unsolvedTotal} bài` : ''} · <span title="Chỉ bạn và Admin mới nhìn thấy">🔒 Riêng tư</span></span>
+                  <span class="faint">${p.unsolvedTotal ? `${p.unsolvedTotal} bài · ` : ''}<span title="${privacyTooltip}">🔒 Riêng tư</span></span>
                 </div>
                 ${p.unsolved?.length ? `<div class="pf-list">${p.unsolved.map(unsolvedRow).join('')}</div>` : '<span class="faint">Tuyệt vời! Bài nào bạn đã thử cũng đều đã đạt AC.</span>'}
               </section>
@@ -539,7 +921,7 @@ export async function render(ctx) {
               <section class="card-box">
                 <div class="pf-box-head">
                   <b>Lịch sử các lần nộp gần đây</b>
-                  <span class="faint">Bấm vào bài để xem lại toàn bộ lịch sử nộp · <span title="Chỉ bạn và Admin mới nhìn thấy">🔒 Riêng tư</span></span>
+                  <span class="faint">Bấm vào bài để xem lại toàn bộ lịch sử nộp · <span title="${privacyTooltip}">🔒 Riêng tư</span></span>
                 </div>
                 ${p.recent?.length ? `<div class="pf-list">${p.recent.map(recentRow).join('')}</div>` : '<span class="faint">Chưa có lần nộp nào.</span>'}
               </section>
@@ -547,7 +929,7 @@ export async function render(ctx) {
         }
       </div>
 
-      <!-- TAB 4: CUỘC THI -->
+      <!-- TAB 6: CUỘC THI -->
       ${
         hasContestsTab
           ? `
@@ -560,43 +942,25 @@ export async function render(ctx) {
           : ''
       }
 
-      <!-- Dialog Soi Bạn Học / Tìm kiếm thành viên -->
-      <dialog class="pf-dialog" data-user-lookup-dialog style="max-width:440px;width:95vw;padding:24px;border-radius:var(--r-lg);border:1px solid var(--line);background:var(--bg2);color:var(--fg);">
-        <div style="display:flex;flex-direction:column;gap:16px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <div style="width:40px;height:40px;border-radius:12px;background:color-mix(in srgb, var(--accent) 15%, var(--bg3));color:var(--accent-text);display:grid;place-items:center;font-size:20px;">
-                👥
-              </div>
-              <div>
-                <b style="font-size:17px;color:var(--fg);">Soi hồ sơ bạn học</b>
-                <div class="faint" style="font-size:12.5px;">Khám phá chiến tích, streak và bài giải của bạn bè</div>
-              </div>
-            </div>
-            <button type="button" class="btn-ghost" data-user-lookup-close style="font-size:18px;line-height:1;padding:4px 8px;">✕</button>
-          </div>
-
-          <form data-user-lookup-form style="display:flex;flex-direction:column;gap:14px;">
-            <label class="field" style="display:flex;flex-direction:column;gap:6px;">
-              <span style="font-size:13px;font-weight:600;color:var(--fg);">Mã sinh viên hoặc Tên đăng nhập:</span>
-              <div style="position:relative;display:flex;align-items:center;">
-                <span style="position:absolute;left:12px;font-size:16px;opacity:0.6;pointer-events:none;">🔍</span>
-                <input class="input" style="height:40px;padding-left:38px;padding-right:12px;font-size:14px;width:100%;border-radius:var(--r-md);" 
-                       type="text" name="lookupUser" placeholder="Ví dụ: 6751071001 hoặc username..." required autocomplete="off" />
-              </div>
-            </label>
-            <div class="faint" style="font-size:12px;line-height:1.5;background:var(--bg3);padding:10px 12px;border-radius:var(--r-sm);border:1px solid var(--line);">
-              💡 <b>Mẹo:</b> Bạn có thể nhập trực tiếp Mã số sinh viên (MSSV) để xem bạn cùng lớp đã cày được bao nhiêu bài tập nhé!
-            </div>
-            <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:10px;border-top:1px solid var(--line);">
-              <button type="button" class="btn" data-user-lookup-close>Hủy</button>
-              <button type="submit" class="btn-primary" style="display:inline-flex;align-items:center;gap:6px;padding:0 18px;height:38px;">
-                <span>Xem hồ sơ</span> <span>🚀</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      </dialog>
+      <!-- Dialog Đổi Tên Hiển Thị -->
+      ${
+        isSelf
+          ? `<dialog class="pf-dialog" data-name-dialog aria-labelledby="name-title">
+              <form class="form" data-name-form novalidate>
+                <b id="name-title" style="font-size:18px">Đổi tên hiển thị</b>
+                <label class="field">
+                  <span>Họ và tên hiển thị (2–60 ký tự)</span>
+                  <input class="input" type="text" name="fullName" minlength="2" maxlength="60" value="${esc(p.fullName)}" placeholder="Nhập họ tên hiển thị..." required />
+                  <span class="err-text" data-err="fullName"></span>
+                </label>
+                <div class="pf-dialog-actions">
+                  <button class="btn" type="button" data-name-close>Hủy</button>
+                  <button class="btn-primary" type="submit" data-name-submit>Lưu tên</button>
+                </div>
+              </form>
+            </dialog>`
+          : ''
+      }
 
       <!-- Dialog Đổi Avatar -->
       <dialog class="pf-dialog" data-avatar-dialog style="max-width:440px;width:95vw;padding:24px;border-radius:var(--r-lg);border:1px solid var(--line);background:var(--bg2);color:var(--fg);">
@@ -606,7 +970,6 @@ export async function render(ctx) {
             <button type="button" class="btn-ghost" data-avatar-close style="font-size:18px;line-height:1;padding:4px 8px;">✕</button>
           </div>
 
-          <!-- Preview -->
           <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px;background:var(--bg3);border-radius:var(--r-md);">
             <div data-preview-avatar style="width:84px;height:84px;border-radius:50%;overflow:hidden;display:grid;place-items:center;">
               ${renderAvatar(p.username, p.avatar, 84, p.fullName)}
@@ -614,7 +977,6 @@ export async function render(ctx) {
             <span class="faint" style="font-size:12px;">Xem trước hiển thị</span>
           </div>
 
-          <!-- Option 1: Upload file -->
           <div style="display:flex;flex-direction:column;gap:8px;">
             <span style="font-weight:600;font-size:13px;">1. Tải ảnh từ thiết bị:</span>
             <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-file-input style="display:none;" />
@@ -624,7 +986,6 @@ export async function render(ctx) {
             <span class="faint" style="font-size:11.5px;">Hệ thống tự động căn giữa hình tròn và nén tối ưu.</span>
           </div>
 
-          <!-- Option 2: Presets -->
           <div style="display:flex;flex-direction:column;gap:8px;">
             <span style="font-weight:600;font-size:13px;">2. Hoặc chọn nhanh Avatar mẫu:</span>
             <div class="avatar-preset-grid" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;">
@@ -683,50 +1044,430 @@ export async function render(ctx) {
           </div>
         </form>
       </dialog>
+
+      <!-- Dialog Xem Code Bài Nộp -->
+      ${
+        hasHistoryTab
+          ? `<dialog class="pf-dialog pf-code-dialog" data-sub-modal aria-labelledby="sub-modal-title">
+              <div class="pf-code-modal-head">
+                <div class="pf-code-modal-title">
+                  <b id="sub-modal-title">Chi tiết bài nộp</b>
+                  <span class="faint mono" data-sub-modal-meta></span>
+                </div>
+                <button type="button" class="btn-ghost" data-sub-modal-close style="font-size:18px;line-height:1;padding:4px 8px;">✕</button>
+              </div>
+              <div class="pf-code-modal-body" data-sub-modal-body></div>
+            </dialog>`
+          : ''
+      }
     </main>`;
+
+  // Lazy History Loader (declared before tab switch handler so opening History tab triggers it)
+  let historyState = { page: 1, verdict: '', lang: '', q: '', loaded: false };
+  let historySeq = 0;
+
+  async function loadHistory(nextPage) {
+    if (!hasHistoryTab) return;
+    if (nextPage !== undefined) historyState.page = Math.max(1, nextPage);
+    const bodyEl = ctx.view.querySelector('[data-history-body]');
+    const pagerEl = ctx.view.querySelector('[data-history-pager]');
+    if (!bodyEl) return;
+
+    const seq = ++historySeq;
+    bodyEl.innerHTML = '<span class="faint">Đang tải lịch sử nộp bài...</span>';
+
+    const params = new URLSearchParams();
+    params.set('page', String(historyState.page));
+    params.set('limit', String(HISTORY_LIMIT));
+    if (historyState.verdict) params.set('verdict', historyState.verdict);
+    if (historyState.lang) params.set('lang', historyState.lang);
+    if (historyState.q) params.set('q', historyState.q);
+
+    try {
+      const data = await api(`/api/me/submissions?${params.toString()}`);
+      if (!alive || seq !== historySeq) return;
+      historyState.loaded = true;
+      bodyEl.innerHTML = renderHistoryRows(data);
+      if (pagerEl) pagerEl.innerHTML = renderHistoryPager(data);
+    } catch (err) {
+      if (!alive || seq !== historySeq) return;
+      bodyEl.innerHTML = `<span class="faint">${esc(err.message || 'Không thể tải lịch sử nộp bài')}</span>`;
+      if (pagerEl) pagerEl.innerHTML = '';
+    }
+  }
 
   // 1. Chuyển Tab (Tab Navigation)
   const tabBtns = ctx.view.querySelectorAll('.pf-tab-btn');
   const tabPanes = ctx.view.querySelectorAll('.pf-tab-pane');
+  const syncTabUrl = (target) => {
+    if (typeof history === 'undefined' || !history.replaceState || typeof location === 'undefined') return;
+    if (isOther) return;
+    const isClasses = ctx.page === 'classes' || /^#\/classes(?:[?/]|$)/i.test(location.hash || '');
+    const nextHash = isClasses
+      ? (target === 'classes' ? '#/classes' : `#/classes?tab=${encodeURIComponent(target)}`)
+      : (target === 'overview' ? '#/profile' : `#/profile?tab=${encodeURIComponent(target)}`);
+    history.replaceState(null, '', nextHash);
+  };
+
   tabBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.dataset.tab;
       tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
-      tabPanes.forEach((p) => p.classList.toggle('active', p.dataset.pane === target));
+      tabPanes.forEach((pane) => pane.classList.toggle('active', pane.dataset.pane === target));
+      syncTabUrl(target);
+      if (target === 'history' && !historyState.loaded) loadHistory(1);
     });
   });
 
-  // 2. Soi bạn học Modal & Form
-  const userLookupDialog = ctx.view.querySelector('[data-user-lookup-dialog]');
-  const userLookupForm = ctx.view.querySelector('[data-user-lookup-form]');
-  const userLookupInput = userLookupForm?.querySelector('[name="lookupUser"]');
+  if (activeTab === 'history') {
+    loadHistory(1);
+  }
 
-  ctx.view.querySelectorAll('[data-user-lookup-open]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (userLookupForm) userLookupForm.reset();
-      userLookupDialog?.showModal();
-      setTimeout(() => userLookupInput?.focus(), 50);
-    });
-  });
-
-  ctx.view.querySelectorAll('[data-user-lookup-close]').forEach((btn) => {
-    btn.addEventListener('click', () => userLookupDialog?.close());
-  });
-  userLookupDialog?.addEventListener('click', (e) => {
-    if (e.target === userLookupDialog) userLookupDialog.close();
-  });
-
-  if (userLookupForm) {
-    userLookupForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const val = (userLookupInput?.value || '').trim();
-      if (!val) return;
-      userLookupDialog?.close();
-      location.hash = `#/profile/${encodeURIComponent(val)}`;
+  // 2. Friend action on another user's profile header
+  if (!isSelf) {
+    const controls = ctx.view.querySelector('[data-friend-controls]');
+    const updateHeroFriendsCount = (delta) => {
+      p.friendsCount = Math.max(0, Number(p.friendsCount || 0) + delta);
+      const countEl = ctx.view.querySelector('[data-hero-friends-count]');
+      if (countEl) countEl.textContent = `${p.friendsCount} bạn bè`;
+    };
+    controls?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-friend-action]');
+      if (!btn) return;
+      const action = btn.dataset.friendAction;
+      btn.disabled = true;
+      try {
+        if (action === 'request') {
+          const res = await api('/api/friends/request', {
+            method: 'POST',
+            body: p.id ? { targetUserId: p.id } : { username: p.username },
+          });
+          p.friendStatus = res.status === 'accepted' ? 'accepted' : 'pending_sent';
+          p.friendshipId = res.friendshipId;
+          if (p.friendStatus === 'accepted') updateHeroFriendsCount(1);
+          toast(p.friendStatus === 'accepted' ? 'Hai bạn đã trở thành bạn bè!' : 'Đã gửi lời mời kết bạn!');
+        } else if (action === 'cancel') {
+          await api(`/api/friends/${p.id}`, { method: 'DELETE' });
+          p.friendStatus = 'none';
+          p.friendshipId = null;
+          toast('Đã hủy lời mời kết bạn');
+        } else if (action === 'accept') {
+          await api(`/api/friends/${p.friendshipId}/accept`, { method: 'POST' });
+          p.friendStatus = 'accepted';
+          updateHeroFriendsCount(1);
+          toast('Đã chấp nhận lời mời kết bạn!');
+        } else if (action === 'reject') {
+          await api(`/api/friends/${p.friendshipId}/reject`, { method: 'POST' });
+          p.friendStatus = 'none';
+          p.friendshipId = null;
+          toast('Đã từ chối lời mời kết bạn');
+        } else if (action === 'unfriend') {
+          if (typeof confirm === 'function' && !confirm(`Hủy kết bạn với ${p.fullName || p.username}?`)) {
+            btn.disabled = false;
+            return;
+          }
+          await api(`/api/friends/${p.id}`, { method: 'DELETE' });
+          p.friendStatus = 'none';
+          p.friendshipId = null;
+          updateHeroFriendsCount(-1);
+          toast('Đã hủy kết bạn');
+        }
+        if (alive && controls) controls.innerHTML = renderHeroFriendActions(p);
+      } catch (err) {
+        if (alive) {
+          btn.disabled = false;
+          toast(err.message || 'Không thể thực hiện thao tác kết bạn');
+        }
+      }
     });
   }
 
-  // 3. Avatar Dialog & Update
+  // 3. Display-name edit dialog (isSelf)
+  if (isSelf) {
+    const nameDialog = ctx.view.querySelector('[data-name-dialog]');
+    const nameForm = ctx.view.querySelector('[data-name-form]');
+    const nameInput = nameForm?.querySelector('[name="fullName"]');
+    const nameErr = nameForm?.querySelector('[data-err="fullName"]');
+
+    const setNameErr = (msg = '') => {
+      if (nameErr) nameErr.textContent = msg;
+      nameInput?.classList.toggle('err', Boolean(msg));
+    };
+
+    ctx.view.querySelector('[data-name-open]')?.addEventListener('click', () => {
+      if (nameInput) nameInput.value = p.fullName || '';
+      setNameErr('');
+      nameDialog?.showModal?.();
+      setTimeout(() => nameInput?.focus(), 40);
+    });
+    ctx.view.querySelectorAll('[data-name-close]').forEach((btn) => {
+      btn.addEventListener('click', () => nameDialog?.close?.());
+    });
+    nameDialog?.addEventListener('click', (e) => e.target === nameDialog && nameDialog.close?.());
+
+    nameForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cleaned = String(nameInput?.value || '').trim().replace(/\s+/g, ' ');
+      if (cleaned.length < 2 || cleaned.length > 60) {
+        setNameErr('Họ tên hiển thị cần từ 2 đến 60 ký tự');
+        return;
+      }
+      setNameErr('');
+      const submitBtn = nameForm.querySelector('[data-name-submit]');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const res = await api('/api/me/profile', { method: 'PATCH', body: { fullName: cleaned } });
+        if (!alive) return;
+        p.fullName = res.fullName;
+        if (ctx.user) ctx.user.fullName = res.fullName;
+        const h1 = ctx.view.querySelector('[data-profile-fullname]');
+        if (h1) h1.textContent = res.fullName || p.username;
+        const avDisp = ctx.view.querySelector('[data-avatar-display]');
+        if (avDisp) avDisp.innerHTML = renderAvatar(p.username, p.avatar, 86, res.fullName);
+        if (typeof window !== 'undefined') window.updateUserFullName?.(res.fullName);
+        nameDialog?.close?.();
+        toast('Đã cập nhật tên hiển thị!');
+      } catch (err) {
+        if (!alive) return;
+        const msg = err.fields?.fullName || err.message || 'Không thể cập nhật tên hiển thị';
+        setNameErr(msg);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+  }
+
+  // 4. Friends Tab (Search by Name / ID + Requests + Friends Grid)
+  if (hasFriendsTab) {
+    const friendsPane = ctx.view.querySelector('[data-pane="friends"]');
+    const searchForm = ctx.view.querySelector('[data-friend-search-form]');
+    const searchInput = ctx.view.querySelector('[data-friend-search-input]');
+    const searchResultsEl = ctx.view.querySelector('[data-friend-search-results]');
+    const requestsEl = ctx.view.querySelector('[data-friend-requests]');
+    const gridEl = ctx.view.querySelector('[data-friends-grid]');
+    const countEl = ctx.view.querySelector('[data-friends-count]');
+    const tabBadgeEl = ctx.view.querySelector('[data-friends-tab-count]');
+    const heroFriendsEl = ctx.view.querySelector('[data-hero-friends-count]');
+
+    let searchSeq = 0;
+
+    async function runFriendSearch(raw) {
+      const q = String(raw || '').trim();
+      if (!q) {
+        searchSeq += 1;
+        if (searchResultsEl) searchResultsEl.innerHTML = renderSearchResults([], '');
+        return;
+      }
+      const seq = ++searchSeq;
+      if (searchResultsEl) searchResultsEl.innerHTML = '<span class="faint pf-hint-line">Đang tìm kiếm...</span>';
+      try {
+        const res = await api(`/api/users/search?q=${encodeURIComponent(q)}`);
+        if (!alive || seq !== searchSeq) return;
+        if (searchResultsEl) searchResultsEl.innerHTML = renderSearchResults(res.users || [], q);
+      } catch (err) {
+        if (!alive || seq !== searchSeq) return;
+        if (searchResultsEl) searchResultsEl.innerHTML = `<span class="faint pf-hint-line">${esc(err.message || 'Lỗi tìm kiếm')}</span>`;
+      }
+    }
+
+    async function refreshFriendsPanel() {
+      try {
+        friendsState = await api('/api/friends');
+        if (!alive) return;
+        p.friendsCount = friendsState.friends.length;
+        if (requestsEl) requestsEl.innerHTML = renderRequestsSection(friendsState.incoming, friendsState.outgoing);
+        if (gridEl) gridEl.innerHTML = renderFriendsGrid(friendsState.friends, p);
+        if (countEl) countEl.textContent = String(friendsState.friends.length);
+        if (heroFriendsEl) heroFriendsEl.textContent = `${friendsState.friends.length} bạn bè`;
+        if (tabBadgeEl) {
+          const badgeVal = friendsState.incoming.length || friendsState.friends.length;
+          tabBadgeEl.textContent = String(badgeVal);
+          tabBadgeEl.hidden = badgeVal <= 0;
+        }
+        const curQ = (searchInput?.value || '').trim();
+        if (curQ) await runFriendSearch(curQ);
+      } catch {}
+    }
+
+    searchForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      clearTimeout(friendSearchTimer);
+      runFriendSearch(searchInput?.value || '');
+    });
+
+    searchInput?.addEventListener('input', () => {
+      clearTimeout(friendSearchTimer);
+      friendSearchTimer = setTimeout(() => runFriendSearch(searchInput.value), 250);
+    });
+
+    friendsPane?.addEventListener('click', async (e) => {
+      const sendBtn = e.target.closest('[data-friend-send]');
+      const acceptBtn = e.target.closest('[data-friend-accept]');
+      const rejectBtn = e.target.closest('[data-friend-reject]');
+      const cancelBtn = e.target.closest('[data-friend-cancel]');
+      const unfriendBtn = e.target.closest('[data-friend-unfriend]');
+      const btn = sendBtn || acceptBtn || rejectBtn || cancelBtn || unfriendBtn;
+      if (!btn) return;
+
+      btn.disabled = true;
+      try {
+        if (sendBtn) {
+          const res = await api('/api/friends/request', {
+            method: 'POST',
+            body: { targetUserId: Number(sendBtn.dataset.friendSend) },
+          });
+          toast(res.status === 'accepted' ? 'Hai bạn đã trở thành bạn bè!' : 'Đã gửi lời mời kết bạn!');
+        } else if (acceptBtn) {
+          await api(`/api/friends/${acceptBtn.dataset.friendAccept}/accept`, { method: 'POST' });
+          toast('Đã chấp nhận lời mời kết bạn!');
+        } else if (rejectBtn) {
+          await api(`/api/friends/${rejectBtn.dataset.friendReject}/reject`, { method: 'POST' });
+          toast('Đã từ chối lời mời kết bạn');
+        } else if (cancelBtn) {
+          await api(`/api/friends/${cancelBtn.dataset.friendCancel}`, { method: 'DELETE' });
+          toast('Đã hủy lời mời kết bạn');
+        } else if (unfriendBtn) {
+          const name = unfriendBtn.dataset.friendName || 'người này';
+          if (typeof confirm === 'function' && !confirm(`Hủy kết bạn với ${name}?`)) {
+            btn.disabled = false;
+            return;
+          }
+          await api(`/api/friends/${unfriendBtn.dataset.friendUnfriend}`, { method: 'DELETE' });
+          toast('Đã hủy kết bạn');
+        }
+        await refreshFriendsPanel();
+      } catch (err) {
+        if (alive) {
+          btn.disabled = false;
+          toast(err.message || 'Không thể xử lý yêu cầu');
+        }
+      }
+    });
+  }
+
+  // 5. History Tab Filters, Pagination & Code-View Modal
+  if (hasHistoryTab) {
+    const historyPane = ctx.view.querySelector('[data-pane="history"]');
+    const filterForm = ctx.view.querySelector('[data-history-filters]');
+    const qInput = ctx.view.querySelector('[data-history-q]');
+    const verdictSelect = ctx.view.querySelector('[data-history-verdict]');
+    const langSelect = ctx.view.querySelector('[data-history-lang]');
+    const resetBtn = ctx.view.querySelector('[data-history-reset]');
+
+    const subModal = ctx.view.querySelector('[data-sub-modal]');
+    const subModalMeta = ctx.view.querySelector('[data-sub-modal-meta]');
+    const subModalBody = ctx.view.querySelector('[data-sub-modal-body]');
+
+    const syncResetBtn = () => {
+      if (resetBtn) resetBtn.hidden = !(historyState.q || historyState.verdict || historyState.lang);
+    };
+
+    filterForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      clearTimeout(historySearchTimer);
+      historyState.q = (qInput?.value || '').trim();
+      syncResetBtn();
+      loadHistory(1);
+    });
+
+    qInput?.addEventListener('input', () => {
+      clearTimeout(historySearchTimer);
+      historySearchTimer = setTimeout(() => {
+        historyState.q = (qInput.value || '').trim();
+        syncResetBtn();
+        loadHistory(1);
+      }, 250);
+    });
+
+    verdictSelect?.addEventListener('change', () => {
+      historyState.verdict = verdictSelect.value || '';
+      syncResetBtn();
+      loadHistory(1);
+    });
+
+    langSelect?.addEventListener('change', () => {
+      historyState.lang = langSelect.value || '';
+      syncResetBtn();
+      loadHistory(1);
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      if (qInput) qInput.value = '';
+      if (verdictSelect) verdictSelect.value = '';
+      if (langSelect) langSelect.value = '';
+      historyState.q = '';
+      historyState.verdict = '';
+      historyState.lang = '';
+      syncResetBtn();
+      loadHistory(1);
+    });
+
+    ctx.view.querySelectorAll('[data-sub-modal-close]').forEach((btn) => {
+      btn.addEventListener('click', () => subModal?.close?.());
+    });
+    subModal?.addEventListener('click', (e) => e.target === subModal && subModal.close?.());
+
+    let modalSource = '';
+    async function openSubmissionModal(subId) {
+      if (!subModal || !subModalBody) return;
+      modalSource = '';
+      if (subModalMeta) subModalMeta.textContent = `#${subId}`;
+      subModalBody.innerHTML = '<span class="faint">Đang tải mã nguồn...</span>';
+      subModal.showModal?.();
+      try {
+        const sub = await api(`/api/submissions/${encodeURIComponent(subId)}`);
+        if (!alive) return;
+        modalSource = sub.source || '';
+        const hl = highlightCode(modalSource, sub.lang || 'c');
+        if (subModalMeta) {
+          subModalMeta.textContent = `#${sub.id} · ${sub.problemId} · ${fmtWhen(sub.createdAt)}`;
+        }
+        subModalBody.innerHTML = `
+          <div class="pf-code-summary">
+            <div class="pf-code-badges">
+              ${badge(sub.verdict)}
+              ${langBadge(sub.lang || 'c')}
+              <span class="mono muted">${esc(statLine(sub))}</span>
+              ${sub.testCount ? `<span class="faint">${sub.testsPassed ?? 0}/${sub.testCount} test</span>` : ''}
+            </div>
+            <div class="pf-code-actions">
+              <button type="button" class="btn pf-btn-sm" data-sub-copy>Sao chép code</button>
+              <a class="btn-primary pf-btn-sm" href="#/problem/${encodeURIComponent(sub.problemId)}">Mở bài tập →</a>
+            </div>
+          </div>
+          ${sub.compileLog ? `<pre class="pf-code-log">${esc(sub.compileLog)}</pre>` : ''}
+          <div class="pf-code-viewer">
+            <pre class="pf-code-gutter" aria-hidden="true">${esc(hl.gutter)}</pre>
+            <pre class="pf-code-pre"><code>${hl.html}</code></pre>
+          </div>`;
+        subModalBody.querySelector('[data-sub-copy]')?.addEventListener('click', async (ev) => {
+          try {
+            await navigator.clipboard.writeText(modalSource);
+            ev.currentTarget.textContent = 'Đã sao chép ✓';
+          } catch {
+            toast('Không thể sao chép tự động');
+          }
+        });
+      } catch (err) {
+        if (!alive) return;
+        subModalBody.innerHTML = `<span class="faint">${esc(err.message || 'Không thể tải bài nộp')}</span>`;
+      }
+    }
+
+    historyPane?.addEventListener('click', (e) => {
+      const pageBtn = e.target.closest('[data-history-page]');
+      if (pageBtn && !pageBtn.disabled) {
+        loadHistory(Number(pageBtn.dataset.historyPage));
+        return;
+      }
+      const viewBtn = e.target.closest('[data-sub-view]');
+      if (viewBtn) {
+        openSubmissionModal(viewBtn.dataset.subView);
+      }
+    });
+  }
+
+  // 6. Avatar Dialog & Update
   if (isSelf) {
     const avatarDialog = ctx.view.querySelector('[data-avatar-dialog]');
     const previewBox = ctx.view.querySelector('[data-preview-avatar]');
@@ -735,22 +1476,21 @@ export async function render(ctx) {
 
     const updatePreview = (val) => {
       tempAvatar = val;
-      previewBox.innerHTML = renderAvatar(p.username, val, 84, p.fullName);
+      if (previewBox) previewBox.innerHTML = renderAvatar(p.username, val, 84, p.fullName);
     };
 
     ctx.view.querySelectorAll('[data-avatar-open]').forEach((btn) => {
       btn.addEventListener('click', () => {
         updatePreview(p.avatar || '');
-        avatarDialog.showModal();
+        avatarDialog?.showModal?.();
       });
     });
 
     ctx.view.querySelectorAll('[data-avatar-close]').forEach((btn) => {
-      btn.addEventListener('click', () => avatarDialog.close());
+      btn.addEventListener('click', () => avatarDialog?.close?.());
     });
-    avatarDialog.addEventListener('click', (e) => e.target === avatarDialog && avatarDialog.close());
+    avatarDialog?.addEventListener('click', (e) => e.target === avatarDialog && avatarDialog.close?.());
 
-    // Chọn ảnh từ máy
     const btnUpload = ctx.view.querySelector('[data-btn-upload]');
     if (btnUpload && fileInput) {
       btnUpload.addEventListener('click', () => fileInput.click());
@@ -764,37 +1504,31 @@ export async function render(ctx) {
         try {
           const dataUrl = await resizeImageToDataUrl(file, 160);
           updatePreview(dataUrl);
-        } catch (e) {
+        } catch {
           toast('Không thể đọc file ảnh');
         }
       });
     }
 
-    // Chọn preset
     ctx.view.querySelectorAll('[data-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.preset);
         const ps = PRESET_AVATARS[idx];
-        if (ps) {
-          const svgUrl = emojiSvgDataUrl(ps.icon, ps.bg);
-          updatePreview(svgUrl);
-        }
+        if (ps) updatePreview(emojiSvgDataUrl(ps.icon, ps.bg));
       });
     });
 
-    // Reset avatar (quay về chữ cái đầu)
-    ctx.view.querySelector('[data-avatar-reset]')?.addEventListener('click', () => {
-      updatePreview('');
-    });
+    ctx.view.querySelector('[data-avatar-reset]')?.addEventListener('click', () => updatePreview(''));
 
-    // Lưu avatar
     ctx.view.querySelector('[data-avatar-save]')?.addEventListener('click', async () => {
       try {
         await api('/api/me/avatar', { method: 'PUT', body: { avatar: tempAvatar } });
+        if (!alive) return;
         p.avatar = tempAvatar;
-        ctx.view.querySelector('[data-avatar-display]').innerHTML = renderAvatar(p.username, tempAvatar, 86, p.fullName);
-        window.updateUserAvatar?.(tempAvatar);
-        avatarDialog.close();
+        const avDisp = ctx.view.querySelector('[data-avatar-display]');
+        if (avDisp) avDisp.innerHTML = renderAvatar(p.username, tempAvatar, 86, p.fullName);
+        if (typeof window !== 'undefined') window.updateUserAvatar?.(tempAvatar);
+        avatarDialog?.close?.();
         toast('Đã cập nhật ảnh đại diện thành công!');
       } catch (err) {
         toast(err.message || 'Lỗi khi cập nhật ảnh đại diện');
@@ -802,29 +1536,30 @@ export async function render(ctx) {
     });
   }
 
-  // 4. Password Dialog
+  // 7. Password Dialog
   if (isSelf) {
     const dialog = ctx.view.querySelector('[data-pw-dialog]');
     const form = ctx.view.querySelector('[data-pw]');
     const showErr = (fields) =>
-      form.querySelectorAll('[data-err]').forEach((el) => {
+      form?.querySelectorAll('[data-err]').forEach((el) => {
         el.textContent = fields[el.dataset.err] || '';
-        form.querySelector(`[name="${el.dataset.err}"]`).classList.toggle('err', Boolean(fields[el.dataset.err]));
+        form.querySelector(`[name="${el.dataset.err}"]`)?.classList.toggle('err', Boolean(fields[el.dataset.err]));
       });
     ctx.view.querySelector('[data-pw-open]')?.addEventListener('click', () => {
-      form.reset();
+      form?.reset();
       showErr({});
-      dialog.showModal();
+      dialog?.showModal?.();
     });
-    ctx.view.querySelector('[data-pw-close]')?.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
+    ctx.view.querySelector('[data-pw-close]')?.addEventListener('click', () => dialog?.close?.());
+    dialog?.addEventListener('click', (e) => e.target === dialog && dialog.close?.());
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(form));
       if (data.next !== data.again) return showErr({ again: 'Mật khẩu nhập lại không khớp' });
       try {
         await api('/api/me/password', { method: 'POST', body: { current: data.current, next: data.next } });
-        dialog.close();
+        if (!alive) return;
+        dialog?.close?.();
         if (ctx.user) ctx.user.mustChangePw = false;
         toast('Đã đổi mật khẩu thành công');
       } catch (err) {
@@ -834,7 +1569,7 @@ export async function render(ctx) {
     });
   }
 
-  // 5. Classroom Dialog & Joining
+  // 8. Classroom Dialog & Joining + Google Classroom
   if (isSelf) {
     const joinDialog = ctx.view.querySelector('[data-join-dialog]');
     const joinForm = ctx.view.querySelector('[data-join-form]');
@@ -842,11 +1577,11 @@ export async function render(ctx) {
 
     ctx.view.querySelector('[data-join-class-btn]')?.addEventListener('click', () => {
       joinForm?.reset();
-      joinDialog?.showModal();
+      joinDialog?.showModal?.();
     });
 
-    ctx.view.querySelector('[data-join-close]')?.addEventListener('click', () => joinDialog?.close());
-    joinDialog?.addEventListener('click', (e) => e.target === joinDialog && joinDialog.close());
+    ctx.view.querySelector('[data-join-close]')?.addEventListener('click', () => joinDialog?.close?.());
+    joinDialog?.addEventListener('click', (e) => e.target === joinDialog && joinDialog.close?.());
 
     joinForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -863,12 +1598,13 @@ export async function render(ctx) {
       try {
         const res = await api('/api/classes/join', {
           method: 'POST',
-          body: { classCode: code }
+          body: { classCode: code },
         });
+        if (!alive) return;
         toast(res.message || 'Đã gửi yêu cầu tham gia lớp học!');
-        joinDialog?.close();
+        joinDialog?.close?.();
         myClasses = await api('/api/my-classes');
-        if (classListEl) classListEl.innerHTML = renderClassList(myClasses);
+        if (alive && classListEl) classListEl.innerHTML = renderClassList(myClasses);
       } catch (err) {
         toast(`Lỗi: ${err.message}`);
       } finally {
@@ -876,18 +1612,17 @@ export async function render(ctx) {
       }
     });
 
-    // 6. Google Classroom Connect / Disconnect for Student
     ctx.view.querySelector('[data-connect-google-student]')?.addEventListener('click', async () => {
       try {
-        const { url } = await api('/api/classroom/auth-url');
-        location.href = url;
+        const { url: authUrl } = await api('/api/classroom/auth-url');
+        location.href = authUrl;
       } catch (err) {
         toast(`Lỗi tạo link kết nối: ${err.message}`);
       }
     });
 
     ctx.view.querySelector('[data-disconnect-google-student]')?.addEventListener('click', async () => {
-      if (!confirm('Ngắt kết nối Google Classroom? Sau khi ngắt, hệ thống sẽ không thể tự động nộp bài giúp bạn.')) return;
+      if (typeof confirm === 'function' && !confirm('Ngắt kết nối Google Classroom? Sau khi ngắt, hệ thống sẽ không thể tự động nộp bài giúp bạn.')) return;
       try {
         await api('/api/classroom/disconnect', { method: 'DELETE' });
         toast('Đã ngắt kết nối Google Classroom');
@@ -897,4 +1632,10 @@ export async function render(ctx) {
       }
     });
   }
+
+  return () => {
+    alive = false;
+    clearTimeout(friendSearchTimer);
+    clearTimeout(historySearchTimer);
+  };
 }
