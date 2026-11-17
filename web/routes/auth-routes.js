@@ -7,7 +7,9 @@ const USERNAME_RE = /^[A-Za-z0-9_]{3,24}$/;
 export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
   const r = Router();
   const isBootstrapAdmin = (name) => adminUsers.has(name.toLowerCase());
-  const countTaClasses = db.prepare("SELECT COUNT(*) AS n FROM classroom_teachers WHERE user_id = ? AND kind = 'ta'");
+  /* Lớp trợ giảng còn hiệu lực (không tính lớp mà người này đang là sinh viên). */
+  const countTaClasses = db.prepare(`SELECT COUNT(*) AS n FROM classroom_teachers ct WHERE ct.user_id = ?1 AND ct.kind = 'ta'
+    AND NOT EXISTS (SELECT 1 FROM classroom_students cs WHERE cs.classroom_id = ct.classroom_id AND cs.user_id = ?1 AND cs.status IN ('approved', 'pending'))`);
 
   r.get('/config', (_req, res) => {
     res.json({

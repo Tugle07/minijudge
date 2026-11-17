@@ -130,6 +130,28 @@ describe('Admin', () => {
     assert.equal((await student(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_khac', kind: 'ta' } })).status, 403);
     assert.equal((await student('/api/admin/sets')).status, 403, 'trợ giảng không vào được phần quản trị khác');
     assert.equal((await other(`/api/classes/${classId}`)).status, 403);
+
+    // Trợ giảng không xin vào làm sinh viên lớp mình phụ trách; sinh viên trong lớp không được giao làm trợ giảng.
+    const code = taView.data.classroom.class_code;
+    assert.equal((await student('/api/classes/join', { method: 'POST', body: { classCode: code } })).status, 400);
+    assert.equal((await owner(`/api/classes/${classId}/co-managers/${ids.sv_a}`, { method: 'DELETE' })).status, 200);
+    assert.equal((await student('/api/classes/join', { method: 'POST', body: { classCode: code } })).status, 200);
+    assert.equal((await owner(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'sv_a', kind: 'ta' } })).status, 400);
+
+    // Hạ đồng quản trị xuống Sinh viên thì mất quyền lớp; nâng lại thì có lại.
+    assert.equal((await owner(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_dong', kind: 'co' } })).status, 200);
+    assert.equal((await co(`/api/classes/${classId}`)).status, 200);
+    assert.equal((await admin(`/api/admin/users/${ids.gv_dong}`, { method: 'PATCH', body: { role: 'student' } })).status, 200);
+    assert.equal((await co(`/api/classes/${classId}`)).status, 403, 'đồng quản trị bị hạ xuống SV mất quyền');
+    assert.ok(!(await co('/api/classes')).data.some((c) => c.id === classId));
+    assert.equal((await admin(`/api/admin/users/${ids.gv_dong}`, { method: 'PATCH', body: { role: 'teacher' } })).status, 200);
+    assert.equal((await co(`/api/classes/${classId}`)).status, 200);
+
+    // Hạ giảng viên chính xuống Sinh viên cũng mất quyền (Admin vẫn quản lý được lớp).
+    assert.equal((await admin(`/api/admin/users/${ids.gv_chinh}`, { method: 'PATCH', body: { role: 'student' } })).status, 200);
+    assert.equal((await owner(`/api/classes/${classId}`)).status, 403);
+    assert.equal((await admin(`/api/classes/${classId}`)).status, 200);
+    assert.equal((await admin(`/api/admin/users/${ids.gv_chinh}`, { method: 'PATCH', body: { role: 'teacher' } })).status, 200);
   });
 
   test('tạo bài trên web, thêm test, kiểm tra lời giải, xuất bản', async () => {
