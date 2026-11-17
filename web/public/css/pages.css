@@ -131,7 +131,8 @@
 }
 
 /* Clickable Sun & Moon Celestial Toggle (Tọa độ chuẩn xác tại Mặt trời / Mặt trăng ngoài cửa sổ) */
-/* Tọa độ mặc định = mặt trăng (dark mode default) */
+/* Mặt trăng (dark): center tại 5.39%, 12.03% — radius ~16px trong ảnh 1376×768 */
+/* Mặt trời (light): center tại 5.36%, 12.11% — radius ~21px (hơi to hơn trăng) */
 .celestial-toggle {
   position: absolute;
   left: 5.39%;
@@ -154,12 +155,12 @@
   transition: left 0.4s ease, top 0.4s ease, width 0.4s ease, height 0.4s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Mặt trời ở vị trí khác trong ảnh ban ngày: to hơn, dịch phải */
+/* Mặt trời hơi to hơn, vị trí gần giống nhưng fine-tune */
 [data-theme="light"] .celestial-toggle {
-  left: 10.62%;
-  top: 12.96%;
-  width: clamp(50px, 7.3vw, 90px);
-  height: clamp(50px, 7.3vw, 90px);
+  left: 5.36%;
+  top: 12.11%;
+  width: clamp(36px, 5.4vw, 60px);
+  height: clamp(36px, 5.4vw, 60px);
 }
 
 .celestial-toggle:hover {
