@@ -194,6 +194,16 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
       }
       saveGoogleTokens(userId, email, tokenData);
 
+      // Đồng bộ email Google vào bảng users (nếu tài khoản chưa có email hoặc email rỗng)
+      // Đồng thời cập nhật họ tên và avatar từ Google nếu tài khoản chưa có
+      db.prepare(`
+        UPDATE users
+        SET email = CASE WHEN (email IS NULL OR email = '') THEN ? ELSE email END,
+            full_name = CASE WHEN (full_name IS NULL OR full_name = '') THEN ? ELSE full_name END,
+            avatar = CASE WHEN (avatar IS NULL OR avatar = '') THEN ? ELSE avatar END
+        WHERE id = ?
+      `).run(email, userInfo.name || '', userInfo.picture || '', userId);
+
       if (req.user.role === 'admin' || req.user.role === 'teacher') {
         res.redirect('/admin.html#/classes?connected=1');
       } else {
