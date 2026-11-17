@@ -1831,3 +1831,32 @@
   opacity: 1;
   transition-delay: 0.08s;
 }
+
+/* ---------- Ảnh bìa trên màn hình dọc (điện thoại, tablet dọc) ----------
+   Khung 16:9 cố định khiến ảnh chỉ còn một dải nhỏ giữa màn hình, chữ tí hon đè lên màn hình trong ảnh.
+   Màn dọc: khung ảnh cao bằng màn hình (rộng theo 16:9, tràn hai bên, canh giữa nên vẫn thấy bàn + màn hình),
+   hạ xuống một chút để chừa chỗ cho chữ; chữ tính theo bề rộng màn hình thay vì chiều cao khung. */
+@media (max-aspect-ratio: 1/1) {
+  .hero-canvas {
+    width: calc(100dvh * 16 / 9);
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    top: 7dvh;
+    box-shadow: none;
+    flex: none;
+  }
+  .hero-content {
+    top: calc(-7dvh + max(28px, 5dvh));
+    width: 92vw;
+    max-width: 92vw;
+    gap: 8px;
+  }
+  .hero-brand { font-size: clamp(30px, 10vw, 56px); }
+  .hero-headings { gap: 4px; }
+  .hero-slogan { font-size: clamp(16px, 5vw, 24px); }
+  .hero-subtag { display: block; font-size: clamp(12.5px, 3.6vw, 16px); line-height: 1.35; text-wrap: balance; }
+  .hero-cta-group { margin-top: 8px; }
+  .btn-start { padding: 10px 30px; font-size: clamp(14.5px, 4vw, 17px); }
+  .hero-canvas-footer { display: none; }
+}
