@@ -1730,3 +1730,17 @@
   border-radius: 0 !important;
   padding: 0 5px !important;
 }
+
+/* Ô đang chọn: vòng sáng nằm PHÍA TRONG viền (inset). Vòng sáng ngoài viền trước đây bị dải cắt viền của nhãn
+   cắt thành một thanh tối; giờ nhãn chỉ cần cắt đúng đường viền 1.5px như khi chưa chọn. */
+.auth-box .input:focus {
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45), inset 0 0 18px rgba(56, 189, 248, 0.14);
+}
+.auth-box .input:-webkit-autofill:focus,
+.auth-box .input:autofill:focus {
+  -webkit-box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 0 1000px #0c162e inset !important;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 0 1000px #0c162e inset !important;
+}
+.auth-box .input.err {
+  box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.45) !important;
+}
