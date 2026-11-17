@@ -95,15 +95,22 @@ describe('Admin', () => {
     const classId = created.data.classroom.id;
     assert.equal((await co(`/api/classes/${classId}`)).status, 403);
 
-    const { DatabaseSync } = await import('node:sqlite');
-    const db = new DatabaseSync(path.join(dataDir, 'minijudge.db'));
-    db.prepare('INSERT INTO classroom_teachers (classroom_id, user_id, added_at) VALUES (?, ?, ?)').run(classId, ids.gv_dong, Date.now());
-    db.close();
+    assert.equal((await other(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_khac' } })).status, 403);
+    assert.equal((await owner(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'sv_a' } })).status, 400, 'sinh viên không làm đồng quản trị được');
+    const added = await owner(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_dong' } });
+    assert.equal(added.status, 200);
+    assert.deepEqual(added.data.managers.map((m) => [m.username, m.is_owner]), [['gv_chinh', true], ['gv_dong', false]]);
 
-    assert.equal((await co(`/api/classes/${classId}`)).status, 200);
+    const detail = await co(`/api/classes/${classId}`);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.data.canEditManagers, false, 'đồng quản trị không tự thêm người khác');
     assert.ok((await co('/api/classes')).data.some((c) => c.id === classId));
+    assert.equal((await co(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_khac' } })).status, 403);
     assert.equal((await other(`/api/classes/${classId}`)).status, 403);
     assert.ok(!(await other('/api/classes')).data.some((c) => c.id === classId));
+
+    assert.equal((await owner(`/api/classes/${classId}/co-managers/${ids.gv_dong}`, { method: 'DELETE' })).status, 200);
+    assert.equal((await co(`/api/classes/${classId}`)).status, 403, 'gỡ xong thì mất quyền');
   });
 
   test('tạo bài trên web, thêm test, kiểm tra lời giải, xuất bản', async () => {

@@ -195,6 +195,8 @@ export async function render(ctx) {
     const c = currentClass.classroom;
     const students = currentClass.students || [];
     const pendingRequests = currentClass.pendingRequests || [];
+    const managers = currentClass.managers || [];
+    const canEditManagers = Boolean(currentClass.canEditManagers);
     const assignments = currentClass.assignments || [];
 
     if (ctx.setHead) {
@@ -235,6 +237,9 @@ export async function render(ctx) {
         </button>
         <button class="seg-btn ${activeTab === 'google' ? 'on' : ''}" data-tab="google" style="padding:10px 18px;font-weight:600;font-size:14px;border:none;background:transparent;cursor:pointer;border-bottom:2px solid ${activeTab === 'google' ? 'var(--ac)' : 'transparent'};color:${activeTab === 'google' ? 'var(--fg)' : 'var(--fg2)'}">
           🔗 Google Classroom ${c.google_course_id ? '🟢' : '⚪'}
+        </button>
+        <button class="seg-btn ${activeTab === 'teachers' ? 'on' : ''}" data-tab="teachers" style="padding:10px 18px;font-weight:600;font-size:14px;border:none;background:transparent;cursor:pointer;border-bottom:2px solid ${activeTab === 'teachers' ? 'var(--ac)' : 'transparent'};color:${activeTab === 'teachers' ? 'var(--fg)' : 'var(--fg2)'}">
+          🧑‍🏫 Giảng viên (${managers.length})
         </button>
       </div>
     `;
@@ -639,6 +644,41 @@ export async function render(ctx) {
       `;
     }
 
+    // ==========================================
+    // TAB 5: GIẢNG VIÊN (giảng viên chính + đồng quản trị)
+    // ==========================================
+    if (activeTab === 'teachers') {
+      const row = (m) => `
+        <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)">
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:600;font-size:14px">${esc(m.full_name || m.username)}</div>
+            <div class="faint" style="font-size:12.5px"><span class="mono">@${esc(m.username)}</span>${m.last_seen ? ` · vào ${fmtAgo(m.last_seen)}` : ''}</div>
+          </div>
+          ${m.is_owner
+            ? '<span style="padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid var(--ac);color:var(--ac)">Giảng viên chính</span>'
+            : `<span style="padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid var(--line2);color:var(--fg2)">Đồng quản trị</span>
+               ${canEditManagers ? `<button class="btn-ghost" data-remove-comanager="${m.id}" data-name="${esc(m.full_name || m.username)}" style="height:30px;padding:0 10px;font-size:12.5px;color:var(--wa)">Gỡ</button>` : ''}`}
+        </div>`;
+      tabContent = `
+        <div style="display:flex;flex-direction:column;gap:20px;max-width:700px">
+          <div style="background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:6px">
+            <h3 style="margin:0;font-size:17px;font-weight:700">Giảng viên quản lý lớp</h3>
+            <p class="faint" style="margin:0 0 6px;font-size:13.5px">Đồng quản trị có toàn quyền trên lớp này như giảng viên chính (duyệt sinh viên, giao bài, bảng điểm…) nhưng không xem được lớp khác.</p>
+            ${managers.map(row).join('')}
+          </div>
+          ${canEditManagers ? `
+            <form data-add-comanager-form style="background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px 22px;display:flex;flex-direction:column;gap:10px">
+              <b style="font-size:14px">Thêm đồng quản trị</b>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input class="ctl" name="username" placeholder="Tên đăng nhập của giảng viên" autocomplete="off" style="flex:1;min-width:200px" />
+                <button class="btn-primary" type="submit">Thêm</button>
+              </div>
+              <span class="faint" style="font-size:12.5px">Chỉ thêm được tài khoản có vai trò Giảng viên.</span>
+            </form>` : '<p class="faint" style="margin:0;font-size:13px">Chỉ giảng viên chính hoặc Admin mới thêm/gỡ được đồng quản trị.</p>'}
+        </div>
+      `;
+    }
+
     ctx.page.innerHTML = `
       <div style="display:flex;flex-direction:column">
         ${tabsHeader}
@@ -686,6 +726,26 @@ export async function render(ctx) {
     if (tabBtn) {
       activeTab = tabBtn.dataset.tab;
       draw();
+      return;
+    }
+
+    // Gỡ đồng quản trị
+    const rmBtn = t.closest('[data-remove-comanager]');
+    if (rmBtn) {
+      const ok = await confirmDialog({
+        title: 'Gỡ đồng quản trị?',
+        body: `${rmBtn.dataset.name} sẽ không còn quản lý lớp này nữa.`,
+        cta: 'Gỡ',
+      });
+      if (!ok) return;
+      try {
+        const res = await api(`/api/classes/${currentClass.classroom.id}/co-managers/${rmBtn.dataset.removeComanager}`, { method: 'DELETE' });
+        currentClass.managers = res.managers;
+        toast('Đã gỡ đồng quản trị');
+        draw();
+      } catch (err) {
+        toast(`Lỗi: ${err.message}`);
+      }
       return;
     }
 
@@ -847,6 +907,21 @@ export async function render(ctx) {
   };
 
   ctx.page.addEventListener('click', handleClick);
+  ctx.page.addEventListener('submit', async (e) => {
+    const form = e.target.closest('[data-add-comanager-form]');
+    if (!form) return;
+    e.preventDefault();
+    const username = form.username.value.trim();
+    if (!username) return;
+    try {
+      const res = await api(`/api/classes/${currentClass.classroom.id}/co-managers`, { method: 'POST', body: { username } });
+      currentClass.managers = res.managers;
+      toast('Đã thêm đồng quản trị');
+      draw();
+    } catch (err) {
+      toast(`Lỗi: ${err.message}`);
+    }
+  });
   ctx.page.addEventListener('input', handleInput);
   ctx.actions()?.addEventListener('click', handleClick);
 

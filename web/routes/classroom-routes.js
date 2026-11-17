@@ -35,6 +35,15 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   const isCoManager = db.prepare('SELECT 1 FROM classroom_teachers WHERE classroom_id = ? AND user_id = ?');
   const canManageClass = (cls, user) =>
     Boolean(user) && (user.role === 'admin' || cls.teacher_id === user.id || Boolean(isCoManager.get(cls.id, user.id)));
+  const canEditManagers = (cls, user) => Boolean(user) && (user.role === 'admin' || cls.teacher_id === user.id);
+  const managersOf = db.prepare(`
+    SELECT u.id, u.username, u.full_name, u.avatar, u.last_seen, (u.id = c.teacher_id) AS is_owner, ct.added_at
+    FROM classrooms c
+    JOIN users u ON u.id = c.teacher_id OR u.id IN (SELECT user_id FROM classroom_teachers WHERE classroom_id = c.id)
+    LEFT JOIN classroom_teachers ct ON ct.classroom_id = c.id AND ct.user_id = u.id
+    WHERE c.id = ?
+    ORDER BY is_owner DESC, u.username COLLATE NOCASE`);
+  const listManagers = (cls) => managersOf.all(cls.id).map((m) => ({ ...m, is_owner: Boolean(m.is_owner) }));
 
   const router = express.Router();
   const { requireUser, requireAdmin } = auth;
@@ -318,8 +327,33 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
       classroom: cls,
       students,
       pendingRequests,
-      assignments
+      assignments,
+      managers: listManagers(cls),
+      canEditManagers: canEditManagers(cls, req.user)
     });
+  });
+
+  /* Đồng quản trị lớp: chỉ giảng viên chính hoặc Admin được thêm/gỡ; người được thêm phải là giảng viên. */
+  router.post('/classes/:id/co-managers', requireTeacher, (req, res) => {
+    const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(Number(req.params.id));
+    if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
+    if (!canEditManagers(cls, req.user)) return res.status(403).json({ error: 'Chỉ giảng viên chính hoặc Admin mới thêm được đồng quản trị' });
+    const username = String(req.body?.username ?? '').trim();
+    if (!username) return res.status(400).json({ error: 'Nhập tên đăng nhập của giảng viên' });
+    const user = db.prepare('SELECT id, username, role FROM users WHERE username = ? COLLATE NOCASE').get(username);
+    if (!user) return res.status(404).json({ error: `Không có tài khoản "${username}"` });
+    if (user.role !== 'teacher') return res.status(400).json({ error: 'Chỉ thêm được tài khoản Giảng viên' });
+    if (user.id === cls.teacher_id) return res.status(400).json({ error: 'Đây là giảng viên chính của lớp' });
+    db.prepare('INSERT OR IGNORE INTO classroom_teachers (classroom_id, user_id, added_at) VALUES (?, ?, ?)').run(cls.id, user.id, Date.now());
+    res.json({ ok: true, managers: listManagers(cls) });
+  });
+
+  router.delete('/classes/:id/co-managers/:userId', requireTeacher, (req, res) => {
+    const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(Number(req.params.id));
+    if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
+    if (!canEditManagers(cls, req.user)) return res.status(403).json({ error: 'Chỉ giảng viên chính hoặc Admin mới gỡ được đồng quản trị' });
+    db.prepare('DELETE FROM classroom_teachers WHERE classroom_id = ? AND user_id = ?').run(cls.id, Number(req.params.userId));
+    res.json({ ok: true, managers: listManagers(cls) });
   });
 
   // Xóa lớp học
