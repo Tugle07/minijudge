@@ -21,12 +21,12 @@ git bundle create "$BUNDLE" "$BRANCH" >/dev/null 2>&1
 scp -q -o BatchMode=yes "$BUNDLE" "$HOST:mj-staging.bundle"
 
 ssh -o BatchMode=yes "$HOST" "wsl -d $DISTRO -u root -- bash -s" <<EOF
-set -e
+set -eo pipefail
 B=/mnt/c/Users/Acc5k/mj-staging.bundle
 [ -d $DIR/.git ] || git init -q $DIR
 git config --global --get-all safe.directory | grep -qx $DIR || git config --global --add safe.directory $DIR
 cd $DIR
-git fetch -q \$B "$BRANCH:refs/remotes/bundle/$BRANCH"
+git fetch -q \$B "+$BRANCH:refs/remotes/bundle/$BRANCH"
 git checkout -q --detach "refs/remotes/bundle/$BRANCH"
 rm -f \$B
 docker compose -p minijudge-staging -f docker-compose.yml -f docker-compose.staging.yml up -d --build web judge 2>&1 | tail -3
