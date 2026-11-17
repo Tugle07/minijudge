@@ -188,11 +188,58 @@ export async function render(ctx) {
     `;
   }
 
-  function renderLeaderboardView() {
+  function lbFilteredRows() {
     const q = lbQuery.trim().toLowerCase();
-    const filteredRows = leaderboard.filter(
+    return leaderboard.filter(
       (r) => !q || (r.fullName && r.fullName.toLowerCase().includes(q)) || (r.username && r.username.toLowerCase().includes(q))
     );
+  }
+
+  /* Chỉ dòng của bảng (dùng lại khi gõ tìm kiếm để không vẽ lại ô nhập — tránh mất con trỏ). */
+  function renderLbRows() {
+    const filteredRows = lbFilteredRows();
+    if (!filteredRows.length) {
+      return '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--fg2)">Chưa có dữ liệu sinh viên phù hợp.</td></tr>';
+    }
+    return filteredRows
+      .map((u) => {
+        const isMe = Boolean(myRank && u.id === myRank.id);
+        const medal = u.rank === 1 ? '🥇' : u.rank === 2 ? '🥈' : u.rank === 3 ? '🥉' : null;
+        const rankDisplay = medal
+          ? `<span style="font-size:18px;line-height:1" title="Hạng ${u.rank}">${medal}</span>`
+          : `<span class="mono" style="font-size:13.5px;font-weight:600;color:var(--fg3)">#${u.rank}</span>`;
+        return `
+          <tr style="${isMe ? 'background:color-mix(in oklch, var(--accent) 12%, transparent);box-shadow:inset 4px 0 0 var(--accent);' : ''}">
+            <td style="text-align:center;font-weight:700;">${rankDisplay}</td>
+            <td style="text-align:left;">
+              <div style="display:flex;align-items:center;gap:10px">
+                ${renderAvatar(u.username, u.avatar, 30, u.fullName)}
+                <div style="display:flex;flex-direction:column;min-width:0;line-height:1.25">
+                  <span class="ellipsis" style="font-weight:700;color:var(--fg);font-size:13.5px">${esc(u.fullName || u.username)}${isMe ? ' <span class="me-tag" style="background:var(--accent);color:var(--on-accent);padding:1px 5px;border-radius:4px;font-size:10px;margin-left:4px;font-weight:700;">BẠN</span>' : ''}</span>
+                  <span class="mono faint" style="font-size:11.5px">@${esc(u.username)}</span>
+                </div>
+              </div>
+            </td>
+            <td style="text-align:center;">
+              <span class="mono" style="font-weight:700;color:var(--fg);font-size:13px">${u.solved}</span><span class="mono faint" style="font-size:12px">/${total}</span>
+              <span class="mono faint" style="font-size:11px;margin-left:2px">(${u.pct}%)</span>
+            </td>
+            <td style="text-align:center;">
+              <b class="mono" style="color:var(--accent);font-size:13.5px;font-weight:800;background:color-mix(in oklch, var(--accent) 14%, transparent);padding:2px 8px;border-radius:6px;border:1px solid color-mix(in oklch, var(--accent) 28%, transparent)">${u.score}</b>
+            </td>
+            <td style="text-align:center;">
+              <span class="mono muted" style="font-size:13px">${u.submissions}</span>
+            </td>
+            <td style="text-align:center;">
+              <span class="mono faint" style="font-size:12px">${formatDuration(u.durationMs)}</span>
+            </td>
+          </tr>`;
+      })
+      .join('');
+  }
+
+  function renderLeaderboardView() {
+    const filteredRows = lbFilteredRows();
 
     const myPct = myRank ? (myRank.pct != null ? myRank.pct : (total ? Math.round((myRank.solved / total) * 100) : 0)) : 0;
 
@@ -224,7 +271,7 @@ export async function render(ctx) {
         <!-- Tìm kiếm sinh viên trong BXH -->
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <input class="ctl" data-lb-q placeholder="Tìm theo tên hoặc MSSV…" value="${esc(lbQuery)}" style="flex:1 1 240px;max-width:320px" />
-          <span class="count" style="margin-left:auto">${filteredRows.length}/${leaderboard.length} sinh viên tham gia</span>
+          <span class="count" data-lb-count style="margin-left:auto">${filteredRows.length}/${leaderboard.length} sinh viên tham gia</span>
         </div>
 
         <!-- Bảng xếp hạng chi tiết -->
@@ -240,46 +287,8 @@ export async function render(ctx) {
                 <th style="width:110px;text-align:center">Thời gian</th>
               </tr>
             </thead>
-            <tbody>
-              ${
-                filteredRows.length
-                  ? filteredRows
-                      .map((u) => {
-                        const isMe = Boolean(myRank && u.id === myRank.id);
-                        const medal = u.rank === 1 ? '🥇' : u.rank === 2 ? '🥈' : u.rank === 3 ? '🥉' : null;
-                        const rankDisplay = medal
-                          ? `<span style="font-size:18px;line-height:1" title="Hạng ${u.rank}">${medal}</span>`
-                          : `<span class="mono" style="font-size:13.5px;font-weight:600;color:var(--fg3)">#${u.rank}</span>`;
-                        return `
-                        <tr style="${isMe ? 'background:color-mix(in oklch, var(--accent) 12%, transparent);box-shadow:inset 4px 0 0 var(--accent);' : ''}">
-                          <td style="text-align:center;font-weight:700;">${rankDisplay}</td>
-                          <td style="text-align:left;">
-                            <div style="display:flex;align-items:center;gap:10px">
-                              ${renderAvatar(u.username, u.avatar, 30, u.fullName)}
-                              <div style="display:flex;flex-direction:column;min-width:0;line-height:1.25">
-                                <span class="ellipsis" style="font-weight:700;color:var(--fg);font-size:13.5px">${esc(u.fullName || u.username)}${isMe ? ' <span class="me-tag" style="background:var(--accent);color:var(--on-accent);padding:1px 5px;border-radius:4px;font-size:10px;margin-left:4px;font-weight:700;">BẠN</span>' : ''}</span>
-                                <span class="mono faint" style="font-size:11.5px">@${esc(u.username)}</span>
-                              </div>
-                            </div>
-                          </td>
-                          <td style="text-align:center;">
-                            <span class="mono" style="font-weight:700;color:var(--fg);font-size:13px">${u.solved}</span><span class="mono faint" style="font-size:12px">/${total}</span>
-                            <span class="mono faint" style="font-size:11px;margin-left:2px">(${u.pct}%)</span>
-                          </td>
-                          <td style="text-align:center;">
-                            <b class="mono" style="color:var(--accent);font-size:13.5px;font-weight:800;background:color-mix(in oklch, var(--accent) 14%, transparent);padding:2px 8px;border-radius:6px;border:1px solid color-mix(in oklch, var(--accent) 28%, transparent)">${u.score}</b>
-                          </td>
-                          <td style="text-align:center;">
-                            <span class="mono muted" style="font-size:13px">${u.submissions}</span>
-                          </td>
-                          <td style="text-align:center;">
-                            <span class="mono faint" style="font-size:12px">${formatDuration(u.durationMs)}</span>
-                          </td>
-                        </tr>`;
-                      })
-                      .join('')
-                  : '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--fg2)">Chưa có dữ liệu sinh viên phù hợp.</td></tr>'
-              }
+            <tbody data-lb-tbody>
+              ${renderLbRows()}
             </tbody>
           </table>
         </div>
@@ -430,10 +439,12 @@ export async function render(ctx) {
   ctx.view.addEventListener('input', (e) => {
     if (e.target.matches('[data-lb-q]')) {
       lbQuery = e.target.value;
-      const content = ctx.view.querySelector('[data-tab-content]');
-      if (content && currentTab === 'leaderboard') {
-        content.innerHTML = renderLeaderboardView();
-      }
+      /* Chỉ cập nhật bảng và số đếm, giữ nguyên ô nhập để không mất con trỏ (trước đây vẽ lại cả khối
+       * nên mỗi lần gõ bị mất focus, chỉ nhập được 1 ký tự). */
+      const tbody = ctx.view.querySelector('[data-lb-tbody]');
+      const count = ctx.view.querySelector('[data-lb-count]');
+      if (tbody) tbody.innerHTML = renderLbRows();
+      if (count) count.textContent = `${lbFilteredRows().length}/${leaderboard.length} sinh viên tham gia`;
     }
   });
 }

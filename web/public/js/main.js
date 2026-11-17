@@ -5,10 +5,10 @@ import * as authView from './views/auth.js?v=304';
 import * as contestView from './views/contest.js?v=36';
 import * as contestsView from './views/contests.js?v=38';
 import * as homeView from './views/home.js?v=309';
-import * as problemsView from './views/problems.js?v=300';
+import * as problemsView from './views/problems.js?v=310';
 import * as problemView from './views/problem.js?v=300';
-import * as profileView from './views/profile.js?v=309';
-import * as courseView from './views/course.js?v=309';
+import * as profileView from './views/profile.js?v=310';
+import * as courseView from './views/course.js?v=310';
 import * as setView from './views/set.js?v=300';
 import * as classView from './views/class.js?v=36';
 

@@ -220,6 +220,8 @@ function bindEvents(root) {
           : Number(el.dataset.page);
       state.page = Math.max(1, Math.min(pages, value));
       renderView(root);
+      /* Đổi trang thì đưa về đầu danh sách (trước đây giữ nguyên vị trí cuộn ở cuối trang). */
+      root.querySelector('.probset')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     })
   );
   root.querySelector('[data-page-size]')?.addEventListener('change', (e) => {

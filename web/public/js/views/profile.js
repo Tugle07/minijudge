@@ -27,7 +27,8 @@ const PRESET_AVATARS = [
 
 function emojiSvgDataUrl(emoji, bg) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${bg}"/><text x="50" y="65" font-size="48" text-anchor="middle" font-family="system-ui,apple color emoji,segoe ui emoji">${emoji}</text></svg>`;
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  /* Base64 (UTF-8) để khớp bộ kiểm tra của máy chủ; trước đây dùng utf8/URL-encode nên bị báo sai định dạng. */
+  return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
 }
 
 function resizeImageToDataUrl(file, maxSize = 160) {
@@ -489,11 +490,11 @@ export async function render(ctx) {
             </div>
           </div>
 
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;border-top:1px solid var(--line);padding-top:14px;">
-            <button type="button" class="btn-ghost" data-avatar-reset style="color:var(--wa);font-size:13px;">Xóa ảnh đại diện</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;border-top:1px solid var(--line);padding-top:14px;flex-wrap:wrap;">
+            <button type="button" class="btn-ghost" data-avatar-reset style="height:38px;padding:0 14px;font-size:13.5px;color:var(--wa);display:inline-flex;align-items:center;">Xóa ảnh đại diện</button>
             <div style="display:flex;gap:8px;">
-              <button type="button" class="btn" data-avatar-close>Hủy</button>
-              <button type="button" class="btn-primary" data-avatar-save>Lưu ảnh</button>
+              <button type="button" class="btn" data-avatar-close style="height:38px;padding:0 16px;font-size:13.5px;display:inline-flex;align-items:center;">Hủy</button>
+              <button type="button" class="btn-primary" data-avatar-save style="height:38px;padding:0 18px;font-size:13.5px;display:inline-flex;align-items:center;">Lưu ảnh</button>
             </div>
           </div>
         </div>
