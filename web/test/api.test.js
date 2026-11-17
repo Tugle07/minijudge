@@ -43,8 +43,10 @@ async function waitVerdict(api, id) {
 
 before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'minijudge-test-'));
+  /* Đề mẫu chép ra thư mục tạm: server nạp đề vào database rồi trải lại ra thư mục này. */
+  fs.cpSync(path.join(WEB, 'test', 'fixtures', 'problems'), path.join(dataDir, 'problems'), { recursive: true });
   server = spawn(process.execPath, [path.join(WEB, 'server.js')], {
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, REGISTER_CODE: CODE, BACKUP: '0', JUDGE_URL: '' },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, PROBLEMS_DIR: path.join(dataDir, 'problems'), REGISTER_CODE: CODE, BACKUP: '0', JUDGE_URL: '' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise((resolve, reject) => {

@@ -9,14 +9,14 @@ COPY web/server.js ./
 COPY web/lib lib
 COPY web/routes routes
 COPY web/public public
-COPY problems /app/problems
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
     DATA_DIR=/data \
     PROBLEMS_DIR=/app/problems
-RUN mkdir -p /data /problems-custom && chown node:node /data /problems-custom
+# Đề nằm trong database; /app/problems chỉ là bản trải ra (volume) cho judge đọc.
+RUN mkdir -p /data /problems-custom /app/problems && chown node:node /data /problems-custom /app/problems
 USER node
 
 EXPOSE 3000

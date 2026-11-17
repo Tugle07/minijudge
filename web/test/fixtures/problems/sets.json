@@ -1,0 +1,61 @@
+[
+  {
+    "id": "ch01",
+    "num": "01",
+    "short": "C01 — Nhập xuất & Phép toán",
+    "title": "Chương 01 — Nhập xuất cơ bản & Phép toán số học",
+    "group": "Kỹ Thuật Lập Trình - [ C ]",
+    "desc": "Làm quen với printf, scanf, các kiểu dữ liệu int, float, double, chia nguyên /, chia dư %, ép kiểu.",
+    "tags": [
+      "nhập xuất",
+      "toán tử",
+      "cơ bản"
+    ],
+    "difficulty": "Dễ",
+    "status": "open",
+    "hue": 195,
+    "problems": [
+      "P01"
+    ]
+  },
+  {
+    "id": "ch07",
+    "num": "07",
+    "short": "C07 — Mảng 1 chiều nâng cao",
+    "title": "Chương 07 — Thuật toán mảng (Sắp xếp, Tìm nhị phân, Hai con trỏ)",
+    "group": "Kỹ Thuật Lập Trình - [ C ]",
+    "desc": "Bubble Sort, Selection Sort, Binary Search, trộn 2 mảng sắp xếp, cửa sổ trượt Sliding Window.",
+    "tags": [
+      "sắp xếp",
+      "binary search",
+      "hai con trỏ"
+    ],
+    "difficulty": "Khá",
+    "status": "open",
+    "hue": 140,
+    "problems": [
+      "P02"
+    ]
+  },
+  {
+    "id": "ch08",
+    "num": "08",
+    "short": "C08 — Xâu ký tự (Chuỗi)",
+    "title": "Chương 08 — Xâu ký tự & Xử lý văn bản (char[])",
+    "group": "Kỹ Thuật Lập Trình - [ C ]",
+    "desc": "Bảng mã ASCII, thư viện string.h, chuẩn hóa họ tên, đếm từ, kiểm tra Palindrome, tần suất ký tự.",
+    "tags": [
+      "chuỗi",
+      "string",
+      "ascii",
+      "palindrome"
+    ],
+    "difficulty": "Trung bình",
+    "status": "open",
+    "hue": 45,
+    "problems": [
+      "P13",
+      "P03"
+    ]
+  }
+]

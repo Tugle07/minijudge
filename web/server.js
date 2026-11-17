@@ -10,6 +10,7 @@ import { scheduleBackups } from './lib/backup.js';
 import { openDatabase } from './lib/database.js';
 import { createJudgeClient, createJudgeQueue } from './lib/judge-queue.js';
 import { createProblemStore } from './lib/problem-store.js';
+import { createProblemDb, persistStore } from './lib/problem-db.js';
 import { createCatalog } from './lib/problems.js';
 import { clientIp, createRateLimit } from './lib/rate-limit.js';
 import { securityHeaders } from './lib/security.js';
@@ -58,7 +59,11 @@ for (const name of ADMIN_USERS) db.prepare("UPDATE users SET role = 'admin' WHER
 db.prepare("UPDATE users SET role = 'teacher' WHERE username = 'Tugle07'").run();
 
 const settings = createSettings(db, { registerCode: process.env.REGISTER_CODE || '' });
-const store = createProblemStore(CUSTOM_PROBLEMS_DIR);
+/* Đề + test nằm trong database; trải ra PROBLEMS_DIR / CUSTOM_PROBLEMS_DIR cho judge (không có database) đọc. */
+const problemDb = createProblemDb(db);
+problemDb.sync('repo', PROBLEMS_DIR);
+problemDb.sync('custom', CUSTOM_PROBLEMS_DIR);
+const store = persistStore(createProblemStore(CUSTOM_PROBLEMS_DIR), problemDb, CUSTOM_PROBLEMS_DIR);
 const catalog = createCatalog({ db, repoDir: PROBLEMS_DIR, customDir: CUSTOM_PROBLEMS_DIR });
 const contests = createContests(db, catalog);
 /* Bài đang nằm trong cuộc thi chưa kết thúc thì ẩn khỏi phần luyện tập (không lộ đề trước giờ thi). */

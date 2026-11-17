@@ -13,10 +13,10 @@ COPY cli cli
 COPY console console
 RUN make && chmod -R a+rX /app/build
 
-COPY problems /app/problems
 COPY judge/package.json judge/worker.js judge/judge-runner.js judge/
-# Chỉ root (judge) đọc được đề + đáp án; bài nộp chạy bằng UID sandbox không vào được.
-RUN chown -R root:root /app/problems && chmod 0700 /app/problems
+# Đề + đáp án không nằm trong image: web trải từ database ra volume, judge mount chỉ-đọc vào đây.
+# Chủ là node (1000), quyền 0750: judge đọc qua nhóm 1000, bài nộp (UID sandbox) không vào được.
+RUN mkdir -p /app/problems /custom-problems && chown 1000:1000 /app/problems /custom-problems && chmod 0750 /app/problems /custom-problems
 
 ENV PORT=4000 \
     PROBLEMS_DIR=/app/problems \

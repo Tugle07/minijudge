@@ -16,6 +16,8 @@ services:
     volumes:
       - minijudge-data:/data
       - minijudge-problems:/problems-custom
+      # Thư viện đề (trước đây nằm trong git) trải từ database ra đây cho judge đọc.
+      - minijudge-library:/app/problems
       # Cấu hình OAuth Google (chứa client_secret) để ngoài repo; đặt GOOGLE_OAUTH_FILE trong .env.
       - ${GOOGLE_OAUTH_FILE:-/dev/null}:/app/web/config/google-oauth.json:ro
     # Chỉ mở trên máy chủ (cho health check); người dùng vào qua Cloudflare Tunnel,
@@ -37,6 +39,7 @@ services:
     volumes:
       # Bài tạo trên trang Admin: judge chỉ được đọc, không thấy database ở minijudge-data.
       - minijudge-problems:/custom-problems:ro
+      - minijudge-library:/app/problems:ro
     tmpfs:
       - /work:exec,size=256m,mode=1777
       - /tmp:exec,size=128m,mode=1777
@@ -70,3 +73,4 @@ networks:
 volumes:
   minijudge-data:
   minijudge-problems:
+  minijudge-library:

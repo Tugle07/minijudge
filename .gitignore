@@ -13,7 +13,8 @@ web/data/
 *.env
 web/config/google-oauth.json
 *google-oauth*.json
-problems/*/sol
+# Đề + test lưu trong database của server, không đưa lên git (bản ở máy là bản sao để nhập).
+/problems/
 judge-work/
 
 # Du lieu sinh vien, khong dua len repo
