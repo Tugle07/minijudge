@@ -111,7 +111,7 @@ export async function render(ctx) {
                 ${!isLogin && state.errors.pw && !['Nhập mật khẩu', 'invalid'].includes(state.errors.pw) ? `<span class="err-text">${esc(state.errors.pw)}</span>` : ''}
               </div>
 
-              <div class="register-only">
+              <div class="register-only"><div class="register-inner">
                 <div class="input-group form-control" data-field="pw2">
                   <input class="input ${state.errors.pw2 && isLogin ? 'err' : ''}" type="${pwType}" name="pw2" value="${esc(state.form.pw2)}" ${!isLogin ? 'required' : ''} placeholder=" " autocomplete="new-password" />
                   <label class="user-label">Nhập lại mật khẩu</label>
@@ -126,7 +126,7 @@ export async function render(ctx) {
                   <label class="user-label">Mã giới thiệu</label>
                   ${state.errors.code ? `<span class="err-text">${esc(state.errors.code)}</span>` : '<span class="help-text">Không bắt buộc (để trống nếu học tự do)</span>'}
                 </div>
-              </div>
+              </div></div>
 
               <button class="btn-primary" type="submit" ${state.loading ? 'disabled' : ''} style="margin-top:6px">
                 ${state.loading ? SPINNER : ''}<span class="btn-text">${state.loading ? (isLogin ? 'Đang đăng nhập…' : 'Đang tạo tài khoản…') : isLogin ? 'Đăng nhập' : 'Đăng ký ngay'}</span>
@@ -311,6 +311,14 @@ export async function render(ctx) {
 
     const submitSpan = ctx.view.querySelector('.btn-primary .btn-text');
     if (submitSpan) submitSpan.textContent = isLogin ? 'Đăng nhập' : 'Đăng ký ngay';
+
+    /* Chữ vừa đổi hiện mờ dần thay vì nhảy tức thì. */
+    for (const el of [h2, pMuted, submitSpan]) {
+      if (!el) continue;
+      el.classList.remove('swap-in');
+      void el.offsetWidth;
+      el.classList.add('swap-in');
+    }
 
     // Clear alert and errors
     const alert = ctx.view.querySelector('.auth-box .alert');
