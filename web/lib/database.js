@@ -145,18 +145,17 @@ export function openDatabase(file) {
       PRIMARY KEY (classroom_id, user_id)
     );
 
-    -- Đồng quản trị lớp: có toàn quyền như giảng viên chính (classrooms.teacher_id) trên lớp đó.
+    -- Người phụ trách lớp ngoài giảng viên chính (classrooms.teacher_id):
+    --   kind 'co' = đồng quản trị (toàn quyền như giảng viên chính),
+    --   kind 'ta' = trợ giảng (xem lớp/bảng điểm, duyệt sinh viên, giao bài; có thể là tài khoản sinh viên).
+    -- View class_managers / class_staff được tạo lại trong migrate().
     CREATE TABLE IF NOT EXISTS classroom_teachers (
       classroom_id INTEGER NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
       user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       added_at     INTEGER NOT NULL,
+      kind         TEXT NOT NULL DEFAULT 'co',
       PRIMARY KEY (classroom_id, user_id)
     );
-    -- Mọi người quản lý lớp (giảng viên chính + đồng quản trị). Các truy vấn "lớp của tôi" đọc từ đây.
-    CREATE VIEW IF NOT EXISTS class_managers AS
-      SELECT id AS classroom_id, teacher_id AS user_id FROM classrooms
-      UNION
-      SELECT classroom_id, user_id FROM classroom_teachers;
 
     CREATE TABLE IF NOT EXISTS classroom_assignments (
       id                    INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -221,6 +220,20 @@ const columnsOf = (db, table) => new Set(db.prepare(`PRAGMA table_info(${table})
 
 /* Thêm cột mới cho database đã tạo từ phiên bản trước (SQLite không có ADD COLUMN IF NOT EXISTS). */
 function migrate(db) {
+  if (!columnsOf(db, 'classroom_teachers').has('kind')) db.exec("ALTER TABLE classroom_teachers ADD COLUMN kind TEXT NOT NULL DEFAULT 'co'");
+  /* class_managers: giảng viên chính + đồng quản trị (toàn quyền). class_staff: thêm cả trợ giảng. */
+  db.exec(`
+    DROP VIEW IF EXISTS class_managers;
+    CREATE VIEW class_managers AS
+      SELECT id AS classroom_id, teacher_id AS user_id FROM classrooms
+      UNION
+      SELECT classroom_id, user_id FROM classroom_teachers WHERE kind = 'co';
+    DROP VIEW IF EXISTS class_staff;
+    CREATE VIEW class_staff AS
+      SELECT classroom_id, user_id FROM class_managers
+      UNION
+      SELECT classroom_id, user_id FROM classroom_teachers WHERE kind = 'ta';
+  `);
   const subs = columnsOf(db, 'submissions');
   if (!subs.has('fail_output')) db.exec('ALTER TABLE submissions ADD COLUMN fail_output TEXT');
   if (!subs.has('contest_id')) db.exec('ALTER TABLE submissions ADD COLUMN contest_id INTEGER');

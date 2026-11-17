@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { avatarColor, currentTheme, esc, initials, renderAvatar } from '../ui.js';
 import { SKELETON } from './kit.js';
-import * as classesPage from './classes.js?v=301';
+import * as classesPage from './classes.js?v=303';
 import * as contestsPage from './contests.js';
 import * as coursesPage from './courses.js?v=39';
 import * as dashPage from './dash.js';
@@ -33,7 +33,11 @@ function themeBtnContent() {
     : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> <span data-theme-label>Tối</span>`;
 }
 
+/* Sinh viên trợ giảng chỉ thấy mục Quản lý lớp (và chỉ các lớp mình trợ giảng). */
+const isTA = () => state.me?.role === 'student';
+
 function getPages() {
+  if (isTA()) return ALL_PAGES.filter(([k]) => k === 'classes');
   if (state.me?.role === 'teacher') {
     return ALL_PAGES.filter(([k]) => k !== 'users' && k !== 'settings');
   }
@@ -43,7 +47,7 @@ function getPages() {
 function shell(active) {
   const me = state.me.username;
   const isTeacher = state.me?.role === 'teacher';
-  const roleLabel = isTeacher ? 'Giảng viên' : 'Admin';
+  const roleLabel = isTA() ? 'Trợ giảng' : isTeacher ? 'Giảng viên' : 'Admin';
   const pages = getPages();
   const rawFullName = state.me?.fullName || '';
   const displayName = rawFullName
@@ -118,18 +122,18 @@ async function route() {
   state.cleanup?.();
   state.cleanup = null;
   const pages = getPages();
-  const defaultPage = state.me?.role === 'teacher' ? 'classes' : 'dash';
+  const defaultPage = state.me?.role === 'admin' ? 'dash' : 'classes';
   const [, rawPage, ...rest] = location.hash.split('?')[0].split('/');
   const page = rawPage || defaultPage;
   const found = pages.find(([k]) => k === page) || pages[0];
-  const key = isWide() ? found[0] : (state.me?.role === 'teacher' ? 'classes' : 'dash');
+  const key = isWide() ? found[0] : (state.me?.role === 'admin' ? 'dash' : 'classes');
   shell(key);
 
   const setHead = ({ crumb = '', title = '', actions = '' } = {}) => {
     const crumbEl = root.querySelector('[data-crumb]');
     const titleEl = root.querySelector('[data-title]');
     const actionsEl = root.querySelector('[data-actions]');
-    if (crumb && crumbEl) crumbEl.innerHTML = `${state.me?.role === 'teacher' ? 'Lớp học' : 'Quản trị'} › ${crumb}`;
+    if (crumb && crumbEl) crumbEl.innerHTML = `${state.me?.role === 'admin' ? 'Quản trị' : 'Lớp học'} › ${crumb}`;
     if (title && titleEl) titleEl.textContent = title;
     if (actions !== undefined && actionsEl) actionsEl.innerHTML = actions;
   };
@@ -192,7 +196,7 @@ window.addEventListener('hashchange', route);
 
 const { user } = await api('/api/me');
 if (!user) location.replace('/#/login');
-else if (user.role !== 'admin' && user.role !== 'teacher') location.replace('/#/home');
+else if (user.role !== 'admin' && user.role !== 'teacher' && !(user.taClasses > 0)) location.replace('/#/home');
 else {
   state.me = user;
   route();

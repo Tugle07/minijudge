@@ -413,3 +413,9 @@ pre, code, kbd, samp, textarea, .mono, .sub-code, .celog, .sol-area, .code-gutte
   font-feature-settings: 'liga' 0, 'calt' 0, 'dlig' 0 !important;
   tab-size: 4;
 }
+
+/* Trợ giảng: ẩn thao tác chỉ người quản lý lớp làm được (API cũng chặn). */
+.ta-view [data-new-class], .ta-view [data-import-google-class], .ta-view [data-delete-class],
+.ta-view [data-import-students], .ta-view [data-reset-pwd], .ta-view [data-tab="google"],
+.ta-view [data-connect-google], .ta-view [data-disconnect-google],
+[data-my-role="ta"] [data-delete-class] { display: none !important; }

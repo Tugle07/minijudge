@@ -7,6 +7,7 @@ const USERNAME_RE = /^[A-Za-z0-9_]{3,24}$/;
 export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
   const r = Router();
   const isBootstrapAdmin = (name) => adminUsers.has(name.toLowerCase());
+  const countTaClasses = db.prepare("SELECT COUNT(*) AS n FROM classroom_teachers WHERE user_id = ? AND kind = 'ta'");
 
   r.get('/config', (_req, res) => {
     res.json({
@@ -71,6 +72,8 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
             fullName: req.user.full_name || '',
             role: req.user.role,
             avatar: req.user.avatar || '',
+            /* Số lớp đang trợ giảng — sinh viên trợ giảng được vào trang Quản lý lớp. */
+            taClasses: req.user.role === 'student' ? countTaClasses.get(req.user.id).n : 0,
           }
         : null,
     });

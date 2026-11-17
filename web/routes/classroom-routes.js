@@ -31,18 +31,27 @@ function takeOAuthState(req, res) {
 }
 
 export function createClassroomRouter(db, auth, classroomService, catalog, settings) {
-  /* Giảng viên chính hoặc đồng quản trị (classroom_teachers) của lớp, hoặc Admin. */
-  const isCoManager = db.prepare('SELECT 1 FROM classroom_teachers WHERE classroom_id = ? AND user_id = ?');
-  const canManageClass = (cls, user) =>
-    Boolean(user) && (user.role === 'admin' || cls.teacher_id === user.id || Boolean(isCoManager.get(cls.id, user.id)));
-  const canEditManagers = (cls, user) => Boolean(user) && (user.role === 'admin' || cls.teacher_id === user.id);
+  /* Vai trò của một người trong lớp:
+   *   'admin' | 'owner' (giảng viên chính) | 'co' (đồng quản trị) → toàn quyền trên lớp (canManageClass);
+   *   'ta' (trợ giảng, có thể là sinh viên) → chỉ xem lớp/bảng điểm, duyệt sinh viên, giao bài (canAssist). */
+  const staffKind = db.prepare('SELECT kind FROM classroom_teachers WHERE classroom_id = ? AND user_id = ?');
+  const classRole = (cls, user) => {
+    if (!user) return null;
+    if (user.role === 'admin') return 'admin';
+    if (cls.teacher_id === user.id) return 'owner';
+    return staffKind.get(cls.id, user.id)?.kind ?? null;
+  };
+  const canManageClass = (cls, user) => ['admin', 'owner', 'co'].includes(classRole(cls, user));
+  const canAssist = (cls, user) => classRole(cls, user) !== null;
+  const canEditManagers = (cls, user) => ['admin', 'owner'].includes(classRole(cls, user));
   const managersOf = db.prepare(`
-    SELECT u.id, u.username, u.full_name, u.avatar, u.last_seen, (u.id = c.teacher_id) AS is_owner, ct.added_at
+    SELECT u.id, u.username, u.full_name, u.avatar, u.last_seen, u.role,
+           (u.id = c.teacher_id) AS is_owner, ct.added_at, COALESCE(ct.kind, 'owner') AS kind
     FROM classrooms c
     JOIN users u ON u.id = c.teacher_id OR u.id IN (SELECT user_id FROM classroom_teachers WHERE classroom_id = c.id)
     LEFT JOIN classroom_teachers ct ON ct.classroom_id = c.id AND ct.user_id = u.id
     WHERE c.id = ?
-    ORDER BY is_owner DESC, u.username COLLATE NOCASE`);
+    ORDER BY is_owner DESC, kind, u.username COLLATE NOCASE`);
   const listManagers = (cls) => managersOf.all(cls.id).map((m) => ({ ...m, is_owner: Boolean(m.is_owner) }));
 
   const router = express.Router();
@@ -234,8 +243,9 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   // QUẢN LÝ LỚP HỌC (MINIJUDGE CLASSROOMS)
   // ==========================================
 
-  // Lấy danh sách các lớp của Giảng viên (Admin thấy tất cả)
-  router.get('/classes', requireTeacher, (req, res) => {
+  // Lấy danh sách các lớp mình phụ trách: giảng viên chính, đồng quản trị, trợ giảng (Admin thấy tất cả).
+  // Sinh viên không trợ giảng lớp nào nhận danh sách rỗng.
+  router.get('/classes', requireUser, (req, res) => {
     const isAdmin = req.user.role === 'admin';
     const rows = isAdmin
       ? db.prepare(`
@@ -254,11 +264,11 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
                  (SELECT count(1) FROM classroom_assignments WHERE classroom_id = c.id) as assignment_count
           FROM classrooms c
           JOIN users u ON u.id = c.teacher_id
-          WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?)
+          WHERE c.id IN (SELECT classroom_id FROM class_staff WHERE user_id = ?)
           ORDER BY c.created_at DESC
         `).all(req.user.id);
 
-    res.json(rows);
+    res.json(rows.map((c) => ({ ...c, my_role: classRole(c, req.user) })));
   });
 
   // Tạo lớp học mới (hoặc nhập từ Google Classroom)
@@ -286,12 +296,12 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   });
 
   // Chi tiết 1 lớp học (Kèm danh sách sinh viên & bài tập)
-  router.get('/classes/:id', requireTeacher, (req, res) => {
+  router.get('/classes/:id', requireUser, (req, res) => {
     const classId = Number(req.params.id);
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
 
-    if (!canManageClass(cls, req.user)) {
+    if (!canAssist(cls, req.user)) {
       return res.status(403).json({ error: 'Bạn không có quyền quản lý lớp này' });
     }
 
@@ -329,23 +339,51 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
       pendingRequests,
       assignments,
       managers: listManagers(cls),
-      canEditManagers: canEditManagers(cls, req.user)
+      canEditManagers: canEditManagers(cls, req.user),
+      myRole: classRole(cls, req.user)
     });
   });
 
-  /* Đồng quản trị lớp: chỉ giảng viên chính hoặc Admin được thêm/gỡ; người được thêm phải là giảng viên. */
+  /* Thêm người phụ trách lớp (chỉ giảng viên chính hoặc Admin):
+   *   kind 'co' = đồng quản trị, phải là tài khoản Giảng viên;
+   *   kind 'ta' = trợ giảng, Giảng viên hoặc Sinh viên đều được (vai trò tài khoản không đổi).
+   * Thêm lại người đã có thì đổi loại. */
   router.post('/classes/:id/co-managers', requireTeacher, (req, res) => {
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(Number(req.params.id));
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
-    if (!canEditManagers(cls, req.user)) return res.status(403).json({ error: 'Chỉ giảng viên chính hoặc Admin mới thêm được đồng quản trị' });
+    if (!canEditManagers(cls, req.user)) return res.status(403).json({ error: 'Chỉ giảng viên chính hoặc Admin mới phân quyền được' });
+    const kind = req.body?.kind === 'ta' ? 'ta' : 'co';
     const username = String(req.body?.username ?? '').trim();
-    if (!username) return res.status(400).json({ error: 'Nhập tên đăng nhập của giảng viên' });
-    const user = db.prepare('SELECT id, username, role FROM users WHERE username = ? COLLATE NOCASE').get(username);
+    if (!username) return res.status(400).json({ error: 'Nhập tên đăng nhập' });
+    const user = db.prepare('SELECT id, username, role, locked FROM users WHERE username = ? COLLATE NOCASE').get(username);
     if (!user) return res.status(404).json({ error: `Không có tài khoản "${username}"` });
-    if (user.role !== 'teacher') return res.status(400).json({ error: 'Chỉ thêm được tài khoản Giảng viên' });
+    if (user.locked) return res.status(400).json({ error: 'Tài khoản này đang bị khóa' });
     if (user.id === cls.teacher_id) return res.status(400).json({ error: 'Đây là giảng viên chính của lớp' });
-    db.prepare('INSERT OR IGNORE INTO classroom_teachers (classroom_id, user_id, added_at) VALUES (?, ?, ?)').run(cls.id, user.id, Date.now());
+    if (user.role === 'admin') return res.status(400).json({ error: 'Admin đã có toàn quyền trên mọi lớp' });
+    if (kind === 'co' && user.role !== 'teacher') return res.status(400).json({ error: 'Đồng quản trị phải là tài khoản Giảng viên — sinh viên chỉ làm trợ giảng được' });
+    db.prepare(`INSERT INTO classroom_teachers (classroom_id, user_id, added_at, kind) VALUES (?, ?, ?, ?)
+      ON CONFLICT(classroom_id, user_id) DO UPDATE SET kind = excluded.kind`).run(cls.id, user.id, Date.now(), kind);
     res.json({ ok: true, managers: listManagers(cls) });
+  });
+
+  /* Khối bài để giao cho lớp: khối của giảng viên chính (Admin thấy tất cả). Dùng chung cho đồng quản trị
+   * và trợ giảng — họ không vào được /api/admin/sets. */
+  router.get('/classes/:id/assignable-sets', requireUser, (req, res) => {
+    const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(Number(req.params.id));
+    if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
+    if (!canAssist(cls, req.user)) return res.status(403).json({ error: 'Bạn không phụ trách lớp này' });
+    let meta = {};
+    try {
+      meta = JSON.parse(db.prepare("SELECT value FROM settings WHERE key = 'course_meta'").get()?.value || '{}');
+    } catch {}
+    const owner = db.prepare('SELECT username, role FROM users WHERE id = ?').get(cls.teacher_id);
+    const sets = db.prepare('SELECT data FROM problem_sets ORDER BY position, id').all().map((r) => JSON.parse(r.data));
+    const mine = (s) => {
+      if (req.user.role === 'admin' || owner?.role === 'admin') return true;
+      const by = (s.group && meta[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
+      return by.toLowerCase() === String(owner?.username || '').toLowerCase();
+    };
+    res.json(sets.filter(mine).map((s) => ({ id: s.id, title: s.title, problems: s.problems || [], group: s.group || '' })));
   });
 
   router.delete('/classes/:id/co-managers/:userId', requireTeacher, (req, res) => {
@@ -446,11 +484,11 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   });
 
   // Giao bài tập hoặc Bài kiểm tra tính giờ cho Lớp
-  router.post('/classes/:id/assignments', requireTeacher, (req, res) => {
+  router.post('/classes/:id/assignments', requireUser, (req, res) => {
     const classId = Number(req.params.id);
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
-    if (!canManageClass(cls, req.user)) {
+    if (!canAssist(cls, req.user)) {
       return res.status(403).json({ error: 'Bạn không có quyền quản lý lớp này' });
     }
 
@@ -586,7 +624,8 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
 
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
 
-    const isTeacher = canManageClass(cls, req.user);
+    /* Người phụ trách lớp (kể cả trợ giảng) xem được trang lớp dù không phải sinh viên trong lớp. */
+    const isTeacher = canAssist(cls, req.user);
     let isStudent = false;
 
     if (!isTeacher) {
@@ -685,11 +724,11 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   });
 
   // Danh sách yêu cầu chờ duyệt của 1 lớp
-  router.get('/classes/:id/requests', requireTeacher, (req, res) => {
+  router.get('/classes/:id/requests', requireUser, (req, res) => {
     const classId = Number(req.params.id);
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp' });
-    if (!canManageClass(cls, req.user)) return res.status(403).json({ error: 'Quyền bị từ chối' });
+    if (!canAssist(cls, req.user)) return res.status(403).json({ error: 'Quyền bị từ chối' });
 
     const requests = db.prepare(`
       SELECT u.id, u.username, u.full_name, u.avatar, cs.requested_at
@@ -702,12 +741,12 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   });
 
   // Duyệt 1 sinh viên vào lớp
-  router.post('/classes/:id/requests/:userId/approve', requireTeacher, (req, res) => {
+  router.post('/classes/:id/requests/:userId/approve', requireUser, (req, res) => {
     const classId = Number(req.params.id);
     const targetUserId = Number(req.params.userId);
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp' });
-    if (!canManageClass(cls, req.user)) return res.status(403).json({ error: 'Quyền bị từ chối' });
+    if (!canAssist(cls, req.user)) return res.status(403).json({ error: 'Quyền bị từ chối' });
 
     db.prepare(`
       UPDATE classroom_students SET status = 'approved', approved_at = ?
@@ -723,11 +762,11 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   });
 
   // Duyệt tất cả yêu cầu chờ duyệt
-  router.post('/classes/:id/requests/approve-all', requireTeacher, (req, res) => {
+  router.post('/classes/:id/requests/approve-all', requireUser, (req, res) => {
     const classId = Number(req.params.id);
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp' });
-    if (!canManageClass(cls, req.user)) return res.status(403).json({ error: 'Quyền bị từ chối' });
+    if (!canAssist(cls, req.user)) return res.status(403).json({ error: 'Quyền bị từ chối' });
 
     const updated = db.prepare(`
       UPDATE classroom_students SET status = 'approved', approved_at = ?
@@ -738,12 +777,12 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   });
 
   // Từ chối 1 yêu cầu
-  router.post('/classes/:id/requests/:userId/reject', requireTeacher, (req, res) => {
+  router.post('/classes/:id/requests/:userId/reject', requireUser, (req, res) => {
     const classId = Number(req.params.id);
     const targetUserId = Number(req.params.userId);
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp' });
-    if (!canManageClass(cls, req.user)) return res.status(403).json({ error: 'Quyền bị từ chối' });
+    if (!canAssist(cls, req.user)) return res.status(403).json({ error: 'Quyền bị từ chối' });
 
     db.prepare(`
       DELETE FROM classroom_students WHERE classroom_id = ? AND user_id = ? AND status = 'pending'
@@ -793,11 +832,11 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   });
 
   // Dashboard thống kê chi tiết cho 1 lớp
-  router.get('/classes/:id/dashboard', requireTeacher, (req, res) => {
+  router.get('/classes/:id/dashboard', requireUser, (req, res) => {
     const classId = Number(req.params.id);
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp' });
-    if (!canManageClass(cls, req.user)) return res.status(403).json({ error: 'Quyền bị từ chối' });
+    if (!canAssist(cls, req.user)) return res.status(403).json({ error: 'Quyền bị từ chối' });
 
     const students = db.prepare(`
       SELECT cs.user_id, u.username, u.full_name,
@@ -1065,11 +1104,11 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   });
 
   // Xuất Bảng Điểm Lớp học (CSV chuẩn UTF-8 BOM cho Excel mở không lỗi font)
-  router.get('/classes/:id/export-gradebook', requireTeacher, (req, res) => {
+  router.get('/classes/:id/export-gradebook', requireUser, (req, res) => {
     const classId = Number(req.params.id);
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
     if (!cls) return res.status(404).send('Không tìm thấy lớp học');
-    if (!canManageClass(cls, req.user)) {
+    if (!canAssist(cls, req.user)) {
       return res.status(403).send('Bạn không có quyền xuất bảng điểm lớp này');
     }
 
@@ -1098,11 +1137,11 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   });
 
   // Xuất Hồ Sơ Minh Chứng Nộp Bài (Toàn bộ code sinh viên + Bảng điểm thành file ZIP)
-  router.get('/classes/:id/export-dossier', requireTeacher, (req, res) => {
+  router.get('/classes/:id/export-dossier', requireUser, (req, res) => {
     const classId = Number(req.params.id);
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
     if (!cls) return res.status(404).send('Không tìm thấy lớp học');
-    if (!canManageClass(cls, req.user)) {
+    if (!canAssist(cls, req.user)) {
       return res.status(403).send('Bạn không có quyền tải hồ sơ lớp này');
     }
 

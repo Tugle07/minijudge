@@ -115,6 +115,7 @@ function renderTopbar(active) {
         <div class="narrow-only">${NAV.map(([k, label]) => `<button role="menuitem" style="width:100%" data-go="#/${k}">${label}</button>`).join('')}<hr /></div>
         ${(app.user.role === 'admin' || app.user.role === 'teacher') ? '<button role="menuitem" data-act="admin">Quản trị</button>' : ''}
         ${app.user.role === 'student' ? '<button role="menuitem" data-act="classes">Lớp học của tôi</button>' : ''}
+        ${app.user.role === 'student' && app.user.taClasses > 0 ? '<button role="menuitem" data-act="admin">Lớp tôi trợ giảng</button>' : ''}
         <button role="menuitem" data-act="profile">Hồ sơ</button>
         <button role="menuitem" class="danger" data-act="logout">Đăng xuất</button>
       </div>
@@ -138,7 +139,7 @@ document.addEventListener('click', async (e) => {
     menu.hidden = !menu.hidden;
     target.setAttribute('aria-expanded', String(!menu.hidden));
   }
-  if (act === 'admin') location.href = app.user?.role === 'teacher' ? '/admin.html#/classes' : '/admin.html';
+  if (act === 'admin') location.href = app.user?.role === 'admin' ? '/admin.html' : '/admin.html#/classes';
   if (act === 'classes') {
     menu.hidden = true;
     go('#/classes');

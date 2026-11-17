@@ -111,6 +111,25 @@ describe('Admin', () => {
 
     assert.equal((await owner(`/api/classes/${classId}/co-managers/${ids.gv_dong}`, { method: 'DELETE' })).status, 200);
     assert.equal((await co(`/api/classes/${classId}`)).status, 403, 'gỡ xong thì mất quyền');
+
+    // Trợ giảng là sinh viên: xem lớp, giao bài, duyệt; không xóa lớp, không nhập danh sách, không phân quyền.
+    assert.equal((await student('/api/classes')).data.length, 0);
+    assert.equal((await owner(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'sv_a', kind: 'ta' } })).status, 200);
+    assert.equal((await student('/api/me')).data.user.taClasses, 1);
+    const taList = (await student('/api/classes')).data;
+    assert.deepEqual(taList.map((c) => [c.id, c.my_role]), [[classId, 'ta']]);
+    const taView = await student(`/api/classes/${classId}`);
+    assert.equal(taView.status, 200);
+    assert.equal(taView.data.myRole, 'ta');
+    assert.equal((await student(`/api/classes/${classId}/requests`)).status, 200);
+    const sets = await student(`/api/classes/${classId}/assignable-sets`);
+    assert.equal(sets.status, 200);
+    assert.equal((await student(`/api/classes/${classId}/assignments`, { method: 'POST', body: { title: 'Tuần 1', problemSetId: 'ch01' } })).status, 200);
+    assert.equal((await student(`/api/classes/${classId}`, { method: 'DELETE' })).status, 403);
+    assert.equal((await student(`/api/classes/${classId}/students/import`, { method: 'POST', body: { students: [] } })).status, 403);
+    assert.equal((await student(`/api/classes/${classId}/co-managers`, { method: 'POST', body: { username: 'gv_khac', kind: 'ta' } })).status, 403);
+    assert.equal((await student('/api/admin/sets')).status, 403, 'trợ giảng không vào được phần quản trị khác');
+    assert.equal((await other(`/api/classes/${classId}`)).status, 403);
   });
 
   test('tạo bài trên web, thêm test, kiểm tra lời giải, xuất bản', async () => {
