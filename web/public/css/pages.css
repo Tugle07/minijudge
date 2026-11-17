@@ -1725,8 +1725,8 @@
   background: linear-gradient(to bottom,
     transparent calc(50% - 3px),
     var(--auth-notch, #0d1320) calc(50% - 3px),
-    var(--auth-notch, #0d1320) calc(50% + 2px),
-    transparent calc(50% + 2px)) !important;
+    var(--auth-notch, #0d1320) calc(50% + 5px),
+    transparent calc(50% + 5px)) !important;
   border-radius: 0 !important;
   padding: 0 5px !important;
 }
