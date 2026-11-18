@@ -6,6 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { navMarkupForWorkspace, resolveWorkspace } from '../public/js/admin/workspaces.js';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 5700 + Math.floor(Math.random() * 400);
@@ -284,5 +285,109 @@ describe('Workspaces RBAC (P1b Task 1): myKind, support-queue & teacher dashboar
     const dashA = await teacherA('/api/admin/dashboard');
     assert.equal(dashA.status, 200);
     assert.equal(dashA.data.strugglingStudents.some((s) => s.username === 'sv_s2' && s.problemId === 'P01'), false);
+  });
+});
+
+describe('Workspaces Router (P1b Task 2): resolveWorkspace & navMarkupForWorkspace', () => {
+  test('1. Admin resolves to mode "admin", 3 sidebar groups, default "#/dash", and allows users & settings', () => {
+    const ws = resolveWorkspace({ role: 'admin', username: 'admin_u' }, '');
+    assert.equal(ws.mode, 'admin');
+    assert.equal(ws.roleLabel, '⚙ Quản trị hệ thống');
+    assert.equal(ws.defaultRoute, '#/dash');
+    assert.equal(ws.routeKey, 'dash');
+    assert.equal(ws.redirectHash, null);
+    assert.equal(ws.navGroups.length, 3);
+    assert.deepEqual(
+      ws.navGroups.map((g) => g.label),
+      ['Hệ thống', 'Học liệu chuẩn', 'Giám sát (Chỉ đọc)'],
+    );
+    assert.equal(ws.allowedRoutes.includes('users'), true);
+    assert.equal(ws.allowedRoutes.includes('settings'), true);
+    assert.equal(ws.allowedRoutes.includes('courses'), true);
+    assert.equal(ws.allowedRoutes.includes('sets'), true);
+    assert.equal(ws.allowedRoutes.includes('probs'), true);
+
+    const navHtml = navMarkupForWorkspace(ws, { activeRoute: 'users', judgeDown: true });
+    assert.equal(navHtml.includes('side-group-label'), true);
+    assert.equal(navHtml.includes('href="#/users"'), true);
+    assert.equal(navHtml.includes('aria-current="page"'), true);
+  });
+
+  test('2. Teacher resolves to mode "teacher", 4 nav items, redirects #/courses|#/sets|#/probs to #/materials?tab=..., and blocks #/users & #/settings -> #/dash', () => {
+    const ws = resolveWorkspace({ role: 'teacher', username: 'tch_a', taClasses: 1 }, '#/dash');
+    assert.equal(ws.mode, 'teacher');
+    assert.equal(ws.roleLabel, '🎓 Không gian Giảng dạy');
+    assert.equal(ws.defaultRoute, '#/dash');
+    assert.equal(ws.navItems.length, 4);
+    assert.deepEqual(
+      ws.navItems.map((it) => it.key),
+      ['dash', 'materials', 'contests', 'subs'],
+    );
+
+    const rCourses = resolveWorkspace({ role: 'teacher' }, '#/courses');
+    assert.equal(rCourses.redirectHash, '#/materials?tab=courses');
+    assert.equal(rCourses.routeKey, 'materials');
+
+    const rSets = resolveWorkspace({ role: 'teacher' }, '#/sets');
+    assert.equal(rSets.redirectHash, '#/materials?tab=sets');
+    assert.equal(rSets.routeKey, 'materials');
+
+    const rProbs = resolveWorkspace({ role: 'teacher' }, '#/probs');
+    assert.equal(rProbs.redirectHash, '#/materials?tab=probs');
+    assert.equal(rProbs.routeKey, 'materials');
+
+    // Deep link to specific problem editor (#/probs/P01) remains accessible for teacher
+    const rProbEdit = resolveWorkspace({ role: 'teacher' }, '#/probs/P01');
+    assert.equal(rProbEdit.redirectHash, null);
+    assert.equal(rProbEdit.routeKey, 'probs');
+    assert.deepEqual(rProbEdit.params, ['P01']);
+
+    for (const blocked of ['#/users', '#/settings']) {
+      const rBlocked = resolveWorkspace({ role: 'teacher' }, blocked);
+      assert.equal(rBlocked.redirectHash, '#/dash', `Teacher must be redirected from ${blocked} to #/dash`);
+      assert.equal(rBlocked.routeKey, 'dash');
+    }
+  });
+
+  test('3. Student with taClasses > 0 resolves to mode "ta", no sidebar groups, default "#/classes", and blocks non-class routes -> "#/classes"', () => {
+    const ws = resolveWorkspace({ role: 'student', username: 'sv_s1', taClasses: 2 }, '');
+    assert.equal(ws.mode, 'ta');
+    assert.equal(ws.roleLabel, '🤝 Không gian Trợ giảng');
+    assert.equal(ws.defaultRoute, '#/classes');
+    assert.equal(ws.routeKey, 'classes');
+    assert.equal(ws.redirectHash, null);
+    assert.deepEqual(ws.navGroups, []);
+    assert.deepEqual(ws.allowedRoutes, ['classes']);
+    assert.equal(navMarkupForWorkspace(ws), '');
+
+    const rClassDetail = resolveWorkspace({ role: 'student', taClasses: 1 }, '#/classes/12?tab=support-queue');
+    assert.equal(rClassDetail.redirectHash, null);
+    assert.equal(rClassDetail.routeKey, 'classes');
+    assert.deepEqual(rClassDetail.params, ['12']);
+    assert.equal(rClassDetail.query.get('tab'), 'support-queue');
+
+    for (const blocked of ['#/dash', '#/users', '#/materials', '#/courses', '#/sets', '#/probs', '#/contests', '#/subs', '#/settings']) {
+      const rBlocked = resolveWorkspace({ role: 'student', taClasses: 1 }, blocked);
+      assert.equal(rBlocked.redirectHash, '#/classes', `TA must be redirected from ${blocked} to #/classes`);
+      assert.equal(rBlocked.routeKey, 'classes');
+    }
+  });
+
+  test('4. Mobile (< 900px) allows teacher & ta on classes/requests/support-queue/monitor instead of trapping on dash notice, while marking desktop editors as mobileBlocked', () => {
+    const taMobile = resolveWorkspace({ role: 'student', taClasses: 1 }, '#/classes/12?tab=support-queue', { isMobile: true });
+    assert.equal(taMobile.routeKey, 'classes');
+    assert.equal(taMobile.redirectHash, null);
+    assert.equal(taMobile.mobileBlocked, false);
+
+    for (const hash of ['#/dash', '#/classes', '#/classes/12?tab=requests', '#/contests', '#/subs']) {
+      const tchMobile = resolveWorkspace({ role: 'teacher' }, hash, { isMobile: true });
+      assert.equal(tchMobile.redirectHash, null, `Teacher on mobile must not redirect ${hash}`);
+      assert.equal(tchMobile.mobileBlocked, false, `Teacher on mobile must be allowed on ${hash}`);
+    }
+
+    for (const editorHash of ['#/materials?tab=probs', '#/probs/P01']) {
+      const tchEditorMobile = resolveWorkspace({ role: 'teacher' }, editorHash, { isMobile: true });
+      assert.equal(tchEditorMobile.mobileBlocked, true, `Desktop editor ${editorHash} should flag mobileBlocked on <900px`);
+    }
   });
 });
