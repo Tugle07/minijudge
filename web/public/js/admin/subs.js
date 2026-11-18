@@ -12,31 +12,101 @@ const HEADS = [
   [null, 'Kết quả', false],
   ['time', 'Thời gian chạy', true],
   ['memory', 'Bộ nhớ', true],
+  [null, 'Mã nguồn', false],
 ];
 
 const vText = (v) => `<span class="vtext" style="--v:${verdictVar(v)}">${badge(v)}<span style="white-space:nowrap">${esc(verdictLabel(v))}</span></span>`;
 
+export function parseSubsQuery(queryOrSearch = '') {
+  const params =
+    queryOrSearch instanceof URLSearchParams
+      ? queryOrSearch
+      : new URLSearchParams(String(queryOrSearch || '').replace(/^[#?]+/, ''));
+  return {
+    user: params.get('user') || '',
+    problem: params.get('problem') || 'all',
+    set: params.get('set') || 'all',
+    verdict: params.get('verdict') || 'all',
+    date: params.get('date') || 'all',
+    classId: params.get('classId') || 'all',
+    sort: params.get('sort') || 'id',
+    dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
+    page: Math.max(0, Number(params.get('page')) || 0),
+    subId: Number(params.get('subId') || params.get('open')) || 0,
+  };
+}
+
+export function renderSubsFilterBarHtml({ f = {}, problems = [], sets = [], classes = [], mode = 'admin' } = {}) {
+  return `
+    <div class="filters">
+      <input class="ctl mono" data-f="user" value="${esc(f.user || '')}" placeholder="Người dùng (MSSV / tên)" aria-label="Lọc người dùng" style="flex:0 1 190px;font-size:13.5px" />
+      <select class="ctl" data-f="classId" aria-label="Lọc lớp học">
+        <option value="all">${mode === 'teacher' ? 'Mọi lớp phụ trách' : 'Mọi lớp học'}</option>
+        ${(Array.isArray(classes) ? classes : [])
+          .map(
+            (c) =>
+              `<option value="${esc(String(c.id))}" ${String(f.classId) === String(c.id) ? 'selected' : ''}>${esc(c.name)}${c.class_code ? ` (${esc(c.class_code)})` : ''}</option>`,
+          )
+          .join('')}
+      </select>
+      <select class="ctl" data-f="problem" aria-label="Lọc bài">
+        <option value="all">Mọi bài</option>
+        ${(Array.isArray(problems) ? problems : [])
+          .map((p) => `<option value="${esc(p.id)}" ${f.problem === p.id ? 'selected' : ''}>${esc(p.id)} · ${esc(p.title)}</option>`)
+          .join('')}
+      </select>
+      <select class="ctl" data-f="set" aria-label="Lọc khối">
+        <option value="all">Mọi khối</option>
+        ${(Array.isArray(sets) ? sets : [])
+          .map((s) => `<option value="${esc(s.id)}" ${f.set === s.id ? 'selected' : ''}>${esc(s.short || s.title)}</option>`)
+          .join('')}
+      </select>
+      <select class="ctl" data-f="verdict" aria-label="Lọc kết quả">
+        <option value="all">Mọi kết quả</option>
+        ${VERDICTS.map((v) => `<option value="${v}" ${f.verdict === v ? 'selected' : ''}>${v === 'PENDING' ? 'Đang chấm' : v}</option>`).join('')}
+      </select>
+      <select class="ctl" data-f="date" aria-label="Lọc thời gian">
+        <option value="all" ${f.date === 'all' ? 'selected' : ''}>Mọi lúc</option>
+        <option value="today" ${f.date === 'today' ? 'selected' : ''}>Hôm nay</option>
+        <option value="yday" ${f.date === 'yday' ? 'selected' : ''}>Hôm qua</option>
+      </select>
+      <span class="count" data-count></span>
+    </div>`;
+}
+
 export async function render(ctx) {
-  const [problems, sets] = await Promise.all([api('/api/admin/problems'), api('/api/admin/sets')]);
-  const userFromHash = new URLSearchParams(location.hash.split('?')[1] || '').get('user') || '';
-  const f = { user: userFromHash, problem: 'all', set: 'all', verdict: 'all', date: 'all', sort: 'id', dir: 'desc', page: 0 };
+  const mode = ctx.workspace?.mode || (ctx.me?.role === 'teacher' ? 'teacher' : 'admin');
+  const [problems, sets, classes] = await Promise.all([
+    api('/api/admin/problems'),
+    api('/api/admin/sets'),
+    api('/api/classes').catch(() => []),
+  ]);
+  const parsed = parseSubsQuery(ctx.query || location.hash.split('?')[1] || '');
+  const f = {
+    user: parsed.user,
+    problem: parsed.problem,
+    set: parsed.set,
+    verdict: parsed.verdict,
+    date: parsed.date,
+    classId: parsed.classId,
+    sort: parsed.sort,
+    dir: parsed.dir,
+    page: parsed.page,
+  };
   let data = { rows: [], total: 0, page: 0, pageSize: 20 };
   const sel = new Set();
   let timer;
 
   const head = () =>
-    ctx.setHead({ crumb: 'Bài nộp', title: 'Bài nộp', actions: `<button class="btn-dark" data-rejudge ${sel.size ? '' : 'disabled'}>Chấm lại ${sel.size ? `(${sel.size})` : ''}</button>` });
+    ctx.setHead({
+      crumb: mode === 'teacher' ? 'Bài nộp sinh viên' : 'Giám sát (Chỉ đọc) › Nhật ký bài nộp',
+      title: mode === 'teacher' ? 'Bài nộp sinh viên trong lớp' : 'Nhật ký bài nộp',
+      actions: `<button class="btn-dark" data-rejudge ${sel.size ? '' : 'disabled'}>Chấm lại ${sel.size ? `(${sel.size})` : ''}</button>`,
+    });
 
   ctx.page.innerHTML = `
-    <div class="filters">
-      <input class="ctl mono" data-f="user" value="${esc(f.user)}" placeholder="Người dùng" aria-label="Lọc người dùng" style="flex:0 1 180px;font-size:13.5px" />
-      <select class="ctl" data-f="problem" aria-label="Lọc bài"><option value="all">Mọi bài</option>${problems.map((p) => `<option value="${esc(p.id)}">${esc(p.id)} · ${esc(p.title)}</option>`).join('')}</select>
-      <select class="ctl" data-f="set" aria-label="Lọc khối"><option value="all">Mọi khối</option>${sets.map((s) => `<option value="${esc(s.id)}">${esc(s.short)}</option>`).join('')}</select>
-      <select class="ctl" data-f="verdict" aria-label="Lọc kết quả"><option value="all">Mọi kết quả</option>${VERDICTS.map((v) => `<option value="${v}">${v === 'PENDING' ? 'Đang chấm' : v}</option>`).join('')}</select>
-      <select class="ctl" data-f="date" aria-label="Lọc thời gian"><option value="all">Mọi lúc</option><option value="today">Hôm nay</option><option value="yday">Hôm qua</option></select>
-      <span class="count" data-count></span>
-    </div>
-    <div class="panel" style="overflow:auto"><table class="atable" style="min-width:880px">
+    ${renderSubsFilterBarHtml({ f, problems, sets, classes, mode })}
+    <div class="panel" style="overflow:auto"><table class="atable" style="min-width:940px">
       <thead data-head></thead><tbody data-rows></tbody></table>
       <div data-empty></div>
       <div class="pager"><span data-pagelabel></span><div style="display:flex;gap:6px"><button class="btn-line" style="height:32px" data-prev>‹ Trước</button><button class="btn-line" style="height:32px" data-next>Sau ›</button></div></div>
@@ -64,7 +134,7 @@ export async function render(ctx) {
     const allSel = data.rows.length && data.rows.every((r) => sel.has(r.id));
     $('[data-head]').innerHTML = `<tr><th style="width:44px"><input type="checkbox" data-all ${allSel ? 'checked' : ''} aria-label="Chọn tất cả trên trang" /></th>${HEADS.map(
       ([k, l, sortable], i) =>
-        `<th class="${i >= 5 ? 'num' : ''}" ${k ? `aria-sort="${f.sort === k ? (f.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"` : ''}>${
+        `<th class="${i === 5 || i === 6 ? 'num' : ''}" ${k ? `aria-sort="${f.sort === k ? (f.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"` : ''}>${
           sortable ? `<button class="sort" data-sort="${k}" style="color:${f.sort === k ? 'var(--fg)' : 'inherit'}">${l} ${f.sort === k ? (f.dir === 'asc' ? '↑' : '↓') : ''}</button>` : l
         }</th>`,
     ).join('')}</tr>`;
@@ -92,14 +162,15 @@ export async function render(ctx) {
                 <span style="font-weight:500;" class="ellipsis">${esc(r.title)}</span>
                 <span class="faint" style="font-size:11px;opacity:0.7;flex-shrink:0;">↗</span>
               </a>
-              <a href="#/probs/${encodeURIComponent(r.problem_id)}" style="color:var(--fg3);text-decoration:none;font-size:11px;opacity:0.75;padding:1px 5px;border-radius:4px;border:1px solid var(--line2);flex-shrink:0;" title="Chỉnh sửa bài này trong trang Admin">
-                Sửa
+              <a href="#/probs/${encodeURIComponent(r.problem_id)}" style="color:var(--fg3);text-decoration:none;font-size:11px;opacity:0.75;padding:1px 5px;border-radius:4px;border:1px solid var(--line2);flex-shrink:0;" title="Xem / Chỉnh sửa đề bài">
+                Đề
               </a>
             </div>
           </td>
           <td>${vText(r.verdict)}</td>
           <td class="num muted">${r.verdict === 'CE' || r.time_ms == null ? '—' : `${r.verdict === 'TLE' ? '> ' : ''}${r.time_ms} ms`}</td>
-          <td class="num muted">${r.verdict === 'CE' || r.memory_kb == null ? '—' : `${r.memory_kb} KB`}</td></tr>`,
+          <td class="num muted">${r.verdict === 'CE' || r.memory_kb == null ? '—' : `${r.memory_kb} KB`}</td>
+          <td><button type="button" class="btn-line" data-open="${r.id}" style="height:28px;padding:0 10px;font-size:12px">🔍 Xem code</button></td></tr>`,
       )
       .join('');
     $('[data-empty]').innerHTML = data.rows.length
@@ -144,8 +215,8 @@ export async function render(ctx) {
               <a href="/#/problem/${encodeURIComponent(s.problemId)}" target="_blank" style="color:var(--accent);font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Xem trang đề bài (tab mới)">
                 ${esc(s.problemId)} · ${esc(s.title)} <span style="font-size:11px">↗</span>
               </a>
-              <a href="#/probs/${encodeURIComponent(s.problemId)}" class="link-btn faint" style="font-size:12px;text-decoration:underline;" title="Chỉnh sửa bài này trong trang Admin">
-                [Sửa bài]
+              <a href="#/probs/${encodeURIComponent(s.problemId)}" class="link-btn faint" style="font-size:12px;text-decoration:underline;" title="Xem / Chỉnh sửa đề bài">
+                [Xem đề]
               </a>
             </div>
           </div>
@@ -225,7 +296,7 @@ export async function render(ctx) {
     if (t.closest('[data-prev]')) return (f.page -= 1), load();
     if (t.closest('[data-next]')) return (f.page += 1), load();
     if (t.closest('[data-clear]')) {
-      Object.assign(f, { user: '', problem: 'all', set: 'all', verdict: 'all', date: 'all', page: 0 });
+      Object.assign(f, { user: '', problem: 'all', set: 'all', verdict: 'all', date: 'all', classId: 'all', page: 0 });
       ctx.page.querySelectorAll('[data-f]').forEach((el) => (el.value = el.dataset.f === 'user' ? '' : 'all'));
       load();
     }
@@ -245,6 +316,9 @@ export async function render(ctx) {
   });
 
   await load();
+  if (parsed.subId > 0) {
+    openDetail(parsed.subId).catch(() => {});
+  }
   return () => {
     alive = false;
     clearTimeout(timer);

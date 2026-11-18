@@ -535,7 +535,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
   r.get('/submissions', (req, res) => {
     const where = [];
     const args = [];
-    const { user, problem, set, verdict, date } = req.query;
+    const { user, problem, set, verdict, date, classId } = req.query;
 
     if (req.user?.role === 'teacher') {
       where.push(`s.user_id IN (
@@ -544,6 +544,14 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
         WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?) AND (cs.status = 'approved' OR cs.status IS NULL)
       )`);
       args.push(req.user.id);
+    }
+
+    if (classId && classId !== 'all' && Number.isInteger(Number(classId))) {
+      where.push(`s.user_id IN (
+        SELECT cs.user_id FROM classroom_students cs
+        WHERE cs.classroom_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+      )`);
+      args.push(Number(classId));
     }
 
     if (user) where.push('(u.username LIKE ? OR u.full_name LIKE ?)') && args.push(`%${String(user).slice(0, 30)}%`, `%${String(user).slice(0, 30)}%`);
@@ -639,7 +647,8 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     const rows = db
       .prepare(
         `SELECT u.id, u.username, u.full_name AS fullName, u.avatar, u.role, u.locked, u.last_seen, u.created_at,
-           (SELECT COUNT(DISTINCT problem_id) FROM submissions s WHERE s.user_id = u.id AND s.verdict = 'AC') AS solved
+           (SELECT COUNT(DISTINCT problem_id) FROM submissions s WHERE s.user_id = u.id AND s.verdict = 'AC') AS solved,
+           (SELECT COUNT(1) FROM classroom_teachers ct JOIN classrooms c ON c.id = ct.classroom_id WHERE ct.user_id = u.id AND ct.kind = 'ta' AND ct.status = 'active') AS taClasses
          FROM users u ${whereClause} ORDER BY u.username COLLATE NOCASE`,
       )
       .all(...params);

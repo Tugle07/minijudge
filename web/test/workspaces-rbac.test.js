@@ -528,3 +528,283 @@ describe('Teacher Studio (P1b Task 3): materials.js, probs.js split, prob-editor
   });
 });
 
+describe('Classrooms 2-Column Workspace, TA Helpdesk, Subs Filter & Users Role Tabs (P1b Task 4)', () => {
+  test('1. classes.js contains zero .no-* CSS RBAC toggles and zero inline event attributes', () => {
+    const src = fs.readFileSync(path.join(WEB, 'public', 'js', 'admin', 'classes.js'), 'utf8');
+    for (const forbidden of ['no-grades', 'no-manage', 'no-assist', 'no-delete', 'no-create']) {
+      assert.equal(src.includes(forbidden), false, `classes.js must not reference .${forbidden}`);
+    }
+    assert.equal(/\bon(?:mouseover|mouseout|click)\s*=/i.test(src), false, 'classes.js must not use inline DOM event attributes');
+  });
+
+  test('2. classes.js list view renders distinct Admin Read-Only Inspector, Teacher role cards, and TA Helpdesk switcher cards', async () => {
+    const classesMod = await import('../public/js/admin/classes.js');
+    assert.equal(typeof classesMod.renderClassListViewHtml, 'function');
+
+    const sampleClasses = [
+      {
+        id: 101,
+        name: 'KTLT Lop A',
+        class_code: 'KTLT-1111',
+        semester: 'HK1',
+        subject: 'KTLT',
+        teacherName: 'Thay A',
+        teacher_username: 'tch_a',
+        myKind: 'owner',
+        my_role: 'owner',
+        student_count: 30,
+        assignment_count: 4,
+        pendingRequests: 2,
+        stuckCount: 3,
+      },
+      {
+        id: 102,
+        name: 'CTDL Lop B',
+        class_code: 'CTDL-2222',
+        semester: 'HK1',
+        subject: 'CTDL',
+        teacherName: 'Thay B',
+        teacher_username: 'tch_b',
+        myKind: 'co',
+        my_role: 'co',
+        student_count: 25,
+        assignment_count: 2,
+        pendingRequests: 0,
+        stuckCount: 1,
+      },
+      {
+        id: 103,
+        name: 'NMLT Lop C',
+        class_code: 'NMLT-3333',
+        semester: 'HK1',
+        subject: 'NMLT',
+        teacherName: 'Thay C',
+        teacher_username: 'tch_c',
+        myKind: 'ta',
+        my_role: 'ta',
+        student_count: 40,
+        assignment_count: 5,
+        pendingRequests: 1,
+        stuckCount: 2,
+      },
+    ];
+
+    // Admin list view: teacher filter + read-only banner + "Xem giám sát (Chỉ đọc)" CTA + no create/delete buttons
+    const adminListHtml = classesMod.renderClassListViewHtml({
+      classes: sampleClasses.map((c) => ({ ...c, myKind: 'admin_readonly', my_role: 'admin' })),
+      mode: 'admin',
+      teacherFilter: 'all',
+    });
+    assert.equal(adminListHtml.includes('Giám sát lớp học (Chỉ đọc)'), true);
+    assert.equal(adminListHtml.includes('Xem giám sát (Chỉ đọc)'), true);
+    assert.equal(adminListHtml.includes('data-teacher-filter'), true);
+    assert.equal(adminListHtml.includes('data-new-class'), false, 'Admin must not see Create Class CTA');
+    assert.equal(adminListHtml.includes('data-delete-class'), false, 'Admin must not see Delete Class button');
+    assert.equal(adminListHtml.includes('Vào quản lý lớp'), false, 'Admin must not see management CTA wording');
+
+    // Teacher list view: role badges (Chủ nhiệm / Đồng quản lý / Trợ giảng lớp này), pending pill, 3 quick buttons, delete only on owner
+    const teacherListHtml = classesMod.renderClassListViewHtml({
+      classes: sampleClasses,
+      mode: 'teacher',
+    });
+    assert.equal(teacherListHtml.includes('Chủ nhiệm'), true);
+    assert.equal(teacherListHtml.includes('Đồng quản lý'), true);
+    assert.equal(teacherListHtml.includes('Trợ giảng lớp này'), true);
+    assert.equal(teacherListHtml.includes('#/classes/101?tab=students'), true);
+    assert.equal(teacherListHtml.includes('#/classes/101?tab=assignments'), true);
+    assert.equal(teacherListHtml.includes('#/classes/101?tab=grades'), true);
+    assert.equal(teacherListHtml.includes('data-delete-class="101"'), true, 'Owner can delete class 101');
+    assert.equal(teacherListHtml.includes('data-delete-class="102"'), false, 'Co-manager cannot delete class 102');
+    assert.equal(teacherListHtml.includes('data-delete-class="103"'), false, 'TA cannot delete class 103');
+
+    // TA list view: supervising teacher name, capability pills, stuckCount alerts, no create/delete/export
+    const taListHtml = classesMod.renderClassListViewHtml({
+      classes: [sampleClasses[2]],
+      mode: 'ta',
+    });
+    assert.equal(taListHtml.includes('Thay C'), true);
+    assert.equal(taListHtml.includes('✓ Duyệt SV'), true);
+    assert.equal(taListHtml.includes('✓ Giao bài'), true);
+    assert.equal(taListHtml.includes('👁 Bảng điểm'), true);
+    assert.equal(taListHtml.includes('#/classes/103?tab=support'), true);
+    assert.equal(taListHtml.includes('data-new-class'), false);
+    assert.equal(taListHtml.includes('data-delete-class'), false);
+    assert.equal(taListHtml.includes('export-gradebook'), false);
+  });
+
+  test('3. classes.js detail view renders 2-column layout (.class-2col), TA Support Queue default tab, and strict permission-based controls', async () => {
+    const classesMod = await import('../public/js/admin/classes.js');
+    assert.equal(typeof classesMod.normalizeClassTab, 'function');
+    assert.equal(typeof classesMod.renderClassDetailViewHtml, 'function');
+
+    const taPerms = { view: true, grades: false, assist: true, manage: false, deleteClass: false, editCo: false, editTa: false };
+    const adminPerms = { view: true, grades: true, assist: false, manage: false, deleteClass: false, editCo: false, editTa: false };
+    const ownerPerms = { view: true, grades: true, assist: true, manage: true, deleteClass: true, editCo: true, editTa: true };
+
+    // Default tab for TA is 'support'; for owner is 'dashboard'
+    assert.equal(classesMod.normalizeClassTab('', { myRole: 'ta', perms: taPerms }), 'support');
+    assert.equal(classesMod.normalizeClassTab('support-queue', { myRole: 'ta', perms: taPerms }), 'support');
+    assert.equal(classesMod.normalizeClassTab('grades', { myRole: 'ta', perms: taPerms }), 'support', 'TA blocked from grades tab');
+    assert.equal(classesMod.normalizeClassTab('google', { myRole: 'ta', perms: taPerms }), 'support', 'TA blocked from google tab');
+    assert.equal(classesMod.normalizeClassTab('grades', { myRole: 'owner', perms: ownerPerms }), 'grades');
+    assert.equal(classesMod.normalizeClassTab('requests', { myRole: 'owner', perms: ownerPerms }), 'students');
+
+    const baseClassData = {
+      classroom: { id: 101, name: 'KTLT Lop A', class_code: 'KTLT-1111', semester: 'HK1', subject: 'KTLT', google_course_id: '' },
+      students: [{ id: 21, username: 'sv_s2', full_name: 'Nguyen Van B', solved_count: 1, total_subs: 5, last_seen: Date.now() }],
+      pendingRequests: [{ id: 22, username: 'sv_pend', full_name: 'Le Thi C', requested_at: Date.now() - 30_000 }],
+      assignments: [{ id: 501, title: 'Tuan 1', problem_set_id: 's1', is_timed: 0, deadline: Date.now() + 86_400_000 }],
+      managers: [{ id: 1, username: 'tch_a', full_name: 'Thay A', is_owner: true, kind: 'owner', status: 'active' }],
+    };
+    const sampleQueue = [
+      { userId: 21, username: 'sv_s2', fullName: 'Nguyen Van B', problemId: 'P01', problemTitle: 'Tong hai so', failCount: 4, lastVerdict: 'WA', lastSubId: 777, lastAt: Date.now() - 10_000 },
+    ];
+
+    // TA viewing Support Queue tab
+    const taSupportHtml = classesMod.renderClassDetailViewHtml({
+      currentClass: { ...baseClassData, perms: taPerms, myRole: 'ta' },
+      supportQueue: sampleQueue,
+      activeTab: 'support',
+      mode: 'ta',
+    });
+    assert.equal(taSupportHtml.includes('class-2col'), true);
+    assert.equal(taSupportHtml.includes('class-2col-rail'), true);
+    assert.equal(taSupportHtml.includes('class-2col-main'), true);
+    assert.equal(taSupportHtml.includes('Hàng đợi hỗ trợ'), true);
+    assert.equal(taSupportHtml.includes('data-copy-class-code="KTLT-1111"'), true);
+    assert.equal(taSupportHtml.includes('sv_s2'), true);
+    assert.equal(taSupportHtml.includes('P01'), true);
+    assert.equal(taSupportHtml.includes('data-view-sub="777"'), true);
+    assert.equal(taSupportHtml.includes('data-tab="grades"'), false, 'TA rail must not include grades tab');
+    assert.equal(taSupportHtml.includes('data-tab="google"'), false, 'TA rail must not include google tab');
+    assert.equal(taSupportHtml.includes('data-tab="staff"'), false, 'TA rail must not include staff tab');
+
+    // TA viewing Students tab: can approve join requests, cannot import students, reset password, or remove student
+    const taStudentsHtml = classesMod.renderClassDetailViewHtml({
+      currentClass: { ...baseClassData, perms: taPerms, myRole: 'ta' },
+      supportQueue: sampleQueue,
+      activeTab: 'students',
+      mode: 'ta',
+    });
+    assert.equal(taStudentsHtml.includes('data-approve-req="22"'), true, 'TA with perms.assist can approve requests');
+    assert.equal(taStudentsHtml.includes('data-import-students'), false, 'TA must not see Import Students button');
+    assert.equal(taStudentsHtml.includes('data-reset-pwd'), false, 'TA must not see Reset Password button');
+    assert.equal(taStudentsHtml.includes('data-remove-student'), false, 'TA must not see Remove Student button');
+
+    // TA viewing Assignments tab: can create & edit assignment, cannot delete assignment
+    const taAssignHtml = classesMod.renderClassDetailViewHtml({
+      currentClass: { ...baseClassData, perms: taPerms, myRole: 'ta' },
+      supportQueue: sampleQueue,
+      activeTab: 'assignments',
+      mode: 'ta',
+    });
+    assert.equal(taAssignHtml.includes('data-new-assignment'), true);
+    assert.equal(taAssignHtml.includes('data-edit-assignment="501"'), true);
+    assert.equal(taAssignHtml.includes('data-delete-assignment'), false, 'TA must not see Delete Assignment button');
+
+    // Admin viewing Students & Assignments tabs: strictly read-only
+    const adminStudentsHtml = classesMod.renderClassDetailViewHtml({
+      currentClass: { ...baseClassData, perms: adminPerms, myRole: 'admin' },
+      supportQueue: sampleQueue,
+      activeTab: 'students',
+      mode: 'admin',
+    });
+    assert.equal(adminStudentsHtml.includes('Giám sát lớp học (Chỉ đọc)'), true);
+    assert.equal(adminStudentsHtml.includes('data-approve-req'), false, 'Admin read-only must not render approve button');
+    assert.equal(adminStudentsHtml.includes('data-import-students'), false, 'Admin read-only must not render import button');
+    assert.equal(adminStudentsHtml.includes('data-reset-pwd'), false, 'Admin read-only must not render class password reset');
+    assert.equal(adminStudentsHtml.includes('data-remove-student'), false);
+    assert.equal(adminStudentsHtml.includes('data-tab="google"'), false, 'Admin read-only rail must not render google sync tab');
+
+    const adminAssignHtml = classesMod.renderClassDetailViewHtml({
+      currentClass: { ...baseClassData, perms: adminPerms, myRole: 'admin' },
+      supportQueue: sampleQueue,
+      activeTab: 'assignments',
+      mode: 'admin',
+    });
+    assert.equal(adminAssignHtml.includes('data-new-assignment'), false);
+    assert.equal(adminAssignHtml.includes('data-edit-assignment'), false);
+    assert.equal(adminAssignHtml.includes('data-delete-assignment'), false);
+
+    // Owner Teacher viewing Students tab: sees Import, Approve, Reset Password, and Remove Student
+    const ownerStudentsHtml = classesMod.renderClassDetailViewHtml({
+      currentClass: { ...baseClassData, perms: ownerPerms, myRole: 'owner' },
+      supportQueue: sampleQueue,
+      activeTab: 'students',
+      mode: 'teacher',
+    });
+    assert.equal(ownerStudentsHtml.includes('data-approve-req="22"'), true);
+    assert.equal(ownerStudentsHtml.includes('data-import-students'), true);
+    assert.equal(ownerStudentsHtml.includes('data-reset-pwd="21"'), true, 'Teacher must retain student password reset trigger in class');
+    assert.equal(ownerStudentsHtml.includes('data-remove-student="21"'), true);
+    assert.equal(ownerStudentsHtml.includes('data-tab="support"'), true, 'Teacher rail also exposes Hàng đợi hỗ trợ');
+  });
+
+  test('4. subs.js supports classId filter & subId deep-link from support queue', async () => {
+    const subsMod = await import('../public/js/admin/subs.js');
+    assert.equal(typeof subsMod.parseSubsQuery, 'function');
+    assert.equal(typeof subsMod.renderSubsFilterBarHtml, 'function');
+
+    const parsed = subsMod.parseSubsQuery('?user=sv_s2&problem=P01&classId=101&subId=777');
+    assert.equal(parsed.user, 'sv_s2');
+    assert.equal(parsed.problem, 'P01');
+    assert.equal(parsed.classId, '101');
+    assert.equal(parsed.subId, 777);
+
+    const filterHtml = subsMod.renderSubsFilterBarHtml({
+      f: parsed,
+      problems: [{ id: 'P01', title: 'Tong hai so' }],
+      sets: [{ id: 's1', short: 'Tuan 1' }],
+      classes: [{ id: 101, name: 'KTLT Lop A', class_code: 'KTLT-1111' }],
+      mode: 'teacher',
+    });
+    assert.equal(filterHtml.includes('data-f="classId"'), true);
+    assert.equal(filterHtml.includes('KTLT Lop A'), true);
+
+    const adminClient = client();
+    await adminClient('/api/login', { method: 'POST', body: { username: 'admin_u', password: 'pw-admin-123' } });
+    const classes = (await adminClient('/api/classes')).data;
+    const clsA = classes.find((c) => c.name === 'KTLT Lop A');
+    assert.ok(clsA);
+    const subsRes = await adminClient(`/api/admin/submissions?classId=${clsA.id}`);
+    assert.equal(subsRes.status, 200);
+    assert.equal(subsRes.data.rows.length > 0, true);
+    assert.equal(subsRes.data.rows.every((r) => r.username === 'sv_s2'), true, 'classId filter must scope submissions to Class A students');
+  });
+
+  test('5. users.js & GET /api/admin/users expose taClasses and filter by 5 role tabs (Tất cả, Quản trị, Giảng viên, Trợ giảng đang gán, Sinh viên)', async () => {
+    const usersMod = await import('../public/js/admin/users.js');
+    assert.equal(Array.isArray(usersMod.USER_ROLE_TABS), true);
+    assert.deepEqual(
+      usersMod.USER_ROLE_TABS.map((t) => t.label),
+      ['Tất cả', 'Quản trị', 'Giảng viên', 'Trợ giảng đang gán', 'Sinh viên'],
+    );
+
+    const adminClient = client();
+    await adminClient('/api/login', { method: 'POST', body: { username: 'admin_u', password: 'pw-admin-123' } });
+    const apiUsers = (await adminClient('/api/admin/users')).data;
+    const taUser = apiUsers.find((u) => u.username === 'sv_s1');
+    assert.ok(taUser, 'sv_s1 must exist in /api/admin/users');
+    assert.equal(Number(taUser.taClasses) >= 1, true, 'GET /api/admin/users must include taClasses >= 1 for assigned TA sv_s1');
+
+    const tabsHtml = usersMod.userRoleTabsMarkup(apiUsers, 'ta');
+    assert.equal(tabsHtml.includes('Tất cả'), true);
+    assert.equal(tabsHtml.includes('Quản trị'), true);
+    assert.equal(tabsHtml.includes('Giảng viên'), true);
+    assert.equal(tabsHtml.includes('Trợ giảng đang gán'), true);
+    assert.equal(tabsHtml.includes('Sinh viên'), true);
+    assert.equal(tabsHtml.includes('data-role-tab="ta"'), true);
+
+    const filteredTa = usersMod.filterUsersByRoleTab(apiUsers, 'ta');
+    assert.equal(filteredTa.some((u) => u.username === 'sv_s1'), true);
+    assert.equal(filteredTa.some((u) => u.username === 'sv_s2'), false);
+
+    const filteredTeachers = usersMod.filterUsersByRoleTab(apiUsers, 'teacher');
+    assert.equal(filteredTeachers.every((u) => u.role === 'teacher'), true);
+
+    const filteredAdmins = usersMod.filterUsersByRoleTab(apiUsers, 'admin');
+    assert.equal(filteredAdmins.every((u) => u.role === 'admin'), true);
+  });
+});
+
+

@@ -1,30 +1,69 @@
 import { api } from '../api.js';
-import { avatarColor, esc, go, initials, renderAvatar, toast } from '../ui.js';
+import { esc, go, renderAvatar, toast } from '../ui.js';
 import { confirmDialog, fmtAgo } from './kit.js';
+
+export const USER_ROLE_TABS = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'admin', label: 'Quản trị' },
+  { key: 'teacher', label: 'Giảng viên' },
+  { key: 'ta', label: 'Trợ giảng đang gán' },
+  { key: 'student', label: 'Sinh viên' },
+];
 
 const COLS = [
   { key: 'username', label: 'Tên đăng nhập', defaultDir: 'asc', align: 'left', minWidth: '220px' },
-  { key: 'role', label: 'Vai trò', defaultDir: 'desc', align: 'center', width: '130px' },
+  { key: 'role', label: 'Vai trò', defaultDir: 'desc', align: 'center', width: '170px' },
   { key: 'solved', label: 'Đã giải', defaultDir: 'desc', align: 'center', width: '110px' },
   { key: 'last_seen', label: 'Hoạt động cuối', defaultDir: 'desc', align: 'center', width: '160px' },
   { key: 'locked', label: 'Trạng thái', defaultDir: 'desc', align: 'center', width: '140px' },
 ];
 
+export function matchesUserRoleTab(u, roleTab = 'all') {
+  if (!u) return false;
+  if (!roleTab || roleTab === 'all') return true;
+  if (roleTab === 'ta') return Number(u.taClasses || 0) > 0;
+  return u.role === roleTab;
+}
+
+export function filterUsersByRoleTab(users = [], roleTab = 'all', query = '') {
+  const q = String(query || '').trim().toLowerCase();
+  return (Array.isArray(users) ? users : []).filter((u) => {
+    const matchQ = !q || String(u.username || '').toLowerCase().includes(q) || String(u.fullName || '').toLowerCase().includes(q);
+    return matchQ && matchesUserRoleTab(u, roleTab);
+  });
+}
+
+export function userRoleTabsMarkup(users = [], activeTab = 'all') {
+  const list = Array.isArray(users) ? users : [];
+  return `<div class="seg" role="tablist" aria-label="Phân nhóm vai trò người dùng" data-user-role-tabs style="flex-wrap:wrap">
+    ${USER_ROLE_TABS.map((tab) => {
+      const count = list.filter((u) => matchesUserRoleTab(u, tab.key)).length;
+      const isOn = activeTab === tab.key;
+      return `<button type="button" role="tab" aria-selected="${isOn}" class="${isOn ? 'on' : ''}" data-role-tab="${esc(tab.key)}">${esc(tab.label)} <span class="mono" style="font-size:12px;opacity:${isOn ? '0.95' : '0.7'}">(${count})</span></button>`;
+    }).join('')}
+  </div>`;
+}
+
 export async function render(ctx) {
-  ctx.setHead({ crumb: 'Người dùng', title: 'Người dùng' });
+  ctx.setHead({ crumb: 'Hệ thống › Người dùng & Vai trò', title: 'Người dùng & Vai trò' });
   let users = await api('/api/admin/users');
   let q = '';
-  let roleFilter = 'all';
+  let roleFilter = ctx.query?.get('role') || 'all';
+  if (!USER_ROLE_TABS.some((t) => t.key === roleFilter)) roleFilter = 'all';
   let sortKey = 'username';
   let sortDir = 'asc';
 
   ctx.page.innerHTML = `
+    <div data-role-tabs-wrap style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      ${userRoleTabsMarkup(users, roleFilter)}
+    </div>
     <div class="filters" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <input class="ctl" data-q placeholder="Tìm người dùng (MSSV, tên)" style="flex:1 1 220px;max-width:300px" />
       <select class="ctl" data-role-filter aria-label="Lọc theo vai trò" style="flex:0 0 auto">
         <option value="all">Tất cả vai trò</option>
-        <option value="admin">Admin</option>
+        <option value="admin">Quản trị (Admin)</option>
         <option value="teacher">Giảng viên</option>
+        <option value="ta">Trợ giảng đang gán</option>
         <option value="student">Sinh viên</option>
       </select>
       <select class="ctl" data-sort-select aria-label="Sắp xếp danh sách" style="flex:0 0 auto">
@@ -42,7 +81,7 @@ export async function render(ctx) {
       <span class="count" data-count style="margin-left:auto"></span>
     </div>
     <div class="panel" style="overflow:auto">
-      <table class="atable" style="min-width:820px">
+      <table class="atable" style="min-width:860px">
         <thead data-head></thead>
         <tbody data-rows></tbody>
       </table>
@@ -50,20 +89,21 @@ export async function render(ctx) {
     </div>`;
 
   function draw() {
-    let list = users.filter((u) => {
-      const matchQ = !q || u.username.toLowerCase().includes(q) || (u.fullName || '').toLowerCase().includes(q);
-      const matchRole = roleFilter === 'all' || u.role === roleFilter;
-      return matchQ && matchRole;
-    });
+    const tabsWrap = ctx.page.querySelector('[data-role-tabs-wrap]');
+    if (tabsWrap) tabsWrap.innerHTML = userRoleTabsMarkup(users, roleFilter);
 
-    // Sắp xếp
+    const roleSel = ctx.page.querySelector('[data-role-filter]');
+    if (roleSel && roleSel.value !== roleFilter) roleSel.value = roleFilter;
+
+    const list = filterUsersByRoleTab(users, roleFilter, q);
+
     list.sort((a, b) => {
       let cmp = 0;
       if (sortKey === 'username') {
         cmp = a.username.localeCompare(b.username, 'vi');
       } else if (sortKey === 'role') {
-        const weight = (r) => (r === 'admin' ? 2 : 1);
-        cmp = weight(a.role) - weight(b.role);
+        const weight = (u) => (u.role === 'admin' ? 3 : u.role === 'teacher' ? 2 : Number(u.taClasses || 0) > 0 ? 1.5 : 1);
+        cmp = weight(a) - weight(b);
       } else if (sortKey === 'solved') {
         cmp = (a.solved || 0) - (b.solved || 0);
       } else if (sortKey === 'last_seen') {
@@ -77,11 +117,9 @@ export async function render(ctx) {
 
     ctx.page.querySelector('[data-count]').textContent = `${list.length} người dùng`;
 
-    // Cập nhật giá trị select sắp xếp
     const sortSel = ctx.page.querySelector('[data-sort-select]');
     if (sortSel) sortSel.value = `${sortKey}:${sortDir}`;
 
-    // Render thead
     ctx.page.querySelector('[data-head]').innerHTML = `<tr>
       ${COLS.map((col) => {
         const isCurrent = sortKey === col.key;
@@ -94,7 +132,9 @@ export async function render(ctx) {
           col.minWidth ? `min-width:${col.minWidth}` : '',
           isCenter ? 'text-align:center' : 'text-align:left',
           'white-space:nowrap',
-        ].filter(Boolean).join(';');
+        ]
+          .filter(Boolean)
+          .join(';');
         const btnJustify = isCenter ? 'justify-content:center;margin:0 auto;' : 'justify-content:flex-start;';
         return `<th style="${thStyle}" aria-sort="${isCurrent ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}">
           <button class="sort" data-sort="${col.key}" style="cursor:pointer;color:${color};font-weight:${weight};display:inline-flex;align-items:center;${btnJustify};gap:4px;border:none;background:none;font:inherit;width:100%;">
@@ -105,12 +145,12 @@ export async function render(ctx) {
       <th style="width:56px;text-align:center"></th>
     </tr>`;
 
-    // Render tbody
     ctx.page.querySelector('[data-rows]').innerHTML = list
       .map((u) => {
         const admin = u.role === 'admin';
         const me = u.username === ctx.me.username;
         const stColor = u.locked ? 'var(--wa)' : 'var(--ac)';
+        const taCount = Number(u.taClasses || 0);
         return `<tr>
           <td>
             <a href="/#/profile/${encodeURIComponent(u.username)}" target="_blank" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit" title="Xem hồ sơ ${esc(u.fullName || u.username)}">
@@ -123,7 +163,10 @@ export async function render(ctx) {
             </a>
           </td>
           <td style="text-align:center">
-            <span style="display:inline-block;padding:2px 9px;border-radius:6px;border:1px solid ${admin ? 'color-mix(in oklch, var(--re) 45%, transparent)' : u.role === 'teacher' ? 'color-mix(in oklch, var(--wa) 50%, transparent)' : 'var(--line2)'};color:${admin ? 'var(--re)' : u.role === 'teacher' ? 'var(--wa)' : 'var(--fg2)'};font-size:12.5px;font-weight:600">${admin ? 'Admin' : u.role === 'teacher' ? 'Giảng viên' : 'Sinh viên'}</span>
+            <div style="display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px">
+              <span style="display:inline-block;padding:2px 9px;border-radius:6px;border:1px solid ${admin ? 'color-mix(in oklch, var(--re) 45%, transparent)' : u.role === 'teacher' ? 'color-mix(in oklch, var(--wa) 50%, transparent)' : 'var(--line2)'};color:${admin ? 'var(--re)' : u.role === 'teacher' ? 'var(--wa)' : 'var(--fg2)'};font-size:12.5px;font-weight:600">${admin ? 'Quản trị' : u.role === 'teacher' ? 'Giảng viên' : 'Sinh viên'}</span>
+              ${taCount > 0 ? `<span style="display:inline-block;padding:2px 8px;border-radius:6px;border:1px solid color-mix(in oklch, var(--tle) 45%, transparent);background:color-mix(in oklch, var(--tle) 12%, transparent);color:var(--tle);font-size:11.5px;font-weight:600" title="Đang được gán trợ giảng ${taCount} lớp">🤝 TA (${taCount})</span>` : ''}
+            </div>
           </td>
           <td style="text-align:center">
             <b class="mono" style="font-size:14.5px">${u.solved}</b>
@@ -140,11 +183,15 @@ export async function render(ctx) {
             <button class="dots-btn" data-menu aria-haspopup="menu" aria-label="Thao tác">⋯</button>
             <div class="menu" role="menu" hidden>
               <button data-profile="${esc(u.username)}">Xem hồ sơ</button>
-              ${me ? '' : `
+              ${
+                me
+                  ? ''
+                  : `
                 ${u.role !== 'teacher' ? `<button data-set-role="${u.id}" data-to="teacher">Thành Giảng viên</button>` : ''}
                 ${u.role !== 'student' ? `<button data-set-role="${u.id}" data-to="student">Thành Sinh viên</button>` : ''}
                 ${u.role !== 'admin' ? `<button data-set-role="${u.id}" data-to="admin">Thành Admin</button>` : ''}
-              `}
+              `
+              }
               <button data-reset="${u.id}">Đặt lại mật khẩu</button>
               <button data-subs="${esc(u.username)}">Xem bài nộp</button>
               ${me ? '' : `<button class="danger" data-lock="${u.id}">${u.locked ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}</button>`}
@@ -152,7 +199,7 @@ export async function render(ctx) {
           </td></tr>`;
       })
       .join('');
-    ctx.page.querySelector('[data-empty]').innerHTML = list.length ? '' : '<div class="empty">Không tìm thấy người dùng nào.</div>';
+    ctx.page.querySelector('[data-empty]').innerHTML = list.length ? '' : '<div class="empty">Không tìm thấy người dùng nào khớp bộ lọc.</div>';
   }
 
   const reload = async () => {
@@ -184,7 +231,13 @@ export async function render(ctx) {
   ctx.page.addEventListener('click', async (e) => {
     const t = e.target;
 
-    // Click sắp xếp cột bảng
+    const roleTabBtn = t.closest('[data-role-tab]');
+    if (roleTabBtn) {
+      roleFilter = roleTabBtn.dataset.roleTab;
+      draw();
+      return;
+    }
+
     const sortBtn = t.closest('[data-sort]');
     if (sortBtn) {
       const k = sortBtn.dataset.sort;
