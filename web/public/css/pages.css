@@ -2224,6 +2224,95 @@
   color: #f59e0b;
 }
 
+.course-hero-banner {
+  --course-tone: var(--accent);
+  background: linear-gradient(
+    135deg,
+    var(--ink) 0%,
+    color-mix(in oklch, var(--course-tone) 72%, var(--ink)) 55%,
+    var(--course-tone) 100%
+  );
+  border-radius: var(--r-xl);
+  padding: 24px 28px;
+  color: var(--on-accent);
+  margin-bottom: 20px;
+  box-shadow: var(--hard-lg);
+  position: relative;
+  overflow: hidden;
+  border: var(--bw, 1.5px) solid var(--ink);
+}
+.course-hero-banner--blue { --course-tone: var(--accent); }
+.course-hero-banner--amber { --course-tone: var(--tle); }
+.course-hero-banner--purple { --course-tone: var(--skw); }
+.course-hero-banner--emerald { --course-tone: var(--ac); }
+.course-hero-banner--ruby { --course-tone: var(--wa); }
+.course-hero-banner--cyan { --course-tone: var(--sty); }
+.course-hero-banner--dark { --course-tone: var(--fg2); }
+.course-hero-highlights {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  background: color-mix(in oklch, var(--ink) 45%, transparent);
+  padding: 11px 16px;
+  border-radius: var(--r-lg);
+  font-size: 12.5px;
+  border: 1px solid color-mix(in oklch, var(--on-accent) 18%, transparent);
+  backdrop-filter: blur(6px);
+  margin-top: 2px;
+}
+.course-hero-progress-card {
+  background: color-mix(in oklch, var(--ink) 48%, transparent);
+  border: 1px solid color-mix(in oklch, var(--on-accent) 22%, transparent);
+  border-radius: var(--r-lg);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  backdrop-filter: blur(8px);
+}
+.course-hero-cta {
+  background: var(--on-accent);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 9px 16px;
+  border-radius: var(--r-md);
+  border: var(--bw, 1.5px) solid var(--ink);
+  box-shadow: var(--hard-sm);
+  cursor: pointer;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.course-hero-cta-num {
+  background: var(--ink);
+  color: var(--on-accent);
+  padding: 2px 7px;
+  border-radius: var(--r-full);
+  font-size: 11.5px;
+}
+.course-hero-done {
+  color: var(--ac);
+  font-weight: 700;
+  font-size: 13.5px;
+  text-align: center;
+  padding: 6px;
+  background: color-mix(in oklch, var(--ac) 16%, var(--bg2));
+  border-radius: var(--r-sm);
+}
+.course-my-rank-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  background: color-mix(in oklch, var(--accent) 12%, var(--bg3));
+  border: 1.5px solid var(--accent);
+  border-radius: var(--r-lg);
+  flex-wrap: wrap;
+}
+
 .course-hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.85fr);

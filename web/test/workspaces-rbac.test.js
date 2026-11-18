@@ -807,4 +807,72 @@ describe('Classrooms 2-Column Workspace, TA Helpdesk, Subs Filter & Users Role T
   });
 });
 
+describe('Design Token Harmonization & Dead Code Cleanup (P1b Task 5)', () => {
+  test('1. Dead files (login-scene.js, login-scene.css, book-reader.js, books.json) are removed and have zero references in web/public/', () => {
+    const deadPaths = [
+      path.join(WEB, 'public', 'js', 'views', 'login-scene.js'),
+      path.join(WEB, 'public', 'css', 'login-scene.css'),
+      path.join(WEB, 'public', 'js', 'views', 'book-reader.js'),
+      path.join(WEB, 'public', 'content', 'books.json'),
+    ];
+    for (const p of deadPaths) {
+      assert.equal(fs.existsSync(p), false, `Dead file must be deleted: ${path.relative(WEB, p)}`);
+    }
+
+    const walk = (dir) => {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      let files = [];
+      for (const e of entries) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) files = files.concat(walk(full));
+        else if (/\.(?:js|css|html|json)$/i.test(e.name)) files.push(full);
+      }
+      return files;
+    };
+
+    const publicFiles = walk(path.join(WEB, 'public'));
+    const refRe = /login-scene|book-reader|books\.json/;
+    for (const file of publicFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      assert.equal(refRe.test(content), false, `Dangling reference to dead file found in ${path.relative(WEB, file)}`);
+    }
+  });
+
+  test('2. class.js, course.js, and admin/classes.js use CSS custom properties & token classes with zero hardcoded hex colors or ad-hoc pixel border-radius', () => {
+    const targetFiles = [
+      path.join(WEB, 'public', 'js', 'views', 'class.js'),
+      path.join(WEB, 'public', 'js', 'views', 'course.js'),
+      path.join(WEB, 'public', 'js', 'admin', 'classes.js'),
+    ];
+
+    for (const file of targetFiles) {
+      const rel = path.relative(WEB, file);
+      const src = fs.readFileSync(file, 'utf8');
+      const hexMatches = src.match(/#[0-9a-fA-F]{3,8}\b/g) || [];
+      assert.deepEqual(hexMatches, [], `${rel} must not contain inline hardcoded hex colors`);
+      const radiusMatches = src.match(/border-radius\s*:\s*\d+px/gi) || [];
+      assert.deepEqual(radiusMatches, [], `${rel} must use var(--r-*) tokens or classes instead of pixel border-radius`);
+    }
+
+    const themeCss = fs.readFileSync(path.join(WEB, 'public', 'css', 'theme.css'), 'utf8');
+    const pagesCss = fs.readFileSync(path.join(WEB, 'public', 'css', 'pages.css'), 'utf8');
+    const adminCss = fs.readFileSync(path.join(WEB, 'public', 'css', 'admin.css'), 'utf8');
+    assert.equal(themeCss.includes('.status-badge') || pagesCss.includes('.status-badge'), true, 'Reusable .status-badge token classes must be defined');
+    assert.equal(pagesCss.includes('.course-hero-banner'), true, 'Reusable .course-hero-banner token rules must be defined');
+    assert.equal(adminCss.includes('.class-role-pill'), true, 'Reusable .class-role-pill token classes must be defined in admin.css');
+  });
+
+  test('3. admin/classes.js syncs history.replaceState with ?tab=submissions when filtering student submissions from support queue', () => {
+    const src = fs.readFileSync(path.join(WEB, 'public', 'js', 'admin', 'classes.js'), 'utf8');
+    const handlerMatch = src.match(/\[data-filter-student-subs\][\s\S]{0,450}loadClassSubs\(\)/);
+    assert.ok(handlerMatch, '[data-filter-student-subs] handler must exist in admin/classes.js');
+    assert.equal(
+      handlerMatch[0].includes('history.replaceState') && handlerMatch[0].includes('tab=submissions'),
+      true,
+      '[data-filter-student-subs] handler must sync history.replaceState with ?tab=submissions',
+    );
+  });
+});
+
+
 

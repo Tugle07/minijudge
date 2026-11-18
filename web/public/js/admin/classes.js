@@ -49,16 +49,16 @@ export function normalizeClassTab(rawTab = '', { myRole = 'owner', perms = {} } 
  */
 export function classRoleBadgeHtml(myKind) {
   if (myKind === 'owner') {
-    return '<span class="pill" data-role-badge="owner" style="font-size:11.5px;padding:2px 8px;border-radius:var(--r-xs);background:color-mix(in oklch, var(--ac) 15%, transparent);color:var(--ac);border:1px solid color-mix(in oklch, var(--ac) 35%, transparent);font-weight:700">Chủ nhiệm</span>';
+    return '<span class="pill class-role-pill class-role-pill--owner" data-role-badge="owner">Chủ nhiệm</span>';
   }
   if (myKind === 'co') {
-    return '<span class="pill" data-role-badge="co" style="font-size:11.5px;padding:2px 8px;border-radius:var(--r-xs);background:var(--accent-soft);color:var(--accent-text);border:1px solid color-mix(in oklch, var(--accent) 35%, transparent);font-weight:700">Đồng quản lý</span>';
+    return '<span class="pill class-role-pill class-role-pill--co" data-role-badge="co">Đồng quản lý</span>';
   }
   if (myKind === 'ta') {
-    return '<span class="pill" data-role-badge="ta" style="font-size:11.5px;padding:2px 8px;border-radius:var(--r-xs);background:color-mix(in oklch, var(--tle) 15%, transparent);color:var(--tle);border:1px solid color-mix(in oklch, var(--tle) 35%, transparent);font-weight:700">Trợ giảng lớp này</span>';
+    return '<span class="pill class-role-pill class-role-pill--ta" data-role-badge="ta">Trợ giảng lớp này</span>';
   }
   if (myKind === 'admin_readonly' || myKind === 'admin') {
-    return '<span class="pill" data-role-badge="admin_readonly" style="font-size:11.5px;padding:2px 8px;border-radius:var(--r-xs);background:var(--bg3);color:var(--fg2);border:1px solid var(--line2);font-weight:700">👁 Chỉ đọc</span>';
+    return '<span class="pill class-role-pill class-role-pill--readonly" data-role-badge="admin_readonly">👁 Chỉ đọc</span>';
   }
   return '';
 }
@@ -123,8 +123,8 @@ export function renderClassListViewHtml({
               <div style="display:flex;align-items:center;gap:12px;font-size:13px;color:var(--fg2);flex-wrap:wrap">
                 <span>👥 <b>${c.student_count || 0}</b> sinh viên</span>
                 <span>📚 <b>${c.assignment_count || 0}</b> bài giao</span>
-                ${pend > 0 ? `<span class="pill" style="padding:1px 7px;border-radius:99px;background:color-mix(in oklch, var(--tle) 16%, transparent);color:var(--tle);font-size:11.5px;font-weight:700">⏳ ${pend} chờ duyệt</span>` : ''}
-                ${stuck > 0 ? `<span class="pill" style="padding:1px 7px;border-radius:99px;background:color-mix(in oklch, var(--wa) 16%, transparent);color:var(--wa);font-size:11.5px;font-weight:700">🆘 ${stuck} cần hỗ trợ</span>` : ''}
+                ${pend > 0 ? `<span class="pill class-stat-pill class-stat-pill--warn">⏳ ${pend} chờ duyệt</span>` : ''}
+                ${stuck > 0 ? `<span class="pill class-stat-pill class-stat-pill--danger">🆘 ${stuck} cần hỗ trợ</span>` : ''}
               </div>
 
               <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
@@ -203,8 +203,8 @@ export function renderClassListViewHtml({
               <div style="display:flex;align-items:center;gap:12px;font-size:13px;color:var(--fg2);flex-wrap:wrap">
                 <span>👥 <b>${c.student_count || 0}</b> sinh viên</span>
                 <span>📚 <b>${c.assignment_count || 0}</b> bài tập</span>
-                ${pend > 0 ? `<span class="pill" style="padding:1px 8px;border-radius:99px;background:color-mix(in oklch, var(--tle) 18%, transparent);color:var(--tle);font-size:11.5px;font-weight:700">🔔 ${pend} chờ duyệt</span>` : ''}
-                <span class="pill" style="padding:1px 8px;border-radius:99px;background:${stuck > 0 ? 'color-mix(in oklch, var(--wa) 18%, transparent)' : 'var(--bg3)'};color:${stuck > 0 ? 'var(--wa)' : 'var(--fg3)'};font-size:11.5px;font-weight:700">🆘 ${stuck} cần hỗ trợ</span>
+                ${pend > 0 ? `<span class="pill class-stat-pill class-stat-pill--warn">🔔 ${pend} chờ duyệt</span>` : ''}
+                <span class="pill class-stat-pill ${stuck > 0 ? 'class-stat-pill--danger' : 'class-stat-pill--muted'}">🆘 ${stuck} cần hỗ trợ</span>
               </div>
 
               <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
@@ -283,11 +283,11 @@ export function renderClassListViewHtml({
             </div>
 
             <div style="display:flex;align-items:center;gap:12px;font-size:13px;color:var(--fg2);flex-wrap:wrap">
-              ${c.is_community ? '<span class="pill" style="padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent-text);font-size:12px;font-weight:700">🌐 Lớp Cộng Đồng</span>' : ''}
+              ${c.is_community ? '<span class="pill class-stat-pill class-stat-pill--info">🌐 Lớp Cộng Đồng</span>' : ''}
               <span>👥 <b>${c.student_count || 0}</b> sinh viên</span>
               <span>📚 <b>${c.assignment_count || 0}</b> bài tập</span>
-              ${pend > 0 ? `<a href="#/classes/${c.id}?tab=students" class="pill" style="padding:2px 8px;border-radius:99px;background:color-mix(in oklch, var(--tle) 18%, transparent);color:var(--tle);font-size:12px;font-weight:700;text-decoration:none">🔔 ${pend} chờ duyệt</a>` : ''}
-              ${stuck > 0 ? `<a href="#/classes/${c.id}?tab=support" class="pill" style="padding:2px 8px;border-radius:99px;background:color-mix(in oklch, var(--wa) 16%, transparent);color:var(--wa);font-size:12px;font-weight:700;text-decoration:none">🆘 ${stuck} cần hỗ trợ</a>` : ''}
+              ${pend > 0 ? `<a href="#/classes/${c.id}?tab=students" class="pill class-stat-pill class-stat-pill--warn">🔔 ${pend} chờ duyệt</a>` : ''}
+              ${stuck > 0 ? `<a href="#/classes/${c.id}?tab=support" class="pill class-stat-pill class-stat-pill--danger">🆘 ${stuck} cần hỗ trợ</a>` : ''}
               ${c.google_course_id ? '<span style="color:var(--ac);font-weight:600;font-size:12px" title="Đã liên kết Google Classroom">🔗 Classroom</span>' : ''}
             </div>
 
@@ -304,7 +304,7 @@ export function renderClassListViewHtml({
             <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
               ${
                 pend > 0
-                  ? `<a class="btn-primary" href="#/classes/${c.id}?tab=students" style="background:var(--tle);color:#fff;text-align:center;text-decoration:none;font-size:13px;font-weight:700;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:6px">
+                  ? `<a class="btn-primary" href="#/classes/${c.id}?tab=students" style="background:var(--tle);color:var(--on-accent);text-align:center;text-decoration:none;font-size:13px;font-weight:700;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:6px">
                       🔔 Duyệt ${pend} sinh viên vào lớp →
                     </a>`
                   : ''
@@ -407,7 +407,7 @@ export function renderClassDetailViewHtml({
     {
       key: 'support',
       label: '🆘 Hàng đợi hỗ trợ',
-      badge: queueItems.length > 0 ? `<span class="pill mono" style="padding:0 6px;border-radius:99px;background:color-mix(in oklch, var(--wa) 18%, transparent);color:var(--wa);font-size:11.5px;font-weight:700">${queueItems.length}</span>` : '',
+      badge: queueItems.length > 0 ? `<span class="pill mono class-stat-pill class-stat-pill--danger" style="padding:0 6px">${queueItems.length}</span>` : '',
     },
     {
       key: 'dashboard',
@@ -419,7 +419,7 @@ export function renderClassDetailViewHtml({
       label: '👥 Sinh viên & Duyệt',
       badge:
         pendingRequests.length > 0
-          ? `<span class="pill mono" style="padding:0 6px;border-radius:99px;background:color-mix(in oklch, var(--tle) 20%, transparent);color:var(--tle);font-size:11.5px;font-weight:700">${pendingRequests.length}</span>`
+          ? `<span class="pill mono class-stat-pill class-stat-pill--warn" style="padding:0 6px">${pendingRequests.length}</span>`
           : `<span class="mono faint" style="font-size:11.5px">${students.length}</span>`,
     },
     {
@@ -573,7 +573,7 @@ export function renderClassDetailViewHtml({
                           </a>
                         </td>
                         <td style="text-align:center">
-                          <span class="pill mono" style="padding:2px 8px;border-radius:99px;background:color-mix(in oklch, var(--wa) 16%, transparent);color:var(--wa);font-weight:700;font-size:12px">
+                          <span class="pill mono class-stat-pill class-stat-pill--danger">
                             ${item.failCount} lần sai
                           </span>
                         </td>
@@ -1440,6 +1440,11 @@ export async function render(ctx) {
       subFilter = { student: filterStudentBtn.dataset.filterStudentSubs || '', problem: '', verdict: '' };
       classSubs = null;
       activeTab = 'submissions';
+      if (currentClass?.classroom?.id) {
+        try {
+          history.replaceState(null, '', `#/classes/${currentClass.classroom.id}?tab=submissions`);
+        } catch {}
+      }
       draw();
       loadClassSubs();
       return;
@@ -1817,9 +1822,9 @@ export async function render(ctx) {
               📋 Sao chép code
             </button>
           </div>
-          <div class="code-viewer-panel" style="display:flex;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:#0d1117;max-height:520px">
-            <pre class="code-gutter" style="margin:0;padding:12px 10px 12px 12px;text-align:right;color:#6e7681;user-select:none;background:#090d13;border-right:1px solid #21262d;font:13px/22px var(--font-code);white-space:pre">${codeData.gutter}</pre>
-            <pre class="sub-code code-content" tabindex="0" style="margin:0;padding:12px 16px;flex:1;overflow:auto;background:transparent;border:0;color:#e6edf3;font:13px/22px var(--font-code);white-space:pre;tab-size:4">${codeData.html}</pre>
+          <div class="code-viewer-panel">
+            <pre class="code-gutter">${codeData.gutter}</pre>
+            <pre class="sub-code code-content" tabindex="0">${codeData.html}</pre>
           </div>
         </div>`,
       footer: '',

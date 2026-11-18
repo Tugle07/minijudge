@@ -386,29 +386,42 @@ pre, code, kbd, samp, textarea, .mono, .sub-code, .celog, .sol-area, .code-gutte
 }
 
 .code-viewer-panel {
+  display: flex;
+  max-height: 520px;
   border: 1px solid var(--line2);
   border-radius: var(--r-md);
   overflow: hidden;
-  background: #0d1117;
+  background: var(--bg3);
 }
 
 .code-viewer-panel .code-gutter {
+  margin: 0;
+  padding: 12px 10px 12px 12px;
+  text-align: right;
+  white-space: pre;
   font-family: var(--font-code);
   font-size: 13px;
   line-height: 22px;
-  color: #6e7681;
-  background: #090d13;
-  border-right: 1px solid #21262d;
+  color: var(--fg3);
+  background: var(--bg2);
+  border-right: 1px solid var(--line);
   user-select: none;
   font-variant-ligatures: none !important;
   font-feature-settings: 'liga' 0, 'calt' 0, 'dlig' 0 !important;
 }
 
 .code-viewer-panel .code-content {
+  margin: 0;
+  padding: 12px 16px;
+  flex: 1;
+  overflow: auto;
+  background: transparent;
+  border: 0;
+  white-space: pre;
   font-family: var(--font-code);
   font-size: 13px;
   line-height: 22px;
-  color: #e6edf3;
+  color: var(--fg);
   font-variant-ligatures: none !important;
   font-feature-settings: 'liga' 0, 'calt' 0, 'dlig' 0 !important;
   tab-size: 4;
@@ -670,3 +683,57 @@ pre, code, kbd, samp, textarea, .mono, .sub-code, .celog, .sol-area, .code-gutte
     white-space: nowrap;
   }
 }
+
+.class-role-pill {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: var(--r-xs);
+  font-weight: 700;
+  border: 1px solid var(--line2);
+  background: var(--bg3);
+  color: var(--fg2);
+}
+.class-role-pill--owner {
+  background: color-mix(in oklch, var(--ac) 15%, transparent);
+  color: var(--ac);
+  border-color: color-mix(in oklch, var(--ac) 35%, transparent);
+}
+.class-role-pill--co {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: color-mix(in oklch, var(--accent) 35%, transparent);
+}
+.class-role-pill--ta {
+  background: color-mix(in oklch, var(--tle) 15%, transparent);
+  color: var(--tle);
+  border-color: color-mix(in oklch, var(--tle) 35%, transparent);
+}
+.class-role-pill--readonly {
+  background: var(--bg3);
+  color: var(--fg2);
+  border-color: var(--line2);
+}
+.class-stat-pill {
+  padding: 2px 8px;
+  border-radius: var(--r-full);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.class-stat-pill--warn {
+  background: color-mix(in oklch, var(--tle) 18%, transparent);
+  color: var(--tle);
+}
+.class-stat-pill--danger {
+  background: color-mix(in oklch, var(--wa) 16%, transparent);
+  color: var(--wa);
+}
+.class-stat-pill--info {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.class-stat-pill--muted {
+  background: var(--bg3);
+  color: var(--fg3);
+}
+

@@ -61,7 +61,7 @@ export async function render(ctx) {
               <span>👨‍🏫 Giảng viên: <b>${esc(c.teacher_name || c.teacher_username)}</b></span>
               ${c.semester ? `<span>· Học kỳ: <b>${esc(c.semester)}</b></span>` : ''}
               ${c.subject ? `<span>· Môn: <b>${esc(c.subject)}</b></span>` : ''}
-              <span>· Mã lớp: <code style="font-weight:700;color:var(--ac);background:var(--bg3);padding:2px 6px;border-radius:4px">${esc(c.class_code)}</code></span>
+              <span>· Mã lớp: <code style="font-weight:700;color:var(--ac);background:var(--bg3);padding:2px 6px;border-radius:var(--r-xs)">${esc(c.class_code)}</code></span>
             </div>
           </div>
           
@@ -71,7 +71,7 @@ export async function render(ctx) {
                 ? `<a class="btn-primary" href="/admin.html#/classes/${c.id}" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:13px;height:36px">
                     ⚙️ Quản lý lớp (Admin) →
                   </a>`
-                : `<span style="padding:4px 12px;border-radius:99px;background:#16a34a18;color:#16a34a;border:1px solid #16a34a33;font-size:12.5px;font-weight:700">✓ Đang theo học</span>`
+                : `<span class="status-badge status-badge--pill status-badge--ac">✓ Đang theo học</span>`
             }
           </div>
         </div>
@@ -113,7 +113,7 @@ export async function render(ctx) {
           </div>
         `
             : `
-          <div style="padding:36px 20px;background:var(--bg2);border:1px dashed var(--line2);border-radius:14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px">
+          <div class="class-empty-card">
             <span style="font-size:36px">☕</span>
             <b style="font-size:15px">Chưa có bài tập thực hành nào</b>
             <span class="faint" style="font-size:13px">Giảng viên chưa giao bài tập tuần cho lớp. Hãy quay lại sau!</span>
@@ -204,20 +204,20 @@ function renderExamCard(exam, classroom) {
   let actionHtml = '';
 
   if (!isStarted) {
-    statusBadge = `<span style="padding:3px 10px;border-radius:6px;background:#3b82f618;color:#2563eb;font-size:12px;font-weight:700;border:1px solid #3b82f633">⏱️ Chưa làm</span>`;
+    statusBadge = `<span class="status-badge status-badge--info">⏱️ Chưa làm</span>`;
     actionHtml = `
-      <button class="btn-primary" data-start-exam="${exam.id}" style="background:#ea580c;border-color:#ea580c;color:#fff;font-size:13.5px;padding:8px 18px;display:inline-flex;align-items:center;gap:6px">
+      <button class="btn-primary btn-exam-start" data-start-exam="${exam.id}">
         ⏱️ Bắt đầu làm bài (${exam.duration_minutes} phút)
       </button>
     `;
   } else if (!isExpired) {
-    statusBadge = `<span style="padding:3px 10px;border-radius:6px;background:#f59e0b18;color:#d97706;font-size:12px;font-weight:700;border:1px solid #f59e0b44">⏳ Đang làm bài</span>`;
+    statusBadge = `<span class="status-badge status-badge--warn">⏳ Đang làm bài</span>`;
     const firstUnsolved = exam.problems?.find((p) => !p.isSolved) || exam.problems?.[0];
     actionHtml = `
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <div style="padding:6px 14px;border-radius:8px;background:var(--bg3);border:1px solid var(--line);font-size:13px;display:flex;align-items:center;gap:6px">
+        <div style="padding:6px 14px;border-radius:var(--r-md);background:var(--bg3);border:1px solid var(--line);font-size:13px;display:flex;align-items:center;gap:6px">
           <span>Còn lại:</span>
-          <b class="mono" data-countdown-text style="color:#d97706;font-size:16px">${fmtRemaining(t.remainingSeconds)}</b>
+          <b class="mono" data-countdown-text style="color:var(--tle);font-size:16px">${fmtRemaining(t.remainingSeconds)}</b>
         </div>
         ${
           firstUnsolved
@@ -229,14 +229,14 @@ function renderExamCard(exam, classroom) {
       </div>
     `;
   } else {
-    statusBadge = `<span style="padding:3px 10px;border-radius:6px;background:#64748b18;color:#64748b;font-size:12px;font-weight:700;border:1px solid #64748b33">🔒 Đã kết thúc</span>`;
+    statusBadge = `<span class="status-badge status-badge--muted">🔒 Đã kết thúc</span>`;
     actionHtml = `
       <span class="faint" style="font-size:13px">Hết giờ làm bài · Đã nộp tự động</span>
     `;
   }
 
   return `
-    <div data-timer-assign-id="${exam.id}" style="background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)">
+    <div data-timer-assign-id="${exam.id}" class="class-assign-card">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
         <div style="display:flex;flex-direction:column;gap:4px">
           <div style="display:flex;align-items:center;gap:8px">
@@ -263,7 +263,7 @@ function renderExamCard(exam, classroom) {
           ${(exam.problems || [])
             .map(
               (p, idx) => `
-            <a href="#/problem/${encodeURIComponent(p.id)}?assignment=${exam.id}" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bg3);border-radius:8px;border:1px solid var(--line);text-decoration:none;gap:8px">
+            <a href="#/problem/${encodeURIComponent(p.id)}?assignment=${exam.id}" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bg3);border-radius:var(--r-md);border:1px solid var(--line);text-decoration:none;gap:8px">
               <div style="display:flex;align-items:center;gap:8px;min-width:0">
                 <span class="mono faint" style="font-size:12px;font-weight:700">#${idx + 1}</span>
                 <span style="font-size:13.5px;font-weight:600;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.title)}</span>
@@ -271,7 +271,7 @@ function renderExamCard(exam, classroom) {
               <div style="display:flex;align-items:center;gap:6px">
                 ${
                   p.isSolved
-                    ? '<span style="color:#16a34a;font-weight:700;font-size:12px">✓ AC</span>'
+                    ? '<span style="color:var(--ac);font-weight:700;font-size:12px">✓ AC</span>'
                     : '<span class="faint" style="font-size:12px">—</span>'
                 }
               </div>
@@ -294,15 +294,15 @@ function renderPracticeCard(ps) {
   const isAllDone = total > 0 && solved === total;
 
   return `
-    <div style="background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)">
+    <div class="class-assign-card">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
         <div style="display:flex;flex-direction:column;gap:4px">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <h3 style="margin:0;font-size:17px;font-weight:700;color:var(--fg)">${esc(ps.title)}</h3>
             ${
               isAllDone
-                ? '<span style="padding:2px 8px;border-radius:6px;background:#16a34a18;color:#16a34a;border:1px solid #16a34a33;font-size:11.5px;font-weight:700">✓ Hoàn thành 100%</span>'
-                : `<span style="padding:2px 8px;border-radius:6px;background:var(--bg3);color:var(--fg2);border:1px solid var(--line);font-size:11.5px;font-weight:600">${solved}/${total} bài</span>`
+                ? '<span class="status-badge status-badge--sm status-badge--ac">✓ Hoàn thành 100%</span>'
+                : `<span class="status-badge status-badge--sm status-badge--muted">${solved}/${total} bài</span>`
             }
           </div>
           <div class="faint" style="font-size:12.5px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -312,9 +312,9 @@ function renderPracticeCard(ps) {
         </div>
 
         <div style="display:flex;align-items:center;gap:8px;min-width:140px;flex-direction:column;align-items:flex-end">
-          <span style="font-size:12.5px;font-weight:700;color:${isAllDone ? '#16a34a' : 'var(--ac)'}">${pct}% hoàn thành</span>
-          <div style="width:140px;height:7px;background:var(--bg3);border-radius:99px;overflow:hidden;border:1px solid var(--line)">
-            <div style="width:${pct}%;height:100%;background:${isAllDone ? '#16a34a' : 'var(--ac)'};transition:width 0.3s"></div>
+          <span style="font-size:12.5px;font-weight:700;color:${isAllDone ? 'var(--ac)' : 'var(--accent)'}">${pct}% hoàn thành</span>
+          <div style="width:140px;height:7px;background:var(--bg3);border-radius:var(--r-full);overflow:hidden;border:1px solid var(--line)">
+            <div style="width:${pct}%;height:100%;background:${isAllDone ? 'var(--ac)' : 'var(--accent)'};transition:width 0.3s"></div>
           </div>
         </div>
       </div>
@@ -324,7 +324,7 @@ function renderPracticeCard(ps) {
         ${(ps.problems || [])
           .map(
             (p, idx) => `
-          <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--bg3);border-radius:8px;border:1px solid var(--line);gap:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--bg3);border-radius:var(--r-md);border:1px solid var(--line);gap:10px">
             <div style="display:flex;align-items:center;gap:10px;min-width:0">
               <span class="mono faint" style="font-size:12px;font-weight:700;width:22px">#${idx + 1}</span>
               <span class="mono" style="font-size:12px;font-weight:700;color:var(--ac);min-width:100px">${esc(p.id)}</span>
@@ -335,8 +335,8 @@ function renderPracticeCard(ps) {
               ${diffMeter(p.difficulty)}
               ${
                 p.isSolved
-                  ? `<span style="padding:2px 8px;border-radius:5px;background:#16a34a18;color:#16a34a;border:1px solid #16a34a33;font-size:12px;font-weight:700">✓ AC</span>`
-                  : `<span style="padding:2px 8px;border-radius:5px;background:var(--bg2);color:var(--fg3);border:1px solid var(--line);font-size:12px">Chưa làm</span>`
+                  ? `<span class="status-badge status-badge--sm status-badge--ac">✓ AC</span>`
+                  : `<span class="status-badge status-badge--sm status-badge--muted">Chưa làm</span>`
               }
               <a class="btn-ghost" href="#/problem/${encodeURIComponent(p.id)}" style="font-size:12.5px;padding:4px 10px;height:auto;text-decoration:none;font-weight:600">
                 Làm bài →
