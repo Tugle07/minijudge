@@ -302,7 +302,25 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
         `).all(req.user.id);
 
     /* Bỏ lớp mà quyền đã mất hiệu lực (vd. bị hạ xuống Sinh viên, hoặc trợ giảng mà đang là SV của lớp). */
-    res.json(rows.map((c) => ({ ...c, my_role: classRole(c, req.user) })).filter((c) => c.my_role));
+    res.json(
+      rows
+        .map((c) => {
+          const role = classRole(c, req.user);
+          if (!role) return null;
+          const myKind = role === 'admin' ? 'admin_readonly' : role;
+          const pendingRequests = Number(c.pending_count || 0);
+          const stuckCount = computeSupportQueue(c.id, role).length;
+          return {
+            ...c,
+            my_role: role,
+            myKind,
+            teacherName: c.teacher_name || c.teacher_username || '',
+            pendingRequests,
+            stuckCount,
+          };
+        })
+        .filter(Boolean),
+    );
   });
 
   // Tạo lớp học mới (hoặc nhập từ Google Classroom)
@@ -461,6 +479,102 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     }
     return pids;
   }
+
+  function activeAssignmentProblemIds(classId) {
+    const now = Date.now();
+    const rows = db.prepare(`
+      SELECT problem_set_id FROM classroom_assignments
+      WHERE classroom_id = ?
+        AND (end_at IS NULL OR end_at > ?)
+    `).all(classId, now);
+    const pids = new Set();
+    for (const r of rows) {
+      if (!r.problem_set_id) continue;
+      if (catalog?.problemMap?.has(r.problem_set_id)) pids.add(r.problem_set_id);
+      try {
+        const pset = db.prepare('SELECT data FROM problem_sets WHERE id = ?').get(r.problem_set_id);
+        if (pset) {
+          const d = JSON.parse(pset.data);
+          for (const p of d.problems || []) pids.add(p);
+        } else {
+          pids.add(r.problem_set_id);
+        }
+      } catch {}
+    }
+    return pids;
+  }
+
+  function computeSupportQueue(classId, viewerRole = 'owner') {
+    const activePids = activeAssignmentProblemIds(classId);
+    if (!activePids.size) return [];
+    const lockedPids = viewerRole === 'ta' ? activeTimedProblemIds(classId) : new Set();
+    const allowedPids = [...activePids].filter((p) => !lockedPids.has(p));
+    if (!allowedPids.length) return [];
+
+    const since = Date.now() - 14 * 86_400_000;
+    const placeholders = allowedPids.map(() => '?').join(',');
+    const subs = db.prepare(`
+      SELECT s.id, s.user_id, u.username, u.full_name, s.problem_id, s.verdict, s.created_at
+      FROM submissions s
+      JOIN users u ON u.id = s.user_id
+      JOIN classroom_students cs ON cs.user_id = s.user_id AND cs.classroom_id = ?
+      WHERE (cs.status = 'approved' OR cs.status IS NULL)
+        AND s.problem_id IN (${placeholders})
+        AND s.verdict NOT IN ('PENDING', 'IE')
+        AND NOT EXISTS (
+          SELECT 1 FROM submissions s2
+          WHERE s2.user_id = s.user_id AND s2.problem_id = s.problem_id AND s2.verdict = 'AC'
+        )
+      ORDER BY s.created_at DESC, s.id DESC
+    `).all(classId, ...allowedPids);
+
+    const groups = new Map();
+    for (const s of subs) {
+      const key = `${s.user_id}:${s.problem_id}`;
+      let g = groups.get(key);
+      if (!g) {
+        g = {
+          userId: s.user_id,
+          username: s.username,
+          fullName: s.full_name || '',
+          problemId: s.problem_id,
+          problemTitle: catalog?.problemMap?.get(s.problem_id)?.title || s.problem_id,
+          failCount: 0,
+          consecutiveNonAc: 0,
+          recentUnresolved: 0,
+          streakBroken: false,
+          lastVerdict: s.verdict,
+          lastSubId: s.id,
+          lastAt: s.created_at,
+        };
+        groups.set(key, g);
+      }
+      g.failCount += 1;
+      if (s.created_at >= since) {
+        g.recentUnresolved += 1;
+        if (!g.streakBroken && s.verdict !== 'AC') {
+          g.consecutiveNonAc += 1;
+        } else {
+          g.streakBroken = true;
+        }
+      }
+    }
+
+    return [...groups.values()]
+      .filter((g) => g.consecutiveNonAc >= 2 || g.recentUnresolved >= 3)
+      .map(({ consecutiveNonAc, recentUnresolved, streakBroken, ...item }) => item)
+      .sort((a, b) => b.lastAt - a.lastAt || b.lastSubId - a.lastSubId);
+  }
+
+  router.get('/classes/:id/support-queue', requireUser, (req, res) => {
+    const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(Number(req.params.id));
+    if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
+    const role = classRole(cls, req.user);
+    if (!role || !CAN.view.includes(role)) {
+      return res.status(403).json({ error: 'Bạn không phụ trách lớp này' });
+    }
+    res.json({ items: computeSupportQueue(cls.id, role) });
+  });
 
   router.get('/classes/:id/submissions', requireUser, (req, res) => {
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(Number(req.params.id));
@@ -1447,7 +1561,18 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
         seenProblems.add(sub.problem_id);
         const ext = extOfLang(sub.lang);
         const dateStr = new Date(sub.created_at).toLocaleString('vi-VN');
-        const header = `/**\n * MiniJudge Submission Backup - Hồ sơ minh chứng học phần\n * Sinh viên: ${student.full_name || ''} (${student.mssv})\n * Lớp: ${cls.name} (${cls.class_code})\n * Bài tập: ${sub.problem_id}\n * Kết quả: ${sub.verdict} (${sub.tests_passed}/${sub.test_count} tests)\n * Thời gian nộp: ${dateStr}\n */\n\n`;
+        const headerLines = [
+          'MiniJudge Submission Backup - Hồ sơ minh chứng học phần',
+          `Sinh viên: ${student.full_name || ''} (${student.mssv})`,
+          `Lớp: ${cls.name} (${cls.class_code})`,
+          `Bài tập: ${sub.problem_id}`,
+          `Kết quả: ${sub.verdict} (${sub.tests_passed}/${sub.test_count} tests)`,
+          `Thời gian nộp: ${dateStr}`,
+        ];
+        const header =
+          ext === 'py'
+            ? `${headerLines.map((l) => `# ${l}`).join('\n')}\n\n`
+            : `/**\n${headerLines.map((l) => ` * ${l}`).join('\n')}\n */\n\n`;
         entries.push({
           name: `${safeClassCode}/Ma_Nguon_Sinh_Vien/${safeStudentName}/${sub.problem_id}_AC.${ext}`,
           data: Buffer.from(header + (sub.source || ''), 'utf8')

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 5200 + Math.floor(Math.random() * 500);
@@ -181,9 +182,14 @@ describe('RBAC P0: Problem ownership, sets-order & upsertMeta', () => {
     assert.equal(mixed.status, 403);
     assert.equal((await teacherA('/api/admin/problems/TCH_A1')).data.visibility, 'draft');
 
-    // Batch set_add against admin's set or against repo problem must fail 403
+    // Batch set_add against admin's set or against foreign draft must fail 403, while public/library problem onto own set succeeds (200)
     assert.equal((await teacherA('/api/admin/problems/batch', { method: 'POST', body: { action: 'set_add', setId: 'ch01', ids: ['TCH_A1'] } })).status, 403);
-    assert.equal((await teacherA('/api/admin/problems/batch', { method: 'POST', body: { action: 'set_add', setId: teacherASetId, ids: ['P01'] } })).status, 403);
+    assert.equal((await teacherA('/api/admin/problems/batch', { method: 'POST', body: { action: 'set_add', setId: teacherASetId, ids: ['ADM_DRAFT'] } })).status, 403);
+    assert.equal((await teacherA('/api/admin/problems/batch', { method: 'POST', body: { action: 'set_add', setId: teacherASetId, ids: ['ADM_PUB'] } })).status, 200);
+    assert.equal((await teacherA('/api/admin/sets')).data.find((s) => s.id === teacherASetId).problems.includes('ADM_PUB'), true);
+    assert.equal((await teacherA('/api/admin/problems/batch', { method: 'POST', body: { action: 'set_remove', setId: teacherASetId, ids: ['ADM_PUB'] } })).status, 200);
+    assert.equal((await teacherA('/api/admin/sets')).data.find((s) => s.id === teacherASetId).problems.includes('ADM_PUB'), false);
+    assert.equal((await teacherA(`/api/admin/sets/${teacherASetId}`, { method: 'PUT', body: { title: 'Khoi Teacher A', status: 'draft', problems: ['ADM_DRAFT'] } })).status, 403);
     assert.equal((await teacherA('/api/admin/problems/batch', { method: 'POST', body: { action: 'delete', ids: ['ADM_PUB'] } })).status, 403);
   });
 
@@ -379,20 +385,36 @@ describe('RBAC P0: Login taClasses sync & Teacher student-profile visibility', (
     const totalEntries = buf.readUInt16LE(eocdPos + 10);
     let pos = buf.readUInt32LE(eocdPos + 16);
     const names = [];
+    const contents = new Map();
     for (let i = 0; i < totalEntries; i++) {
       assert.equal(buf.readUInt32LE(pos), 0x02014b50, 'Central directory signature must match');
+      const method = buf.readUInt16LE(pos + 10);
+      const compSize = buf.readUInt32LE(pos + 20);
       const nameLen = buf.readUInt16LE(pos + 28);
       const extraLen = buf.readUInt16LE(pos + 30);
       const commentLen = buf.readUInt16LE(pos + 32);
-      names.push(buf.toString('utf8', pos + 46, pos + 46 + nameLen));
+      const localOffset = buf.readUInt32LE(pos + 42);
+      const entryName = buf.toString('utf8', pos + 46, pos + 46 + nameLen);
+      names.push(entryName);
+      const localNameLen = buf.readUInt16LE(localOffset + 26);
+      const localExtraLen = buf.readUInt16LE(localOffset + 28);
+      const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+      const compSlice = buf.subarray(dataStart, dataStart + compSize);
+      const text = (method === 8 ? zlib.inflateRawSync(compSlice) : compSlice).toString('utf8');
+      contents.set(entryName, text);
       pos += 46 + nameLen + extraLen + commentLen;
     }
 
-    assert.equal(names.some((n) => n.endsWith('/P01_AC.py')), true, `Expected .py entry for P01, got: ${names.join(', ')}`);
+    const p01PyEntry = names.find((n) => n.endsWith('/P01_AC.py'));
+    assert.ok(p01PyEntry, `Expected .py entry for P01, got: ${names.join(', ')}`);
     assert.equal(names.some((n) => n.endsWith('/P01_AC.cpp')), false, 'P01 with lang=py must not be exported as .cpp');
+    assert.equal(contents.get(p01PyEntry).startsWith('# MiniJudge Submission Backup'), true, 'Python dossier entry must use # comments');
+    assert.equal(contents.get(p01PyEntry).startsWith('/**'), false, 'Python dossier entry must not use /** block comments');
     assert.equal(names.some((n) => n.endsWith('/ADM_PUB_AC.py')), true, `Expected .py entry for pypy3 ADM_PUB, got: ${names.join(', ')}`);
     assert.equal(names.some((n) => n.endsWith('/ADM_PUB_AC.cpp')), false, 'ADM_PUB with lang=pypy3 must not be exported as .cpp');
-    assert.equal(names.some((n) => n.endsWith('/TCH_A1_AC.c')), true, `Expected .c entry for TCH_A1, got: ${names.join(', ')}`);
+    const tchCEntry = names.find((n) => n.endsWith('/TCH_A1_AC.c'));
+    assert.ok(tchCEntry, `Expected .c entry for TCH_A1, got: ${names.join(', ')}`);
+    assert.equal(contents.get(tchCEntry).startsWith('/**'), true, 'C dossier entry must keep /** block comments');
 
     // TA in class still receives 403 on dossier export
     const taRes = await studentTa.raw(`/api/classes/${classAId}/export-dossier`);

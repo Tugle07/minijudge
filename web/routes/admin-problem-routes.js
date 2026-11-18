@@ -258,12 +258,17 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
     }
 
     if ((action === 'set_add' || action === 'set_remove') && setId) {
-      if (!ensureBatchEditable()) return;
       const row = db.prepare('SELECT id, data FROM problem_sets WHERE id = ?').get(setId);
       if (row) {
         const data = JSON.parse(row.data);
         if (!canManageSet(data, req.user)) {
           return res.status(403).json({ error: 'Bạn chỉ có quyền chỉnh sửa khối bài tập của mình' });
+        }
+        for (const id of targetIds) {
+          const p = catalog.problemMap.get(id);
+          if (p && (!canViewProblem(req.user, p) || p.status === 'deleted')) {
+            return res.status(403).json({ error: `Bạn không có quyền thao tác trên bài ${id}` });
+          }
         }
         const cur = Array.isArray(data.problems) ? data.problems : [];
         const nextProblems =
@@ -284,7 +289,10 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
     const libRows = db.prepare('SELECT id FROM problem_meta WHERE is_library = 1').all();
     const libSet = new Set(libRows.map((x) => x.id));
     const libProblems = catalog.problems.filter(
-      (p) => libSet.has(p.id) && p.status !== 'deleted' && (req.user?.role === 'admin' || p.status === 'pub' || Number(p.createdBy) === Number(req.user?.id)),
+      (p) =>
+        libSet.has(p.id) &&
+        p.status !== 'deleted' &&
+        (req.user?.role === 'admin' || p.status === 'pub' || (p.createdBy != null && Number(p.createdBy) === Number(req.user?.id))),
     );
     res.json(libProblems.map((p) => ({
       id: p.id,

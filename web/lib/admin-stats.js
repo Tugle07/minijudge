@@ -124,6 +124,134 @@ export function createAdminStats(db, catalog) {
     WHERE s.user_id IN (${teacherSub})
     ORDER BY s.id DESC LIMIT 12
   `);
+  const allPendingRequests = q("SELECT COUNT(*) AS n FROM classroom_students WHERE status = 'pending'");
+  const teacherPendingRequests = q(`
+    SELECT COUNT(*) AS n
+    FROM classroom_students cs
+    JOIN classrooms c ON c.id = cs.classroom_id
+    WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?)
+      AND cs.status = 'pending'
+  `);
+  const allUpcomingDeadlines = q(`
+    SELECT ca.id, ca.classroom_id, c.name AS class_name, ca.title, ca.problem_set_id,
+           COALESCE(ca.deadline, ca.end_at) AS due_at, ca.is_timed
+    FROM classroom_assignments ca
+    JOIN classrooms c ON c.id = ca.classroom_id
+    WHERE COALESCE(ca.deadline, ca.end_at) IS NOT NULL
+      AND COALESCE(ca.deadline, ca.end_at) >= ?
+    ORDER BY due_at ASC
+    LIMIT 10
+  `);
+  const teacherUpcomingDeadlines = q(`
+    SELECT ca.id, ca.classroom_id, c.name AS class_name, ca.title, ca.problem_set_id,
+           COALESCE(ca.deadline, ca.end_at) AS due_at, ca.is_timed
+    FROM classroom_assignments ca
+    JOIN classrooms c ON c.id = ca.classroom_id
+    WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?)
+      AND COALESCE(ca.deadline, ca.end_at) IS NOT NULL
+      AND COALESCE(ca.deadline, ca.end_at) >= ?
+    ORDER BY due_at ASC
+    LIMIT 10
+  `);
+  const teacherManagedClasses = q(`
+    SELECT c.id, c.name
+    FROM classrooms c
+    WHERE c.id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?)
+    ORDER BY c.id ASC
+  `);
+  const allClassesForStruggling = q('SELECT id, name FROM classrooms ORDER BY id ASC');
+  const classAssignmentsQ = q(`
+    SELECT problem_set_id FROM classroom_assignments
+    WHERE classroom_id = ? AND (end_at IS NULL OR end_at > ?)
+  `);
+  const problemSetDataQ = q('SELECT data FROM problem_sets WHERE id = ?');
+
+  function getStrugglingStudents(user) {
+    const isTeacher = user?.role === 'teacher';
+    const classes = isTeacher ? teacherManagedClasses.all(user.id) : allClassesForStruggling.all();
+    const now = Date.now();
+    const since = now - 14 * DAY;
+    const results = [];
+
+    for (const cls of classes) {
+      const assignRows = classAssignmentsQ.all(cls.id, now);
+      const pids = new Set();
+      for (const r of assignRows) {
+        if (!r.problem_set_id) continue;
+        if (catalog.problemMap.has(r.problem_set_id)) pids.add(r.problem_set_id);
+        try {
+          const pset = problemSetDataQ.get(r.problem_set_id);
+          if (pset) {
+            const d = JSON.parse(pset.data);
+            for (const p of d.problems || []) pids.add(p);
+          } else {
+            pids.add(r.problem_set_id);
+          }
+        } catch {}
+      }
+      if (!pids.size) continue;
+
+      const allowedPids = [...pids];
+      const placeholders = allowedPids.map(() => '?').join(',');
+      const subs = db.prepare(`
+        SELECT s.id, s.user_id, u.username, u.full_name, s.problem_id, s.verdict, s.created_at
+        FROM submissions s
+        JOIN users u ON u.id = s.user_id
+        JOIN classroom_students cs ON cs.user_id = s.user_id AND cs.classroom_id = ?
+        WHERE (cs.status = 'approved' OR cs.status IS NULL)
+          AND s.problem_id IN (${placeholders})
+          AND s.verdict NOT IN ('PENDING', 'IE')
+          AND NOT EXISTS (
+            SELECT 1 FROM submissions s2
+            WHERE s2.user_id = s.user_id AND s2.problem_id = s.problem_id AND s2.verdict = 'AC'
+          )
+        ORDER BY s.created_at DESC, s.id DESC
+      `).all(cls.id, ...allowedPids);
+
+      const groups = new Map();
+      for (const s of subs) {
+        const key = `${s.user_id}:${s.problem_id}`;
+        let g = groups.get(key);
+        if (!g) {
+          g = {
+            userId: s.user_id,
+            username: s.username,
+            fullName: s.full_name || '',
+            classroomId: cls.id,
+            className: cls.name,
+            problemId: s.problem_id,
+            problemTitle: catalog.problemMap.get(s.problem_id)?.title || s.problem_id,
+            failCount: 0,
+            consecutiveNonAc: 0,
+            recentUnresolved: 0,
+            streakBroken: false,
+            lastVerdict: s.verdict,
+            lastSubId: s.id,
+            lastAt: s.created_at,
+          };
+          groups.set(key, g);
+        }
+        g.failCount += 1;
+        if (s.created_at >= since) {
+          g.recentUnresolved += 1;
+          if (!g.streakBroken && s.verdict !== 'AC') {
+            g.consecutiveNonAc += 1;
+          } else {
+            g.streakBroken = true;
+          }
+        }
+      }
+
+      for (const g of groups.values()) {
+        if (g.consecutiveNonAc >= 2 || g.recentUnresolved >= 3) {
+          const { consecutiveNonAc, recentUnresolved, streakBroken, ...item } = g;
+          results.push(item);
+        }
+      }
+    }
+
+    return results.sort((a, b) => b.lastAt - a.lastAt || b.lastSubId - a.lastSubId).slice(0, 15);
+  }
 
   function series(range, rows, r) {
     if (range === 'today') {
@@ -226,8 +354,23 @@ export function createAdminStats(db, catalog) {
         .sort((a, b) => a.rate - b.rate || b.tried - a.tried)
         .slice(0, 5);
       const completion = setCompletion(user);
+      const now = Date.now();
+      const pendingRequests = isTeacher ? teacherPendingRequests.get(user.id).n : allPendingRequests.get().n;
+      const upcomingDeadlines = (isTeacher ? teacherUpcomingDeadlines.all(user.id, now) : allUpcomingDeadlines.all(now)).map((d) => ({
+        id: d.id,
+        classroomId: d.classroom_id,
+        className: d.class_name,
+        title: d.title,
+        problemSetId: d.problem_set_id,
+        deadline: d.due_at,
+        isTimed: Boolean(d.is_timed),
+      }));
+      const strugglingStudents = getStrugglingStudents(user);
       return {
         range,
+        pendingRequests,
+        upcomingDeadlines,
+        strugglingStudents,
         kpis: {
           users: isTeacher ? teacherCountUsers.get(user.id).n : countUsers.get().n,
           newUsers: isTeacher ? teacherNewUsers.get(user.id, r.from, r.from, r.from).n : newUsers.get(r.from).n,
@@ -235,7 +378,8 @@ export function createAdminStats(db, catalog) {
           prevSubmissions: isTeacher ? teacherSubsCount.get(r.prevFrom, r.prevTo, user.id).n : subsCount.get(r.prevFrom, r.prevTo).n,
           acRate: acRate(rows),
           prevAcRate: acRate(prev),
-          active: isTeacher ? teacherActive.get(user.id, Date.now() - 15 * 60_000).n : active.get(Date.now() - 15 * 60_000).n,
+          active: isTeacher ? teacherActive.get(user.id, now - 15 * 60_000).n : active.get(now - 15 * 60_000).n,
+          pendingRequests,
         },
         series: series(range, rows, r),
         dist,

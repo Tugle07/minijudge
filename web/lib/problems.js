@@ -278,6 +278,7 @@ function normalizeSet(s, i) {
     num: s.num || String(i + 1).padStart(2, '0'),
     short: s.short || String(s.title || '').split(' — ')[0] || s.id,
     title: s.title || s.id,
+    ...(s.ownerUsername ? { ownerUsername: String(s.ownerUsername) } : {}),
     group: String(s.group || '').slice(0, 60),
     desc: s.desc || '',
     tags: Array.isArray(s.tags) ? s.tags : [],

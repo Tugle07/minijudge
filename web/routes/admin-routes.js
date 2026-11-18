@@ -101,6 +101,24 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       }
     }
 
+    const canViewProblem = (user, p) => {
+      if (!user || !p) return false;
+      if (user.role === 'admin') return true;
+      if (p.createdBy != null && Number(p.createdBy) === Number(user.id)) return true;
+      if (p.status === 'deleted') return false;
+      const vis = p.visibility || (p.status === 'pub' ? 'public' : 'draft');
+      return p.status === 'pub' && (Boolean(p.isLibrary) || vis === 'public');
+    };
+    const targetProblems = Array.isArray(b.problems)
+      ? [...new Set(b.problems.map(String))].filter((p) => catalog.problemMap.has(p))
+      : [];
+    for (const pid of targetProblems) {
+      const p = catalog.problemMap.get(pid);
+      if (!canViewProblem(req.user, p) || p.status === 'deleted') {
+        return res.status(403).json({ error: `Bạn không có quyền thêm bài ${pid} vào khối bài tập` });
+      }
+    }
+
     const set = normalizeSet(
       {
         ...(idx >= 0 ? sets[idx] : {}),
@@ -119,7 +137,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
         openAt: b.openAt || null,
         deadline: b.deadline || null,
         hue: Number.isFinite(Number(b.hue)) ? Number(b.hue) : 200,
-        problems: Array.isArray(b.problems) ? [...new Set(b.problems.map(String))].filter((p) => catalog.problemMap.has(p)) : [],
+        problems: targetProblems,
       },
       idx >= 0 ? idx : sets.length,
     );
