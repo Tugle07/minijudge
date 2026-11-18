@@ -4,10 +4,11 @@ import { SKELETON } from './kit.js';
 import { mobileNavMarkupForWorkspace, navMarkupForWorkspace, resolveWorkspace } from './workspaces.js';
 import * as classesPage from './classes.js?v=304';
 import * as contestsPage from './contests.js';
-import * as coursesPage from './courses.js?v=39';
-import * as dashPage from './dash.js';
-import * as probsPage from './probs.js';
-import * as setsPage from './sets.js';
+import * as coursesPage from './courses.js?v=40';
+import * as dashPage from './dash.js?v=306';
+import * as materialsPage from './materials.js?v=306';
+import * as probsPage from './probs.js?v=306';
+import * as setsPage from './sets.js?v=306';
 import * as settingsPage from './settings.js?v=41';
 import * as subsPage from './subs.js';
 import * as usersPage from './users.js';
@@ -23,43 +24,10 @@ function themeBtnContent() {
     : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> <span data-theme-label>Tối</span>`;
 }
 
-const materialsFallbackPage = {
-  async render(ctx) {
-    const rawTab = ctx.query?.get('tab') || 'courses';
-    const tab = rawTab === 'sets' || rawTab === 'probs' ? rawTab : 'courses';
-    const tabs = [
-      ['courses', '📘 Khóa học của tôi'],
-      ['sets', '🗂️ Khối bài tập'],
-      ['probs', '📝 Ngân hàng bài tập'],
-    ];
-    ctx.page.innerHTML = `
-      <div class="seg" role="tablist" aria-label="Học liệu giảng dạy" style="align-self:flex-start">
-        ${tabs
-          .map(
-            ([k, label]) =>
-              `<button type="button" role="tab" class="${k === tab ? 'on' : ''}" data-mat-tab="${k}" aria-selected="${k === tab}">${label}</button>`,
-          )
-          .join('')}
-      </div>
-      <div data-materials-body style="display:flex;flex-direction:column;gap:22px">${SKELETON}</div>`;
-
-    ctx.page.querySelector('[role="tablist"]')?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-mat-tab]');
-      if (!btn) return;
-      location.hash = `#/materials?tab=${encodeURIComponent(btn.dataset.matTab)}`;
-    });
-
-    const bodyEl = ctx.page.querySelector('[data-materials-body]');
-    const delegate = tab === 'sets' ? setsPage : tab === 'probs' ? probsPage : coursesPage;
-    const renderFn = delegate.render || delegate.mount;
-    return (await renderFn({ ...ctx, page: bodyEl })) || null;
-  },
-};
-
 const PAGE_HANDLERS = {
   dash: dashPage,
   classes: classesPage,
-  materials: materialsFallbackPage,
+  materials: materialsPage,
   courses: coursesPage,
   sets: setsPage,
   probs: probsPage,

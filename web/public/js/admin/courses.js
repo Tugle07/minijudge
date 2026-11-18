@@ -62,7 +62,22 @@ function getVisPill(meta = {}, courseName = '') {
   </button>`;
 }
 
-export function openCourseSetsModal({ course, allSets = [], onEditSets = null }) {
+export function courseHeadingForMode(mode = 'admin') {
+  if (mode === 'teacher') {
+    return {
+      crumb: 'Học liệu giảng dạy › Khóa học của tôi',
+      title: 'Khóa học của tôi',
+      ctaLabel: '+ Tạo khóa học mới',
+    };
+  }
+  return {
+    crumb: 'Học liệu chuẩn › Khóa học mẫu',
+    title: 'Khóa học mẫu',
+    ctaLabel: '+ Tạo khóa học mới',
+  };
+}
+
+export function openCourseSetsModal({ course, allSets = [], onEditSets = null, setsHref = '#/sets' }) {
   const wrap = document.createElement('div');
   wrap.className = 'dialog-wrap';
   wrap.style.cssText = `
@@ -130,7 +145,7 @@ export function openCourseSetsModal({ course, allSets = [], onEditSets = null })
             ? `<button type="button" class="btn-line" data-assign-sets style="height:34px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center;gap:6px">
                 ⚙️ Thêm / Gỡ khối bài
               </button>`
-            : `<a href="#/sets" class="btn-line" data-close style="height:34px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center;gap:6px">
+            : `<a href="${esc(setsHref)}" class="btn-line" data-close style="height:34px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center;gap:6px">
                 Quản lý khối bài tập ↗
               </a>`
         }
@@ -154,16 +169,18 @@ export function openCourseSetsModal({ course, allSets = [], onEditSets = null })
   document.body.append(wrap);
 }
 
-export async function render(ctx) {
+export async function mountCourses(ctx, opts = {}) {
+  const mode = ctx.workspace?.mode || (ctx.me?.role === 'teacher' ? 'teacher' : 'admin');
+  const heading = courseHeadingForMode(mode);
   ctx.setHead({
-    crumb: 'Khóa học',
-    title: 'Khóa học & Lộ trình',
-    actions: '<button class="btn-dark" data-new>+ Tạo khóa học mới</button>',
+    crumb: opts.crumb || heading.crumb,
+    title: opts.title || heading.title,
+    actions: `<button class="btn-dark" data-new>${esc(heading.ctaLabel)}</button>`,
   });
 
   let courses = [];
   let allSets = [];
-  let query = '';
+  let query = opts.initialQuery ?? ctx.query?.get('q') ?? '';
 
   async function load() {
     [courses, allSets] = await Promise.all([
@@ -329,6 +346,7 @@ export async function render(ctx) {
         openCourseSetsModal({
           course: c,
           allSets,
+          setsHref: mode === 'teacher' ? '#/materials?tab=sets' : '#/sets',
           onEditSets: (targetCourse) => {
             openCourseEditor({
               course: targetCourse,
@@ -429,7 +447,25 @@ export async function render(ctx) {
     }
   });
 
-  load();
+  const actionsEl = ctx.actions?.();
+  const onActionClick = (e) => {
+    if (e.target.closest('[data-new]')) {
+      openNewCourseChoiceModal({
+        allSets,
+        onSaved: () => load(),
+      });
+    }
+  };
+  actionsEl?.addEventListener('click', onActionClick);
+
+  await load();
+  return () => {
+    actionsEl?.removeEventListener('click', onActionClick);
+  };
+}
+
+export async function render(ctx) {
+  return mountCourses(ctx);
 }
 
 export async function openNewCourseChoiceModal({ allSets = [], onSaved = () => {} }) {

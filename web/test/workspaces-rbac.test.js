@@ -391,3 +391,140 @@ describe('Workspaces Router (P1b Task 2): resolveWorkspace & navMarkupForWorkspa
     }
   });
 });
+
+describe('Teacher Studio (P1b Task 3): materials.js, probs.js split, prob-editor.js guard, sets.js & dash.js Teaching Hub', () => {
+  test('1. materials.js resolves 3 tabs (courses|sets|probs), builds segmented tab markup, and preserves query state', async () => {
+    const materials = await import('../public/js/admin/materials.js');
+    assert.equal(materials.resolveMaterialsTab(new URLSearchParams('tab=sets')), 'sets');
+    assert.equal(materials.resolveMaterialsTab(new URLSearchParams('tab=probs')), 'probs');
+    assert.equal(materials.resolveMaterialsTab(new URLSearchParams('tab=unknown')), 'courses');
+    assert.equal(materials.resolveMaterialsTab(''), 'courses');
+
+    const tabsHtml = materials.materialsTabsMarkup('probs');
+    assert.equal(tabsHtml.includes('📘 Khóa học của tôi'), true);
+    assert.equal(tabsHtml.includes('🗂️ Khối bài tập'), true);
+    assert.equal(tabsHtml.includes('📝 Ngân hàng bài tập'), true);
+    assert.equal(tabsHtml.includes('data-mat-tab="probs" aria-selected="true"'), true);
+
+    assert.equal(materials.buildMaterialsHash('probs', { scope: 'library', q: 'dp' }), '#/materials?tab=probs&scope=library&q=dp');
+  });
+
+  test('2. courses.js & sets.js expose role-aware headings and suppress system sets-order for teacher', async () => {
+    const courses = await import('../public/js/admin/courses.js');
+    const sets = await import('../public/js/admin/sets.js');
+
+    assert.equal(courses.courseHeadingForMode('admin').title, 'Khóa học mẫu');
+    assert.equal(courses.courseHeadingForMode('teacher').title, 'Khóa học của tôi');
+
+    assert.equal(sets.setHeadingForMode('admin').title, 'Khối bài chuẩn');
+    assert.equal(sets.setHeadingForMode('teacher').title, 'Khối bài tập');
+    assert.equal(sets.canReorderSystemSets('admin'), true);
+    assert.equal(sets.canReorderSystemSets('teacher'), false);
+  });
+
+  test('3. probs.js splits teacher problems into Bài tôi soạn vs Thư viện đề dùng chung and strips 403 buttons', async () => {
+    const probs = await import('../public/js/admin/probs.js');
+    const teacherMe = { id: 42, username: 'tch_a', role: 'teacher' };
+    const sampleProblems = [
+      { id: 'P_OWN_1', title: 'Own Custom 1', origin: 'custom', overridesRepo: false, createdBy: 42, status: 'pub', isLibrary: false },
+      { id: 'P_OWN_DEL', title: 'Own Deleted', origin: 'custom', overridesRepo: false, createdBy: 42, status: 'deleted', isLibrary: false },
+      { id: 'P_REPO_1', title: 'Repo Shared', origin: 'repo', overridesRepo: false, createdBy: null, status: 'pub', isLibrary: true },
+      { id: 'P_REPO_OVR', title: 'Repo Overridden', origin: 'custom', overridesRepo: true, createdBy: 42, status: 'pub', isLibrary: true },
+      { id: 'P_OTHER_LIB', title: 'Admin Lib', origin: 'custom', overridesRepo: false, createdBy: 1, status: 'pub', isLibrary: true },
+    ];
+
+    const split = probs.splitTeacherProblems(sampleProblems, teacherMe);
+    assert.deepEqual(
+      split.mine.map((p) => p.id),
+      ['P_OWN_1', 'P_OWN_DEL'],
+    );
+    assert.deepEqual(
+      split.library.map((p) => p.id),
+      ['P_REPO_1', 'P_REPO_OVR', 'P_OTHER_LIB'],
+    );
+
+    const sets = [{ id: 's1', short: 'Tuan 1' }];
+    const teacherLibBar = probs.probsBatchBarMarkup({ mode: 'teacher', scope: 'library', statusFilter: 'all', sets });
+    assert.equal(teacherLibBar.includes('data-batch-set'), true, 'Teacher library tab must allow adding to teacher set');
+    assert.equal(teacherLibBar.includes('toggle-library'), false, 'Teacher library tab must NEVER render toggle-library');
+    assert.equal(teacherLibBar.includes('data-batch-action="delete"'), false, 'Teacher library tab must NEVER render delete');
+    assert.equal(teacherLibBar.includes('data-batch-action="publish"'), false, 'Teacher library tab must NEVER render publish');
+    assert.equal(teacherLibBar.includes('data-batch-vis'), false, 'Teacher library tab must NEVER render visibility select');
+
+    const teacherMineBar = probs.probsBatchBarMarkup({ mode: 'teacher', scope: 'mine', statusFilter: 'all', sets });
+    assert.equal(teacherMineBar.includes('toggle-library'), false, 'Teacher mine tab must NEVER render toggle-library');
+    assert.equal(teacherMineBar.includes('data-batch-action="publish"'), true);
+    assert.equal(teacherMineBar.includes('data-batch-action="delete"'), true);
+    assert.equal(teacherMineBar.includes('data-batch-set'), true);
+
+    const adminBar = probs.probsBatchBarMarkup({ mode: 'admin', scope: 'all', statusFilter: 'deleted', sets });
+    assert.equal(adminBar.includes('toggle-library'), true, 'Admin retains toggle-library');
+    assert.equal(adminBar.includes('data-batch-action="restore"'), true, 'Admin retains restore in deleted view');
+    assert.equal(adminBar.includes('data-batch-action="delete"'), true);
+  });
+
+  test('4. prob-editor.js enforces ownership guard and renders read-only preview for teacher on shared library problem', async () => {
+    const editor = await import('../public/js/admin/prob-editor.js');
+    const teacherMe = { id: 42, username: 'tch_a', role: 'teacher' };
+    const adminMe = { id: 1, username: 'admin_u', role: 'admin' };
+
+    const ownProb = { id: 'P99', title: 'Bai Cua Toi', origin: 'custom', overridesRepo: false, createdBy: 42, status: 'draft' };
+    const sharedProb = { id: 'P01', title: 'Bai Thu Vien', origin: 'repo', overridesRepo: false, createdBy: null, status: 'pub', isLibrary: true };
+
+    assert.equal(editor.canEditProblem(teacherMe, ownProb), true);
+    assert.equal(editor.canEditProblem(teacherMe, sharedProb), false);
+    assert.equal(editor.canEditProblem(adminMe, sharedProb), true);
+
+    const roState = editor.resolveEditorState(teacherMe, sharedProb);
+    assert.equal(roState.canEdit, false);
+    assert.equal(roState.readOnlyPreview, true);
+    assert.equal(roState.actionsHtml.includes('data-del'), false, 'Shared problem must not render Xóa bài for teacher');
+    assert.equal(roState.actionsHtml.includes('data-restore'), false);
+    assert.equal(roState.actionsHtml.includes('data-purge'), false);
+    assert.equal(roState.noteHtml.includes('data-readonly-banner'), true, 'Shared problem must render read-only banner for teacher');
+    assert.equal(roState.noteHtml.includes('#/materials?tab=probs'), true);
+
+    const ownState = editor.resolveEditorState(teacherMe, ownProb);
+    assert.equal(ownState.canEdit, true);
+    assert.equal(ownState.readOnlyPreview, false);
+    assert.equal(ownState.actionsHtml.includes('data-del'), true, 'Own custom problem renders Xóa bài for teacher');
+  });
+
+  test('5. dash.js renders Teaching Hub with 3 today cards, class quick-cards, Reset MK shortcut, and zero #/users links for teacher', async () => {
+    const dash = await import('../public/js/admin/dash.js');
+    const sampleDash = {
+      pendingRequests: 2,
+      upcomingDeadlines: [
+        { id: 10, classroomId: 7, className: 'KTLT Lop A', title: 'Tuan 1 - Lop A', problemSetId: 's1', deadline: Date.now() + 86_400_000, isTimed: false },
+      ],
+      strugglingStudents: [
+        { userId: 9, username: 'sv_s2', fullName: 'Nguyen Van B', classroomId: 7, className: 'KTLT Lop A', problemId: 'P01', problemTitle: 'Tong hai so', failCount: 4, lastVerdict: 'WA', lastSubId: 88, lastAt: Date.now() - 60_000 },
+      ],
+      kpis: { users: 25, newUsers: 3, submissions: 120, prevSubmissions: 100, acRate: 64, prevAcRate: 60, active: 8, pendingRequests: 2 },
+      judge: { ok: true, queue: 0 },
+      topStudents: [{ id: 8, username: 'sv_s1', fullName: 'Tran A', avatar: '', solved: 12, tries: 15 }],
+      hardest: [{ id: 'P01', title: 'Tong hai so', tried: 10, solved: 3, rate: 30 }],
+      punchCard: { matrix: Array.from({ length: 7 }, () => Array(24).fill(0)), max: 1, peak: { day: 0, hour: 8, count: 0 }, total: 0 },
+      series: { unit: 'giờ', vals: [1, 2, 3], labels: ['0h', '12h', '23h'] },
+    };
+    const sampleClasses = [
+      { id: 7, name: 'KTLT Lop A', class_code: 'KTLT-1A2B', subject: 'KTLT', semester: 'HK1', myKind: 'owner', student_count: 25, assignment_count: 3, pendingRequests: 2, stuckCount: 1 },
+    ];
+
+    const teacherHtml = dash.renderTeacherHubHtml(sampleDash, sampleClasses, 'today');
+    assert.equal(teacherHtml.includes('Yêu cầu chờ duyệt vào lớp'), true);
+    assert.equal(teacherHtml.includes('Bài kiểm tra sắp mở/đóng'), true);
+    assert.equal(teacherHtml.includes('Sinh viên cần chú ý'), true);
+    assert.equal(teacherHtml.includes('Quản lý SV &amp; Reset MK trong lớp') || teacherHtml.includes('Quản lý SV & Reset MK trong lớp'), true);
+    assert.equal(teacherHtml.includes('#/classes/7?tab=students'), true);
+    assert.equal(teacherHtml.includes('#/classes/7?tab=assignments'), true);
+    assert.equal(teacherHtml.includes('#/classes/7?tab=grades'), true);
+    assert.equal(teacherHtml.includes('#/users'), false, 'Teacher Hub must NEVER link to admin #/users');
+
+    const adminHtml = dash.renderAdminOverviewHtml(sampleDash, 'today');
+    assert.equal(adminHtml.includes('Hàng đợi chấm'), true);
+    assert.equal(adminHtml.includes('Bản đồ nhiệt'), true);
+    assert.equal(adminHtml.includes('Bài tập rớt nhiều nhất'), true);
+  });
+});
+

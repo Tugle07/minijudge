@@ -24,29 +24,47 @@ function setVisBadge(s) {
 const toLocal = (v) => (!v ? '' : String(v).length === 10 ? `${v}T23:59` : String(v).slice(0, 16));
 const deadlineLabel = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}${d.length > 10 ? ` ${d.slice(11, 16)}` : ''}` : '—');
 
-export async function render(ctx) {
-  ctx.setHead({ crumb: 'Khối bài tập', title: 'Khối bài tập', actions: '<button class="btn-dark" data-new>+ Tạo khối mới</button>' });
+export function canReorderSystemSets(mode = 'admin') {
+  return mode === 'admin';
+}
+
+export function setHeadingForMode(mode = 'admin') {
+  if (mode === 'teacher') {
+    return {
+      crumb: 'Học liệu giảng dạy › Khối bài tập',
+      title: 'Khối bài tập',
+      ctaLabel: '+ Tạo khối mới',
+      canReorderSystemSets: false,
+    };
+  }
+  return {
+    crumb: 'Học liệu chuẩn › Khối bài chuẩn',
+    title: 'Khối bài chuẩn',
+    ctaLabel: '+ Tạo khối mới',
+    canReorderSystemSets: true,
+  };
+}
+
+export async function mountSets(ctx, opts = {}) {
+  const mode = ctx.workspace?.mode || (ctx.me?.role === 'teacher' ? 'teacher' : 'admin');
+  const heading = setHeadingForMode(mode);
+  const allowSystemReorder = canReorderSystemSets(mode);
+
+  ctx.setHead({
+    crumb: opts.crumb || heading.crumb,
+    title: opts.title || heading.title,
+    actions: `<button class="btn-dark" data-new>${esc(heading.ctaLabel)}</button>`,
+  });
   let sets = [];
   let problems = [];
   let selectedIds = new Set();
-  let query = '';
-  let groupFilter = 'all';
-  let statusFilter = 'all';
+  let query = opts.initialQuery ?? ctx.query?.get('q') ?? '';
+  let groupFilter = opts.initialGroup ?? ctx.query?.get('group') ?? 'all';
+  let statusFilter = opts.initialStatus ?? ctx.query?.get('status') ?? 'all';
 
-  async function load() {
-    [sets, problems] = await Promise.all([api('/api/admin/sets'), api('/api/admin/problems')]);
-    problems = problems.filter((p) => p.status !== 'deleted');
-    // prune selectedIds that no longer exist
-    const setIds = new Set(sets.map((s) => s.id));
-    selectedIds = new Set([...selectedIds].filter((id) => setIds.has(id)));
-    draw();
-  }
-
-  function draw() {
-    const knownCourses = [...new Set(sets.map((s) => (s.group || '').trim()).filter(Boolean))].sort();
-
+  function filterSetsList() {
     const q = query.trim().toLowerCase();
-    const filtered = sets.filter((s) => {
+    return sets.filter((s) => {
       if (q && !`${s.title} ${s.id} ${s.group || ''} ${(s.tags || []).join(' ')}`.toLowerCase().includes(q)) return false;
       if (groupFilter === '__unassigned__' && (s.group || '').trim()) return false;
       if (groupFilter !== 'all' && groupFilter !== '__unassigned__' && (s.group || '').trim() !== groupFilter) return false;
@@ -61,8 +79,22 @@ export async function render(ctx) {
       }
       return true;
     });
+  }
 
+  async function load() {
+    [sets, problems] = await Promise.all([api('/api/admin/sets'), api('/api/admin/problems')]);
+    problems = problems.filter((p) => p.status !== 'deleted');
+    // prune selectedIds that no longer exist
+    const setIds = new Set(sets.map((s) => s.id));
+    selectedIds = new Set([...selectedIds].filter((id) => setIds.has(id)));
+    draw();
+  }
+
+  function draw() {
+    const knownCourses = [...new Set(sets.map((s) => (s.group || '').trim()).filter(Boolean))].sort();
+    const filtered = filterSetsList();
     const allChecked = filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id));
+    const canDragOrder = allowSystemReorder && !query.trim() && groupFilter === 'all' && statusFilter === 'all';
 
     ctx.page.innerHTML = `
       <!-- Thanh tìm kiếm & lọc khối bài tập -->
@@ -112,6 +144,7 @@ export async function render(ctx) {
         <table class="atable">
           <thead>
             <tr>
+              ${canDragOrder ? '<th style="width:32px"></th>' : ''}
               <th style="width:38px;text-align:center">
                 <input type="checkbox" data-check-all ${allChecked ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer" title="Chọn tất cả khối đang hiển thị" />
               </th>
@@ -124,12 +157,13 @@ export async function render(ctx) {
               <th style="width:56px"></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody data-sets-tbody>
             ${filtered
-              .map((s) => {
+              .map((s, idx) => {
                 const isChecked = selectedIds.has(s.id);
                 return `
-              <tr style="${isChecked ? 'background:color-mix(in oklch, var(--accent) 8%, transparent)' : ''}">
+              <tr ${canDragOrder ? `draggable="true" data-idx="${idx}"` : ''} style="${isChecked ? 'background:color-mix(in oklch, var(--accent) 8%, transparent)' : ''}">
+                ${canDragOrder ? '<td><button type="button" class="grip" data-set-grip aria-label="Kéo để sắp thứ tự khối hệ thống">⋮⋮</button></td>' : ''}
                 <td style="text-align:center">
                   <input type="checkbox" data-set-check="${esc(s.id)}" ${isChecked ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer" />
                 </td>
@@ -170,6 +204,25 @@ export async function render(ctx) {
         </table>
         ${sets.length ? '' : '<div class="empty">Chưa có khối nào. Bấm <b style="color:var(--fg)">Tạo khối mới</b> để bắt đầu.</div>'}
       </div>`;
+
+    if (canDragOrder && filtered.length > 1) {
+      const tbody = ctx.page.querySelector('[data-sets-tbody]');
+      if (tbody) {
+        makeSortable(
+          tbody,
+          () => sets.map((s) => s.id),
+          async (nextOrder) => {
+            try {
+              await api('/api/admin/sets-order', { method: 'PUT', body: { order: nextOrder } });
+              toast('Đã lưu thứ tự khối bài chuẩn');
+              await load();
+            } catch (err) {
+              toast(err.message || 'Lỗi khi lưu thứ tự khối');
+            }
+          },
+        );
+      }
+    }
   }
 
   function openEditor(set) {
@@ -350,15 +403,7 @@ export async function render(ctx) {
       return;
     }
     if (t.matches('[data-check-all]')) {
-      const q = query.trim().toLowerCase();
-      const filtered = sets.filter((s) => {
-        if (q && !`${s.title} ${s.id} ${s.group || ''} ${(s.tags || []).join(' ')}`.toLowerCase().includes(q)) return false;
-        if (groupFilter === '__unassigned__' && (s.group || '').trim()) return false;
-        if (groupFilter !== 'all' && groupFilter !== '__unassigned__' && (s.group || '').trim() !== groupFilter) return false;
-        if (statusFilter !== 'all' && s.status !== statusFilter) return false;
-        return true;
-      });
-
+      const filtered = filterSetsList();
       if (t.checked) {
         filtered.forEach((s) => selectedIds.add(s.id));
       } else {
@@ -455,7 +500,15 @@ export async function render(ctx) {
       load();
     }
   };
+  const actionsEl = ctx.actions?.();
   ctx.page.addEventListener('click', onClick);
-  ctx.actions().addEventListener('click', onClick);
+  actionsEl?.addEventListener('click', onClick);
   await load();
+  return () => {
+    actionsEl?.removeEventListener('click', onClick);
+  };
+}
+
+export async function render(ctx) {
+  return mountSets(ctx);
 }

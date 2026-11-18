@@ -11,10 +11,61 @@ const TABS = [
 ];
 const DIFFS = ['Dễ', 'Trung bình', 'Khó'];
 
+export function canEditProblem(me, p) {
+  if (!me || !p) return false;
+  if (me.role === 'admin') return true;
+  if (me.role === 'teacher') {
+    return p.origin === 'custom' && !p.overridesRepo && p.createdBy != null && Number(p.createdBy) === Number(me.id);
+  }
+  return false;
+}
+
+export function resolveEditorState(me, p) {
+  const isTeacher = me?.role === 'teacher';
+  const canEdit = canEditProblem(me, p);
+  const isDeleted = p?.status === 'deleted';
+  const editable = canEdit && !isDeleted;
+  const readOnlyPreview = isTeacher && !canEdit;
+  const hardDelete = canEdit && p?.origin === 'custom' && !p?.overridesRepo;
+  const backHash = isTeacher ? (readOnlyPreview ? '#/materials?tab=probs&scope=library' : '#/materials?tab=probs') : '#/probs';
+  const backLabel = isTeacher ? '‹ Học liệu giảng dạy' : '‹ Danh sách bài';
+
+  let actionsHtml = '';
+  if (canEdit) {
+    actionsHtml = !isDeleted
+      ? '<button class="btn-line" data-del style="height:32px">Xóa bài</button>'
+      : `<button class="btn-dark" data-restore style="height:32px">Khôi phục</button>${hardDelete ? '<button class="btn-danger" data-purge style="height:32px">Xóa vĩnh viễn</button>' : ''}`;
+  }
+
+  let noteHtml = '';
+  if (readOnlyPreview) {
+    noteHtml = `<div class="notice" data-readonly-banner style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+      <span style="flex:1;min-width:240px">📖 <b>Chế độ xem trước (Chỉ đọc):</b> Bài tập này thuộc <b>Thư viện đề dùng chung</b>. Bạn có thể xem chi tiết đề, bộ test mẫu và gắn bài vào Khối bài tập của mình, nhưng không thể chỉnh sửa hoặc xóa đề gốc.</span>
+      <a class="btn-line" href="#/materials?tab=probs&scope=library" style="height:30px;display:inline-flex;align-items:center;text-decoration:none">‹ Về Thư viện đề dùng chung</a>
+    </div>`;
+  } else if (isDeleted) {
+    noteHtml = '<div class="notice">Bài đang ở thùng rác: sinh viên không thấy, không thêm được vào khối hay cuộc thi. Bài nộp cũ vẫn được giữ.</div>';
+  } else if (p?.overridesRepo && me?.role === 'admin') {
+    noteHtml = '<div class="notice" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px"><span style="flex:1;min-width:240px">Đang dùng bản đã sửa trên web của bài trong repo. Bản gốc (đề, test) vẫn còn.</span><button class="btn-line" data-revert style="height:30px">Khôi phục bản gốc</button></div>';
+  } else if (p?.origin === 'repo' && me?.role === 'admin') {
+    noteHtml = '<div class="notice">Bài gốc trong repo. Khi lưu thay đổi đề hoặc test, hệ thống tạo bản sửa trên web; bản gốc vẫn giữ để khôi phục.</div>';
+  }
+
+  return {
+    canEdit,
+    editable,
+    readOnlyPreview,
+    backHash,
+    backLabel,
+    actionsHtml,
+    noteHtml,
+  };
+}
+
 export async function renderEditor(ctx, id) {
   let p = await api(`/api/admin/problems/${encodeURIComponent(id)}`);
-  /* Bài ở thùng rác chỉ xem được; mọi bài khác (kể cả bài trong repo) sửa được toàn bộ. */
-  let custom = p.status !== 'deleted';
+  let edState = resolveEditorState(ctx.me, p);
+  let custom = edState.editable;
   const st = { tab: 'info', dirty: false, testsDirty: false, check: null, errors: {}, over: false };
   let form = pick(p);
   let tests = p.tests.map((t) => ({ ...t }));
@@ -55,10 +106,13 @@ export async function renderEditor(ctx, id) {
     drawFoot();
   };
 
-  ctx.setHead({ crumb: `Bài tập › ${p.id}`, title: 'Trình soạn bài' });
+  ctx.setHead({
+    crumb: ctx.me?.role === 'teacher' ? `Học liệu giảng dạy › Ngân hàng bài tập › ${p.id}` : `Thư viện đề › ${p.id}`,
+    title: edState.readOnlyPreview ? 'Xem trước đề bài (Chỉ đọc)' : 'Trình soạn bài',
+  });
   ctx.page.innerHTML = `
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
-      <button class="btn-ghost" data-back style="height:32px;font-size:14px">‹ Danh sách bài</button>
+      <button class="btn-ghost" data-back style="height:32px;font-size:14px">${esc(edState.backLabel)}</button>
       <span class="mono muted" style="font-weight:500;font-size:15px">${esc(p.id)}</span><b style="font-weight:600" data-ed-title>${esc(p.title)}</b>
       <span data-ed-status>${statusPill()}</span>
       <div style="flex:1"></div>
@@ -83,23 +137,15 @@ export async function renderEditor(ctx, id) {
   }
   /* Nguồn bài + các nút Xóa / Khôi phục; vẽ lại sau mỗi thao tác đổi nguồn hoặc trạng thái. */
   function drawHead() {
-    custom = p.status !== 'deleted';
+    edState = resolveEditorState(ctx.me, p);
+    custom = edState.editable;
     dis = custom ? '' : 'disabled';
     const q = (sel) => ctx.page.querySelector(sel);
     q('[data-ed-status]').innerHTML = statusPill();
     q('[data-ed-title]').textContent = p.title;
     q('[data-ed-save]').hidden = !custom;
-    const hardDelete = p.origin === 'custom' && !p.overridesRepo;
-    q('[data-ed-actions]').innerHTML = custom
-      ? '<button class="btn-line" data-del style="height:32px">Xóa bài</button>'
-      : `<button class="btn-dark" data-restore style="height:32px">Khôi phục</button>${hardDelete ? '<button class="btn-danger" data-purge style="height:32px">Xóa vĩnh viễn</button>' : ''}`;
-    q('[data-ed-note]').innerHTML = !custom
-      ? '<div class="notice">Bài đang ở thùng rác: sinh viên không thấy, không thêm được vào khối hay cuộc thi. Bài nộp cũ vẫn được giữ.</div>'
-      : p.overridesRepo
-        ? '<div class="notice" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px"><span style="flex:1;min-width:240px">Đang dùng bản đã sửa trên web của bài trong repo. Bản gốc (đề, test) vẫn còn.</span><button class="btn-line" data-revert style="height:30px">Khôi phục bản gốc</button></div>'
-        : p.origin === 'repo'
-          ? '<div class="notice">Bài gốc trong repo. Khi lưu thay đổi đề hoặc test, hệ thống tạo bản sửa trên web; bản gốc vẫn giữ để khôi phục.</div>'
-          : '';
+    q('[data-ed-actions]').innerHTML = edState.actionsHtml;
+    q('[data-ed-note]').innerHTML = edState.noteHtml;
   }
   async function act(url, method, msg) {
     try {
@@ -117,6 +163,10 @@ export async function renderEditor(ctx, id) {
     }
   }
   function drawFoot() {
+    if (edState.readOnlyPreview) {
+      ctx.page.querySelector('[data-dirty]').innerHTML = '<span class="faint" style="font-size:14px">📖 Chế độ xem trước đề dùng chung (Chỉ đọc)</span>';
+      return;
+    }
     const dirty = st.dirty || st.testsDirty || st.subDirty;
     ctx.page.querySelector('[data-dirty]').innerHTML = dirty
       ? '<span class="dirty" style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--tle)"><i style="width:8px;height:8px;border-radius:50%;background:var(--tle)"></i>Có thay đổi chưa lưu</span>'
@@ -132,7 +182,7 @@ export async function renderEditor(ctx, id) {
         <div class="afield"><span>Độ khó</span><div class="seg" role="radiogroup">${DIFFS.map((d) => `<button type="button" role="radio" class="${d === form.difficulty ? 'on' : ''}" data-diff="${d}" ${dis}>${d}</button>`).join('')}</div></div>
         <label class="afield"><span>Giới hạn thời gian (ms)</span><input class="input mono" type="number" min="100" max="10000" data-f="timeMs" value="${form.timeMs}" ${dis} /></label>
         <label class="afield"><span>Bộ nhớ (MB)</span><input class="input mono" type="number" min="16" max="1024" data-f="memoryMb" value="${form.memoryMb}" ${dis} /></label>
-        <label class="afield" style="grid-column:1/-1"><span>Nhãn</span><input class="input" data-f="tags" value="${esc(form.tags)}" placeholder="Cách nhau bằng dấu phẩy" /><span class="help">Ví dụ: cửa sổ trượt, mảng</span></label>
+        <label class="afield" style="grid-column:1/-1"><span>Nhãn</span><input class="input" data-f="tags" value="${esc(form.tags)}" placeholder="Cách nhau bằng dấu phẩy" ${dis} /><span class="help">Ví dụ: cửa sổ trượt, mảng</span></label>
         <div class="afield" style="grid-column:1/-1"><span>Thuộc khối</span><span class="muted">${p.sets.map((s) => esc(s.short)).join(', ') || 'Chưa thuộc khối nào — thêm bài vào khối ở trang Khối bài tập.'}</span></div>
         <div class="afield" style="grid-column:1/-1;background:var(--bg3);padding:14px;border-radius:10px;border:1px solid var(--line2)">
           <div style="font-weight:600;font-size:13.5px;margin-bottom:8px">Chế độ hiển thị & Quyền truy cập</div>
@@ -224,23 +274,23 @@ export async function renderEditor(ctx, id) {
               .map(
                 (s, k) => `<tr>
                   <td class="mono faint">${k + 1}</td>
-                  <td><input class="input" style="height:34px" data-sub="${k}:name" value="${esc(s.name)}" /></td>
-                  <td><input class="input" style="height:34px;font-size:13.5px" data-sub="${k}:note" value="${esc(s.note || '')}" placeholder="Kiểm tra điều gì" /></td>
-                  <td><input class="input mono" style="height:34px" data-sub="${k}:tests" value="${esc(s.tests)}" /></td>
+                  <td><input class="input" style="height:34px" data-sub="${k}:name" value="${esc(s.name)}" ${dis} /></td>
+                  <td><input class="input" style="height:34px;font-size:13.5px" data-sub="${k}:note" value="${esc(s.note || '')}" placeholder="Kiểm tra điều gì" ${dis} /></td>
+                  <td><input class="input mono" style="height:34px" data-sub="${k}:tests" value="${esc(s.tests)}" ${dis} /></td>
                   <td class="num">${testsOf(s.tests, n).length}</td>
-                  <td><input class="input mono st-points" style="height:34px;text-align:right" type="number" min="0" step="any" data-sub="${k}:points" value="${esc(s.points)}" /></td>
-                  <td><button class="link-btn" data-subdel="${k}" title="Xóa subtask">×</button></td></tr>`,
+                  <td><input class="input mono st-points" style="height:34px;text-align:right" type="number" min="0" step="any" data-sub="${k}:points" value="${esc(s.points)}" ${dis} /></td>
+                  <td>${custom ? `<button class="link-btn" data-subdel="${k}" title="Xóa subtask">×</button>` : ''}</td></tr>`,
               )
               .join('')}</tbody>
           </table>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-          <button class="btn-line" style="height:32px" data-subadd>+ Subtask</button>
-          <button class="btn-line" style="height:32px" data-subeach title="Mỗi test là một subtask">Chấm theo từng test</button>
-          ${p.fileSubtasks && p.subtasksSource === 'admin' ? '<button class="btn-line" style="height:32px" data-subreset title="Bỏ phần đã chỉnh, dùng lại bộ soạn kèm bài">Khôi phục bộ soạn kèm bài</button>' : ''}
+          ${custom ? '<button class="btn-line" style="height:32px" data-subadd>+ Subtask</button>' : ''}
+          ${custom ? '<button class="btn-line" style="height:32px" data-subeach title="Mỗi test là một subtask">Chấm theo từng test</button>' : ''}
+          ${custom && p.fileSubtasks && p.subtasksSource === 'admin' ? '<button class="btn-line" style="height:32px" data-subreset title="Bỏ phần đã chỉnh, dùng lại bộ soạn kèm bài">Khôi phục bộ soạn kèm bài</button>' : ''}
           <div style="flex:1"></div>
           <b class="mono" style="white-space:nowrap">Tổng ${total} điểm · ${n} test</b>
-          <button class="btn-dark" data-subsave>Lưu bộ subtask</button>
+          ${custom ? '<button class="btn-dark" data-subsave>Lưu bộ subtask</button>' : ''}
         </div>
         <div class="st-rule">
           <span><b>Cách tính điểm:</b> mỗi subtask chỉ được điểm khi <b>đúng tất cả</b> test trong subtask đó. Nên chia theo mức độ hiểu bài: ví dụ trong đề → dữ liệu nhỏ → trường hợp đặc biệt → dữ liệu lớn.</span>
@@ -274,9 +324,9 @@ export async function renderEditor(ctx, id) {
           <div class="panel" style="overflow:hidden;display:flex;flex-direction:column">
             <div style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line)">
               <span style="font-size:12.5px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.04em">Lời giải mẫu · C</span>
-              <button class="btn-dark" data-check style="margin-left:auto;height:32px;display:flex;align-items:center;gap:8px" ${c?.running ? 'disabled' : ''}>${c?.running ? SPINNER : ''}Chạy thử với toàn bộ test</button>
+              ${custom ? `<button class="btn-dark" data-check style="margin-left:auto;height:32px;display:flex;align-items:center;gap:8px" ${c?.running ? 'disabled' : ''}>${c?.running ? SPINNER : ''}Chạy thử với toàn bộ test</button>` : ''}
             </div>
-            <textarea class="sol-area" data-f="solution" spellcheck="false" aria-label="Lời giải mẫu">${esc(form.solution)}</textarea>
+            <textarea class="sol-area" data-f="solution" spellcheck="false" aria-label="Lời giải mẫu" ${dis}>${esc(form.solution)}</textarea>
           </div>
           <div class="panel" style="overflow:hidden">
             <div style="padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px"><b style="font-weight:600">Kết quả kiểm tra</b><span style="font-size:13px">${summary}</span></div>
@@ -428,6 +478,7 @@ export async function renderEditor(ctx, id) {
   }
 
   ctx.page.addEventListener('input', (e) => {
+    if (!custom) return;
     if (e.target.dataset.sub) {
       const [i, key] = e.target.dataset.sub.split(':');
       subs[Number(i)][key] = key === 'points' ? Number(e.target.value) : e.target.value;
@@ -440,6 +491,7 @@ export async function renderEditor(ctx, id) {
     markDirty();
   });
   ctx.page.addEventListener('change', (e) => {
+    if (!custom) return;
     if (e.target.name === 'prob-vis') {
       form.visibility = e.target.value;
       const box = ctx.page.querySelector('[data-prob-allow-users-box]');
@@ -456,12 +508,13 @@ export async function renderEditor(ctx, id) {
     if (e.target.matches('[data-files]')) addFiles(e.target.files).then(() => (e.target.value = ''));
   });
   ctx.page.addEventListener('dragover', (e) => {
-    if (!e.target.closest('[data-zone]') || !e.dataTransfer?.types?.includes('Files')) return;
+    if (!custom || !e.target.closest('[data-zone]') || !e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     e.target.closest('[data-zone]').classList.add('over');
   });
   ctx.page.addEventListener('dragleave', (e) => e.target.closest('[data-zone]')?.classList.remove('over'));
   ctx.page.addEventListener('drop', (e) => {
+    if (!custom) return;
     const zone = e.target.closest('[data-zone]');
     if (!zone) return;
     e.preventDefault();
@@ -470,31 +523,31 @@ export async function renderEditor(ctx, id) {
   });
   ctx.page.addEventListener('click', async (e) => {
     const t = e.target;
-    if (t.closest('[data-back]')) return leave('#/probs');
+    if (t.closest('[data-back]')) return leave(edState.backHash);
     const tab = t.closest('[data-tab]');
     if (tab) return (st.tab = tab.dataset.tab), drawTab();
     const diff = t.closest('[data-diff]');
     if (diff && custom) return (form.difficulty = diff.dataset.diff), markDirty(), drawTab();
     const del = t.closest('[data-deltest]');
-    if (del) {
+    if (del && custom) {
       tests.splice(Number(del.dataset.deltest), 1);
       st.testsDirty = true;
       drawFoot();
       return drawTab();
     }
     const edit = t.closest('[data-edittest]');
-    if (edit) return openTestEditor(Number(edit.dataset.edittest));
-    if (t.closest('[data-newtest]')) return openTestEditor(null);
-    if (t.closest('[data-subadd]')) return subs.push({ name: `Subtask ${subs.length + 1}`, tests: '', points: 0, note: '' }), markSubDirty(), drawTab();
+    if (edit && custom) return openTestEditor(Number(edit.dataset.edittest));
+    if (t.closest('[data-newtest]') && custom) return openTestEditor(null);
+    if (t.closest('[data-subadd]') && custom) return subs.push({ name: `Subtask ${subs.length + 1}`, tests: '', points: 0, note: '' }), markSubDirty(), drawTab();
     const subDel = t.closest('[data-subdel]');
-    if (subDel) return subs.splice(Number(subDel.dataset.subdel), 1), markSubDirty(), drawTab();
-    if (t.closest('[data-subeach]')) {
+    if (subDel && custom) return subs.splice(Number(subDel.dataset.subdel), 1), markSubDirty(), drawTab();
+    if (t.closest('[data-subeach]') && custom) {
       const n = p.testCount || tests.length;
       const base = Math.floor((100 / n) * 100) / 100;
       subs = Array.from({ length: n }, (_, k) => ({ name: `Test ${k + 1}`, tests: `${k + 1}`, points: k === n - 1 ? Math.round((100 - base * (n - 1)) * 100) / 100 : base, note: '' }));
       return markSubDirty(), drawTab();
     }
-    if (t.closest('[data-subsave]') || t.closest('[data-subreset]')) {
+    if ((t.closest('[data-subsave]') || t.closest('[data-subreset]')) && custom) {
       const reset = Boolean(t.closest('[data-subreset]'));
       try {
         p = await api(`/api/admin/problems/${encodeURIComponent(p.id)}/subtasks`, { method: 'PUT', body: reset ? { reset: true } : { subtasks: subs } });
@@ -507,7 +560,7 @@ export async function renderEditor(ctx, id) {
       drawFoot();
       return drawTab();
     }
-    if (t.closest('[data-del]')) {
+    if (t.closest('[data-del]') && edState.canEdit) {
       const ok = await confirmDialog({
         title: `Xóa ${p.id}?`,
         body: 'Bài được chuyển vào thùng rác và gỡ khỏi mọi khối; sinh viên không thấy nữa. Bài nộp cũ vẫn giữ. Có thể khôi phục từ thùng rác.',
@@ -517,27 +570,27 @@ export async function renderEditor(ctx, id) {
       if (ok) await act(`/api/admin/problems/${encodeURIComponent(p.id)}`, 'DELETE', `Đã chuyển ${p.id} vào thùng rác`);
       return;
     }
-    if (t.closest('[data-restore]')) return act(`/api/admin/problems/${encodeURIComponent(p.id)}/restore`, 'POST', `Đã khôi phục ${p.id} (Nháp)`);
-    if (t.closest('[data-revert]')) {
+    if (t.closest('[data-restore]') && edState.canEdit) return act(`/api/admin/problems/${encodeURIComponent(p.id)}/restore`, 'POST', `Đã khôi phục ${p.id} (Nháp)`);
+    if (t.closest('[data-revert]') && ctx.me?.role === 'admin') {
       const ok = await confirmDialog({ title: 'Khôi phục bản gốc?', body: 'Mọi chỉnh sửa đề và test trên web của bài này sẽ bị bỏ, dùng lại bản trong repo.', cta: 'Khôi phục bản gốc', danger: true });
       if (ok) await act(`/api/admin/problems/${encodeURIComponent(p.id)}/revert`, 'POST', 'Đã dùng lại bản gốc trong repo');
       return;
     }
-    if (t.closest('[data-purge]')) {
+    if (t.closest('[data-purge]') && edState.canEdit) {
       const ok = await confirmDialog({ title: `Xóa vĩnh viễn ${p.id}?`, body: 'Đề, test và lời giải mẫu bị xóa hẳn, không khôi phục được. Bài nộp cũ vẫn còn trong lịch sử.', cta: 'Xóa vĩnh viễn', danger: true });
       if (!ok) return;
       try {
         await api(`/api/admin/problems/${encodeURIComponent(p.id)}?permanent=1`, { method: 'DELETE' });
         toast(`Đã xóa vĩnh viễn ${p.id}`);
-        go('#/probs');
+        go(edState.backHash);
       } catch (err) {
         toast(err.message);
       }
       return;
     }
     const saveBtn = t.closest('[data-save]');
-    if (saveBtn) return save(saveBtn.dataset.save);
-    if (t.closest('[data-check]')) {
+    if (saveBtn && custom) return save(saveBtn.dataset.save);
+    if (t.closest('[data-check]') && custom) {
       if (st.testsDirty && custom) await saveTests();
       st.check = { running: true };
       drawTab();
