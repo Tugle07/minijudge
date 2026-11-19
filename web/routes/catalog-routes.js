@@ -2,7 +2,11 @@ import { Router } from 'express';
 
 /* Trang chủ (các khối), danh sách bài trong khối, nội dung một bài. Sinh viên chỉ thấy khối
  * đang mở/đã đóng và bài đã xuất bản. Tất cả cần đăng nhập. */
-export function catalogRoutes({ db, catalog, stats, auth, settings }) {
+export function catalogRoutes({ db, catalog, stats, auth, settings, contests }) {
+  /* Bài đang bị khóa bởi cuộc thi đang diễn ra: ẩn khỏi phần luyện tập (chỉ vào được qua phòng thi).
+   * Admin vẫn xem được để quản lý. */
+  const lockedIdsFor = (user) =>
+    contests && user?.role !== 'admin' ? contests.lockedProblemIds() : new Set();
   const r = Router();
   r.use(auth.requireUser);
 
@@ -225,7 +229,10 @@ export function catalogRoutes({ db, catalog, stats, auth, settings }) {
       }
     }
 
-    const accessibleProblems = catalog.problems.filter((p) => catalog.canAccessProblem(p, req.user, coursesMeta));
+    const locked = lockedIdsFor(req.user);
+    const accessibleProblems = catalog.problems.filter(
+      (p) => catalog.canAccessProblem(p, req.user, coursesMeta) && !locked.has(p.id),
+    );
 
     const list = accessibleProblems.map((p) => {
       const parentSets = catalog.sets.filter((s) => s.problems.includes(p.id) && catalog.canAccessSet(s, req.user, coursesMeta));
@@ -281,6 +288,9 @@ export function catalogRoutes({ db, catalog, stats, auth, settings }) {
   r.get('/problems/:id', (req, res) => {
     const p = catalog.problemMap.get(req.params.id);
     const coursesMeta = getCoursesMeta();
+    if (p && lockedIdsFor(req.user).has(p.id)) {
+      return res.status(404).json({ error: 'Không tìm thấy đề' });
+    }
     if (!p || !catalog.canAccessProblem(p, req.user, coursesMeta)) {
       if (p && p.visibility === 'restricted') {
         return res.status(403).json({ error: 'Bài tập này chỉ dành cho tài khoản được chỉ định', code: 'restricted' });

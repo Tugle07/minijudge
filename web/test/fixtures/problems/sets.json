@@ -16,7 +16,8 @@
     "hue": 195,
     "problems": [
       "P01"
-    ]
+    ],
+    "ownerUsername": "admin"
   },
   {
     "id": "ch07",
@@ -35,7 +36,8 @@
     "hue": 140,
     "problems": [
       "P02"
-    ]
+    ],
+    "ownerUsername": "admin"
   },
   {
     "id": "ch08",
@@ -56,6 +58,7 @@
     "problems": [
       "P13",
       "P03"
-    ]
+    ],
+    "ownerUsername": "admin"
   }
 ]

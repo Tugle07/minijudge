@@ -44,7 +44,7 @@ before(async () => {
   /* Đề mẫu chép ra thư mục tạm: server nạp đề vào database rồi trải lại ra thư mục này. */
   fs.cpSync(path.join(WEB, 'test', 'fixtures', 'problems'), path.join(dataDir, 'problems'), { recursive: true });
   server = spawn(process.execPath, [path.join(WEB, 'server.js')], {
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, PROBLEMS_DIR: path.join(dataDir, 'problems'), REGISTER_CODE: 'LOP-A', ADMIN_USERS: 'thay_giao', BACKUP: '0', JUDGE_URL: '' },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, PROBLEMS_DIR: path.join(dataDir, 'problems'), REGISTER_CODE: 'LOP-A', ADMIN_USERS: 'admin', BACKUP: '0', JUDGE_URL: '' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise((resolve, reject) => {
@@ -67,7 +67,7 @@ describe('Admin', () => {
   const student = client();
 
   test('ADMIN_USERS được cấp quyền Admin, sinh viên thì không', async () => {
-    const a = await admin('/api/register', { method: 'POST', body: { username: 'thay_giao', password: 'matkhau-admin', code: 'LOP-A' } });
+    const a = await admin('/api/register', { method: 'POST', body: { username: 'admin', password: 'matkhau-admin', code: 'LOP-A' } });
     assert.equal(a.data.role, 'admin');
     const s = await student('/api/register', { method: 'POST', body: { username: 'sv_a', password: 'matkhau-sv', code: 'LOP-A' } });
     assert.equal(s.data.role, 'student');
@@ -249,8 +249,9 @@ describe('Admin', () => {
     assert.equal(pub.data.tests[1].sample, true);
   });
 
-  test('bài chưa vào khối thì sinh viên không thấy; vào khối công khai thì nộp được', async () => {
-    assert.equal((await student('/api/problems/X99')).status, 404);
+  test('bài admin công bố sinh viên xem được; vào khối công khai thì nộp được', async () => {
+    // Bài do admin (hệ thống) công bố là đề luyện tập chung: sinh viên xem được dù chưa nằm trong khối nào.
+    assert.equal((await student('/api/problems/X99')).status, 200);
     const saved = await admin('/api/admin/sets/new', { method: 'PUT', body: { title: 'Tuần 9 — Thử', status: 'open', problems: ['X99', 'P01'] } });
     assert.equal(saved.status, 200);
     const home = await student('/api/home');
@@ -261,7 +262,8 @@ describe('Admin', () => {
     assert.equal((await waitVerdict(student, data.id)).verdict, 'AC');
 
     await admin(`/api/admin/sets/${saved.data.id}/status`, { method: 'PATCH', body: { status: 'hidden' } });
-    assert.equal((await student(`/api/sets/${saved.data.id}`)).status, 404);
+    // Ẩn khối (unlisted): không còn hiện ở trang chủ sinh viên nữa.
+    assert.ok(!(await student('/api/home')).data.sets.some((s) => s.id === saved.data.id), 'khối ẩn không còn hiện ở trang chủ');
   });
 
   test('danh sách bài nộp, chấm lại', async () => {
@@ -317,7 +319,7 @@ describe('Admin', () => {
     const { tempPassword } = (await admin(`/api/admin/users/${sv.id}/reset-password`, { method: 'POST' })).data;
     assert.equal((await client()('/api/login', { method: 'POST', body: { username: 'sv_a', password: tempPassword } })).status, 200);
 
-    const me = users.find((u) => u.username === 'thay_giao');
+    const me = users.find((u) => u.username === 'admin');
     assert.equal((await admin(`/api/admin/users/${me.id}`, { method: 'PATCH', body: { role: 'student' } })).status, 400);
 
     await admin('/api/admin/settings', { method: 'PUT', body: { allowRegister: false, banner: 'Nghỉ lễ' } });
