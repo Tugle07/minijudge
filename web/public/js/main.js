@@ -33,12 +33,12 @@ const ROUTES = {
   class: { view: classView, nav: 'classes', title: 'Lớp học' },
   classes: { view: profileView, nav: 'classes', title: 'Lớp học của tôi' },
 };
+// Thanh nav trên cùng chỉ còn 3 khu nội dung. "Lớp học" và "Hồ sơ" vào qua menu avatar
+// (cùng mở profileView), nên bỏ khỏi nav cho gọn.
 const NAV = [
   ['home', 'Khóa học'],
-  ['classes', 'Lớp học'],
   ['problems', 'Bài tập'],
   ['contests', 'Cuộc thi'],
-  ['profile', 'Hồ sơ'],
 ];
 
 /* Thanh điều hướng dưới đáy cho điện thoại: đồng bộ 5 mục điều hướng chính. */
