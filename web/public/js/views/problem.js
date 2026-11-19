@@ -4,7 +4,7 @@ import { mountEditor } from '../editor.js?v=32';
 
 import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=31';
 import { highlightCode } from '../highlight.js';
-import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js';
+import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=320';
 
 export function assistToggleMeta(lang) {
   if (lang === 'py' || lang === 'pypy3') {
@@ -60,6 +60,14 @@ const LANG_LABELS = {
   py: 'Python (Python 3)',
   pypy3: 'Python (PyPy 3)',
 };
+// Nhãn ngắn cho ô chọn ngôn ngữ trên thanh công cụ (đỡ tốn diện tích).
+const LANG_SHORT = {
+  c: 'C11',
+  cpp14: 'C++14',
+  cpp: 'C++17',
+  py: 'Python 3',
+  pypy3: 'PyPy 3',
+};
 const SPINNER_SM = '<span class="spin-sm" aria-hidden="true"></span>';
 const POLL_MS = 800;
 const readDraft = (id, lang = 'c') => draftGet(`code-${id}-${lang}`) ?? (lang === 'c' ? draftGet(`code-${id}`) : null);
@@ -82,7 +90,15 @@ const MY_LABEL = { ac: ['Bạn đã AC bài này', 'var(--ac)'], tried: ['Bạn 
 /* Dải A, B, C… trên đầu trang bài tập — thanh điều hướng nhanh như trong phòng thi.
  * Màu viền: xanh nếu đã AC, cam nếu đã thử chưa AC. Phím tắt Alt + A/B/C… nhảy sang bài tương ứng. */
 function letter(i) {
-  return i < 26 ? String.fromCharCode(65 + i) : `${i + 1}`;
+  // A..Z rồi AA, AB, AC… (kiểu cột Excel) cho khối/đề thi quá 26 bài, vẫn giữ chất ICPC.
+  let s = '';
+  let n = i + 1;
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
 }
 function setNavHtml(p, set) {
   if (!set) return { top: '', strip: '' };
@@ -138,7 +154,6 @@ function statementHtml(p, set) {
     <dl class="prob-facts">
       ${fact('Thời gian', `<span class="num">${p.timeMs} ms</span>`)}${fact('Bộ nhớ', `<span class="num">${p.memoryMb} MB</span>`)}${fact('Số test', `<span class="num">${p.tests}</span>`)}
       ${fact('Độ khó', diffMeter(p.difficulty))}
-      ${me ? fact('Lớp đã AC', `<span class="num">${me.solved}</span> bạn · <span class="num">${me.acRate}%</span>`) : ''}
     </dl>
     <article class="statement">${renderMarkdown(p.statement)}</article>
     ${samples ? `<div class="samples"><h3 class="section-title">Ví dụ</h3>${samples}</div>` : ''}
@@ -213,15 +228,15 @@ export async function render(ctx) {
         <header class="toolbar">
           ${allowedLangs.length > 1
             ? `<select class="lang-select" data-lang aria-label="Ngôn ngữ lập trình" style="background:var(--bg3);color:var(--fg);border:1px solid var(--line);border-radius:var(--r-sm);font-weight:600;font-size:13px;padding:4px 8px;cursor:pointer;">
-                ${allowedLangs.map((l) => `<option value="${l}" ${state.lang === l ? 'selected' : ''}>${LANG_LABELS[l] || l}${p.defaultLang === l ? ' ★ Khuyên dùng' : ''}</option>`).join('')}
+                ${allowedLangs.map((l) => `<option value="${l}" ${state.lang === l ? 'selected' : ''}>${LANG_SHORT[l] || l}${p.defaultLang === l ? ' ★' : ''}</option>`).join('')}
               </select>`
             : `<span class="lang-chip">${LANG_CHIPS[state.lang] || 'C11 · gcc -O2'}</span>`
           }
           <div class="zoom" role="group" aria-label="Cỡ chữ"><button data-zoom="-1" title="Chữ nhỏ hơn"><span class="tb-label">A</span>−</button><button data-zoom="1" title="Chữ lớn hơn"><span class="tb-label">A</span>+</button></div>
-          <button class="file-btn tb-collapse" data-reset title="Xóa code, quay về khung mẫu">Khung mẫu</button>
-          <label class="file-btn" title="Tải file từ máy lên"><svg class="tb-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span class="tb-label" data-upload-text>Tải file .${FILE_EXTS[state.lang] || 'c'}</span><input type="file" accept="${FILE_ACCEPTS[state.lang] || '.c,text/x-c,text/plain'}" data-file /></label>
-          <button type="button" class="file-btn" data-download-code title="Tải mã nguồn hiện tại về máy (.${FILE_EXTS[state.lang] || 'c'})"><svg class="tb-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="tb-label">Tải code về</span></button>
-          <span class="faint wide-only" style="font-size:12.5px" data-saved>Nháp tự lưu trên máy này</span>
+          <button class="file-btn icon-always" data-reset title="Xóa code, quay về khung mẫu"><svg class="tb-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span class="tb-label">Khung mẫu</span></button>
+          <label class="file-btn icon-always" title="Tải file từ máy lên"><svg class="tb-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span class="tb-label" data-upload-text>Tải file .${FILE_EXTS[state.lang] || 'c'}</span><input type="file" accept="${FILE_ACCEPTS[state.lang] || '.c,text/x-c,text/plain'}" data-file /></label>
+          <button type="button" class="file-btn icon-always" data-download-code title="Tải mã nguồn hiện tại về máy (.${FILE_EXTS[state.lang] || 'c'})"><svg class="tb-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="tb-label">Tải code về</span></button>
+          <span class="faint wide-only" style="font-size:12.5px" data-saved></span>
           <div class="spacer"></div>
           <button class="btn-submit wide-only" data-submit title="Ctrl + Enter">Nộp bài</button>
         </header>
@@ -233,7 +248,6 @@ export async function render(ctx) {
             <span class="diag-pill err" data-diag-err title="Số lỗi cú pháp"><span class="diag-i" aria-hidden="true">⊘</span><b data-diag-err-n>0</b></span>
             <span class="diag-pill warn" data-diag-warn title="Số cảnh báo"><span class="diag-i" aria-hidden="true">△</span><b data-diag-warn-n>0</b></span>
           </span>
-          <span class="keys wide-only" style="margin-left:auto;font-size:12px;color:var(--fg3)"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> nộp · <kbd>Ctrl</kbd>+<kbd>'</kbd> chạy</span>
         </div>
         <div class="editor-sep" data-editor-sep role="separator" aria-orientation="horizontal" aria-label="Kéo xuống để mở rộng khung code" tabindex="0"></div>
         <div class="exam-io">
@@ -281,7 +295,7 @@ export async function render(ctx) {
       if (el) el.textContent = 'Đã lưu nháp';
       clearTimeout(savedTimer);
       savedTimer = setTimeout(() => {
-        if (el) el.textContent = 'Nháp tự lưu trên máy này';
+        if (el) el.textContent = '';
       }, 1500);
     },
     onSubmit: () => submit(),
@@ -838,9 +852,11 @@ export async function render(ctx) {
     }
   };
   document.addEventListener('keydown', onKey);
+  document.body.classList.add('exam-mode'); // trang làm bài: navbar chỉ hiện avatar, ẩn họ tên cho gọn
 
   return () => {
     state.alive = false;
+    document.body.classList.remove('exam-mode');
     clearTimeout(state.timer);
     clearTimeout(savedTimer);
     if (examTimerInterval) {

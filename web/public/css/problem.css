@@ -200,6 +200,12 @@ button.err-line:hover { border-color: var(--accent); color: var(--accent-text); 
 .zoom button + button { border-left: 1px solid var(--line2); }
 .zoom button:hover { background: var(--bg3); color: var(--fg); }
 .toolbar .tb-icon { display: none; flex: none; vertical-align: middle; }
+/* 3 nút Khung mẫu / Tải lên / Tải code về: luôn hiện dạng icon (⟳ ↑ ↓) để đỡ tốn diện tích. */
+.toolbar .file-btn.icon-always .tb-label { display: none; }
+.toolbar .file-btn.icon-always .tb-icon { display: inline-block; }
+.toolbar .file-btn.icon-always { padding: 0 9px; }
+/* Trang làm bài: navbar chỉ hiện avatar, ẩn họ tên cho gọn chỗ. */
+body.exam-mode .nav-username { display: none; }
 @container (max-width: 540px) {
   .toolbar .tb-collapse { display: none; }
   .toolbar .tb-label { display: none; }
@@ -284,7 +290,8 @@ button.err-line:hover { border-color: var(--accent); color: var(--accent-text); 
 .diff-line { display: block; padding: 0 10px; white-space: pre; }
 .diff-line i { display: inline-block; width: 2.2em; color: var(--fg3); font-style: normal; user-select: none; }
 .diff-line.bad { background: color-mix(in oklch, var(--wa) 18%, transparent); }
-@media (max-width: 560px) { .diff-grid { grid-template-columns: 1fr; } .diff-col + .diff-col { border-left: 0; border-top: 1px solid var(--line); } }
+/* Khung so sánh INPUT/ĐÁP ÁN/OUTPUT: chỉ xếp dọc khi pane phải thật hẹp, theo độ rộng pane. */
+@container (max-width: 480px) { .diff-grid { grid-template-columns: 1fr; } .diff-col + .diff-col { border-left: 0; border-top: 1px solid var(--line); } }
 .warn-box { margin: 0 16px 14px; border: 1px solid color-mix(in oklch, var(--tle) 35%, transparent); border-radius: var(--r-md); overflow: hidden; }
 .warn-box summary { padding: 8px 12px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--tle); background: color-mix(in oklch, var(--tle) 8%, transparent); }
 .warn-box summary .faint { font-weight: 400; }
@@ -365,7 +372,8 @@ body.resizing-v .pane-right { pointer-events: none; }
 .io-output .celog-wrap { padding: 0; }
 .io-output pre { margin: 6px 0 0; max-height: none; }
 
-@media (max-width: 1199px) { .exam-io { grid-template-columns: 1fr; } }
+/* inp.txt | out.txt: chỉ xếp dọc khi PANE phải hẹp (không phải khi viewport hẹp), nhờ vậy pane rộng vẫn dùng hết bề ngang. */
+@container (max-width: 560px) { .exam-io { grid-template-columns: 1fr; } }
 @media (max-width: 819px) { .exam-sep { display: none; } }
 
 /* Dải A, B, C… trên đầu trang bài luyện tập — cùng kiểu với phòng thi (exam-rail). */

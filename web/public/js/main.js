@@ -6,7 +6,7 @@ import * as contestView from './views/contest.js?v=37';
 import * as contestsView from './views/contests.js?v=39';
 import * as homeView from './views/home.js?v=313';
 import * as problemsView from './views/problems.js?v=312';
-import * as problemView from './views/problem.js?v=301';
+import * as problemView from './views/problem.js?v=320';
 import * as profileView from './views/profile.js?v=311';
 import * as courseView from './views/course.js?v=310';
 import * as setView from './views/set.js?v=300';
@@ -164,7 +164,7 @@ function renderTopbar(active) {
         ${themeButton()}
         <button class="avatar-btn" aria-haspopup="menu" aria-expanded="false" data-act="menu" title="${esc(cleanFullName)} (@${esc(name)})">
           ${renderAvatar(name, app.user?.avatar, 26, cleanFullName)}
-          <span class="wide-only">${esc(cleanFullName)}</span>
+          <span class="wide-only nav-username">${esc(cleanFullName)}</span>
         </button>
         <div class="menu" role="menu" hidden>
           <div style="padding:10px 12px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px;margin-bottom:4px;">
