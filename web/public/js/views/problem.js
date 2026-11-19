@@ -255,7 +255,7 @@ export async function render(ctx) {
             <div class="io-head">
               <b>inp.txt</b>
               <span class="io-tools" data-fill-tools>
-                ${p.samples.map((_, i) => `<button class="chip" data-fill="${i}">Dùng ví dụ ${i + 1}</button>`).join('')}
+                ${p.samples.map((_, i) => `<button class="chip" data-fill="${i}" title="Dùng ví dụ ${i + 1} làm input">Ex.${i + 1}</button>`).join('')}
                 <button class="chip" data-clear-input title="Xoá input">Xoá</button>
               </span>
             </div>
