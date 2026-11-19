@@ -4,7 +4,7 @@ import { mountEditor } from '../editor.js?v=32';
 
 import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=31';
 import { highlightCode } from '../highlight.js';
-import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=321';
+import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=322';
 
 export function assistToggleMeta(lang) {
   if (lang === 'py' || lang === 'pypy3') {
@@ -271,13 +271,11 @@ export async function render(ctx) {
         </div>
         <div class="result-tabs" role="tablist" style="margin-top:12px">
           <button class="on" role="tab" data-rtab="submit">Kết quả chấm</button>
-          ${p.samples.length > 1 ? '<button role="tab" data-rtab="samples">Chạy tất cả ví dụ</button>' : ''}
           <button role="tab" data-rtab="history">Bài nộp của tôi (<span data-hcount>0</span>)</button>
         </div>
         <div data-tab-content="submit" class="exam-latest" style="margin-top:4px">
           <div class="result" data-result></div>
         </div>
-        ${p.samples.length > 1 ? '<div data-tab-content="samples" class="exam-latest" style="margin-top:4px" hidden><div class="result" data-samples></div></div>' : ''}
         <div data-panel="history" class="history exam-latest" style="margin-top:4px" hidden></div>
       </section>
     </div>

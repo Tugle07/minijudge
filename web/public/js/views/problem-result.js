@@ -89,7 +89,7 @@ export function runResultHtml(run) {
           : `<b class="vbadge" style="--v:${color}">${esc(run.verdict)}</b><span style="color:${color};font-size:14px;font-weight:600">${esc(verdictLabel(run.verdict))}</span>`}
         <span class="mono faint" style="font-size:13px">${run.time_ms} ms · ${run.memory_kb} KB${ok ? '' : ` · exit ${run.exit_code}`}</span>
       </span>
-      <pre class="celog" tabindex="0">${esc(run.output) || '<span class="faint">(chương trình không in gì)</span>'}${run.truncated ? '\n<span class="faint">… (đã cắt bớt, chỉ hiện 4KB đầu)</span>' : ''}</pre>
+      <pre class="celog" tabindex="0">${esc(run.output)}${run.truncated ? '\n<span class="faint">… (đã cắt bớt, chỉ hiện 4KB đầu)</span>' : ''}</pre>
     </div>${warningsHtml(run.compile_log)}`;
 }
 
