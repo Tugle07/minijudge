@@ -4,7 +4,7 @@ import { mountEditor } from '../editor.js?v=32';
 
 import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=31';
 import { highlightCode } from '../highlight.js';
-import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=320';
+import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=321';
 
 export function assistToggleMeta(lang) {
   if (lang === 'py' || lang === 'pypy3') {
@@ -259,12 +259,12 @@ export async function render(ctx) {
                 <button class="chip" data-clear-input title="Xoá input">Xoá</button>
               </span>
             </div>
-            <textarea data-run-input spellcheck="false" placeholder="Nhập dữ liệu rồi bấm Chạy thử"></textarea>
+            <textarea data-run-input spellcheck="false" placeholder="Nhập dữ liệu rồi bấm Chạy"></textarea>
           </div>
           <div class="io-col">
             <div class="io-head">
               <b>out.txt</b>
-              <button class="btn-dark io-run" data-run-go title="Ctrl + '">Chạy thử</button>
+              <button class="btn-dark io-run" data-run-go title="Ctrl + '">Chạy</button>
             </div>
             <div class="io-output" data-run-result></div>
           </div>

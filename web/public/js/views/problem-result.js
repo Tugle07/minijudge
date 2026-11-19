@@ -75,7 +75,7 @@ function warningsHtml(log) {
 
 /* Khung chạy thử: kết quả của một lần chạy với input tự nhập. */
 export function runResultHtml(run) {
-  if (!run) return '<div class="result-empty">Nhập input rồi nhấn <b>Chạy</b>. Chạy thử không tính vào bài nộp.</div>';
+  if (!run) return '<div class="result-empty">Nhập input rồi nhấn <b>Chạy</b>.</div>';
   if (run.loading) return `<div class="judging"><div class="judging-line">${SPINNER}<span>Đang biên dịch và chạy…</span></div>${SHIMMER}</div>`;
   if (run.error) return `<div class="result-empty" style="color:var(--wa)">${esc(run.error)}</div>`;
   if (run.verdict === 'CE') return compileErrorsHtml(run.compile_log);
@@ -89,8 +89,6 @@ export function runResultHtml(run) {
           : `<b class="vbadge" style="--v:${color}">${esc(run.verdict)}</b><span style="color:${color};font-size:14px;font-weight:600">${esc(verdictLabel(run.verdict))}</span>`}
         <span class="mono faint" style="font-size:13px">${run.time_ms} ms · ${run.memory_kb} KB${ok ? '' : ` · exit ${run.exit_code}`}</span>
       </span>
-      ${ok ? '<span class="run-hint">Đây chỉ là kết quả chạy — <b>chưa chấm</b>. Tự đối chiếu với OUTPUT mẫu ở đề để biết đúng/sai; bấm <b>Nộp bài</b> để chấm thật.</span>' : ''}
-      ${ok && !run.output ? '<span class="run-hint">Chương trình chạy xong nhưng không in gì. Kiểm tra lại input đã đủ theo đề chưa (ví dụ có số test t thì phải có đủ t dòng dữ liệu phía sau).</span>' : ''}
       <pre class="celog" tabindex="0">${esc(run.output) || '<span class="faint">(chương trình không in gì)</span>'}${run.truncated ? '\n<span class="faint">… (đã cắt bớt, chỉ hiện 4KB đầu)</span>' : ''}</pre>
     </div>${warningsHtml(run.compile_log)}`;
 }
