@@ -1,0 +1,19 @@
+[Unit]
+Description=MiniJudge Homelab Watchdog & Auto-Recovery
+After=docker.service network.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/acc5kk/minijudge
+ExecStart=/usr/bin/python3 -u /home/acc5kk/minijudge/scripts/watchdog.py
+Restart=always
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/acc5kk/minijudge/.env.watchdog
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
