@@ -146,7 +146,8 @@ export function submissionRoutes({ db, catalog, stats, auth, queue, judge, setti
     const id = Number(lastInsertRowid);
     stats.recordProblemView?.(req.user.id, problemId);
     queue.push(id);
-    res.status(201).json({ id });
+    const qStat = queue.getQueueStatus ? queue.getQueueStatus(id) : null;
+    res.status(201).json({ id, ...(qStat ? { queuePosition: qStat.position, queueTotal: qStat.total } : {}) });
   });
 
   /* Chỉ trả bài nộp của chính mình; ?problem=P02 để lọc theo bài. */
@@ -167,10 +168,12 @@ export function submissionRoutes({ db, catalog, stats, auth, queue, judge, setti
       .prepare('SELECT * FROM submissions WHERE id = ? AND user_id = ? AND contest_id IS NULL')
       .get(Number(req.params.id), req.user.id);
     if (!row) return res.status(404).json({ error: 'Không tìm thấy bài nộp' });
+    const qStat = row.verdict === 'PENDING' && queue.getQueueStatus ? queue.getQueueStatus(row.id) : null;
     res.json({
       id: row.id,
       problemId: row.problem_id,
       verdict: row.verdict,
+      ...(qStat ? { queuePosition: qStat.position, queueTotal: qStat.total } : {}),
       lang: row.lang || 'c',
       timeMs: row.time_ms,
       memoryKb: row.memory_kb,

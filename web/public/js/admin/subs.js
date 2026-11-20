@@ -1,7 +1,7 @@
-import { api } from '../api.js';
-import { highlightCode } from '../highlight.js';
-import { badge, esc, renderAvatar, toast, verdictLabel, verdictVar } from '../ui.js';
-import { confirmDialog, fmtDateTime, openDrawer } from './kit.js';
+import { api } from '../api.js?v=548eb69b';
+import { highlightCode } from '../highlight.js?v=d1a94a9c';
+import { badge, esc, renderAvatar, toast, verdictLabel, verdictVar } from '../ui.js?v=b772bd8a';
+import { confirmDialog, fmtDateTime, openDrawer } from './kit.js?v=5474b8e9';
 
 const VERDICTS = ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'PENDING'];
 const HEADS = [

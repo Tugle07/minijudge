@@ -1,6 +1,6 @@
-import { api } from '../api.js';
-import { highlightCode } from '../highlight.js';
-import { badge, esc, fmtWhen, langBadge, langName, renderAvatar, statLine, toast, verdictLabel, verdictVar } from '../ui.js';
+import { api } from '../api.js?v=548eb69b';
+import { highlightCode } from '../highlight.js?v=d1a94a9c';
+import { badge, esc, fmtWhen, langBadge, langName, renderAvatar, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=b772bd8a';
 
 const DAY = 86_400_000;
 const VERDICTS = ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE'];

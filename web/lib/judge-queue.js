@@ -35,6 +35,7 @@ export async function createJudgeClient({ judgeUrl, judgeBin, problemsDir, custo
 export function createJudgeQueue({ db, client, concurrency = 1, originOf = () => 'repo', onJudged = () => {} }) {
   const queue = [];
   let running = 0;
+  const currentRunning = new Set();
 
   const getSubmission = db.prepare('SELECT id, problem_id, source, contest_id, COALESCE(lang, \'c\') AS lang FROM submissions WHERE id = ?');
   const saveResult = db.prepare(`
@@ -46,6 +47,7 @@ export function createJudgeQueue({ db, client, concurrency = 1, originOf = () =>
     if (running >= concurrency || queue.length === 0) return;
     running += 1;
     const id = queue.shift();
+    currentRunning.add(id);
     try {
       const sub = getSubmission.get(id);
       if (sub) {
@@ -66,6 +68,7 @@ export function createJudgeQueue({ db, client, concurrency = 1, originOf = () =>
       console.error(`Judge #${id} failed:`, e);
       saveResult.run('IE', 0, 0, 0, 0, '[]', String(e), null, id);
     } finally {
+      currentRunning.delete(id);
       try {
         onJudged(id);
       } catch (e) {
@@ -83,6 +86,18 @@ export function createJudgeQueue({ db, client, concurrency = 1, originOf = () =>
     },
     get pending() {
       return queue.length + running;
+    },
+    getQueueStatus(id) {
+      const sid = Number(id);
+      if (currentRunning.has(sid)) {
+        return { position: 0, total: queue.length + currentRunning.size, running: true };
+      }
+      const idx = queue.indexOf(sid);
+      if (idx !== -1) {
+        return { position: idx + 1, total: queue.length + currentRunning.size, running: false };
+      }
+      const older = db.prepare("SELECT COUNT(*) AS n FROM submissions WHERE verdict = 'PENDING' AND id < ?").get(sid)?.n || 0;
+      return { position: older + 1, total: Math.max(queue.length + currentRunning.size, older + 1), running: false };
     },
   };
 }

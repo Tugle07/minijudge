@@ -1,5 +1,5 @@
-import { api } from '../api.js';
-import { esc, toast } from '../ui.js';
+import { api } from '../api.js?v=548eb69b';
+import { esc, toast } from '../ui.js?v=b772bd8a';
 
 const PALETTE = [
   '#d97706', '#2563eb', '#7c3aed', '#db2777', '#059669',

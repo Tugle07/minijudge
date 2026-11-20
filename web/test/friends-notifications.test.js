@@ -951,10 +951,10 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
     assert.match(probsetCss, /@media\s*\(max-width:\s*640px\)[\s\S]*td:nth-child\(6\)\s*\{[^}]*grid-area:\s*ac/);
     assert.match(probsetCss, /@media\s*\(max-width:\s*640px\)[\s\S]*td:nth-child\(7\)\s*\{[^}]*grid-area:\s*act/);
 
-    assert.ok(mainJs.includes('./views/problems.js?v=312'));
-    assert.ok(mainJs.includes('./views/profile.js?v=311'));
-    assert.ok(indexHtml.includes('css/pages.css?v=319'));
-    assert.ok(indexHtml.includes('js/main.js?v=317'));
+    assert.match(mainJs, /\.\/views\/problems\.js\?v=\w+/);
+    assert.match(mainJs, /\.\/views\/profile\.js\?v=\w+/);
+    assert.match(indexHtml, /css\/pages\.css\?v=\w+/);
+    assert.match(indexHtml, /js\/main\.js\?v=\w+/);
   });
 });
 

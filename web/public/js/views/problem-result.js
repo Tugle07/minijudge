@@ -1,5 +1,5 @@
-import { explainHtml, parseGccLog } from '../gcc-explain.js';
-import { esc, SHIMMER, SPINNER, verdictAbbr, verdictLabel, verdictVar } from '../ui.js';
+import { explainHtml, parseGccLog } from '../gcc-explain.js?v=8f6c1555';
+import { esc, SHIMMER, SPINNER, verdictAbbr, verdictLabel, verdictVar } from '../ui.js?v=b772bd8a';
 
 /* Lỗi biên dịch dạng danh sách: bấm "Dòng N" để nhảy tới dòng đó, kèm giải thích tiếng Việt; log gốc thu gọn bên dưới. */
 export function compileErrorsHtml(log, title = 'Lỗi biên dịch') {
@@ -100,11 +100,24 @@ export function resultHtml(state, totalTests) {
     return `<div class="result-empty">Chưa có kết quả. Nhấn <b>Nộp bài</b> hoặc Ctrl + Enter để chấm.</div>`;
   }
   if (phase === 'judging') {
+    const qPos = sub?.queuePosition;
+    let queueText;
+    if (qPos === 0) {
+      queueText = `Đang biên dịch và chấm ${totalTests} test…`;
+    } else if (qPos === 1) {
+      queueText = `Đang chờ chấm (Vị trí: #1 — Lượt tiếp theo)…`;
+    } else if (qPos > 1) {
+      const total = sub?.queueTotal ? ` / ${sub.queueTotal}` : '';
+      queueText = `Đang chờ trong hàng đợi (Vị trí: #${qPos}${total})…`;
+    } else {
+      queueText = `Đang biên dịch và chấm ${totalTests} test…`;
+    }
+    const isWaiting = qPos != null && qPos > 0;
     const rows = Array.from({ length: totalTests }, (_, i) =>
-      testRow(i + 1, `<span class="vtext" style="--v:var(--fg3)">${i === 0 ? SPINNER : ''}<span>${i === 0 ? 'Đang chạy…' : 'Đang chờ'}</span></span>`, '—', '—'),
+      testRow(i + 1, `<span class="vtext" style="--v:var(--fg3)">${i === 0 ? SPINNER : ''}<span>${i === 0 ? (isWaiting ? 'Đang xếp hàng' : 'Đang chạy…') : 'Đang chờ'}</span></span>`, '—', '—'),
     ).join('');
     return `
-      <div class="judging"><div class="judging-line">${SPINNER}<span>Đang biên dịch và chấm ${totalTests} test…</span></div>${SHIMMER}</div>
+      <div class="judging"><div class="judging-line">${SPINNER}<span>${esc(queueText)}</span></div>${SHIMMER}</div>
       <div class="tests" role="table">${head}${rows}</div>`;
   }
 

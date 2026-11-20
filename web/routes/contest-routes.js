@@ -203,22 +203,27 @@ export function contestRoutes({ db, catalog, contests, auth, queue, settings, su
       .run(req.user.id, cp.problemId, source, lang, Date.now(), c.id);
     const id = Number(lastInsertRowid);
     queue.push(id);
-    res.status(201).json({ id });
+    const qStat = queue.getQueueStatus ? queue.getQueueStatus(id) : null;
+    res.status(201).json({ id, ...(qStat ? { queuePosition: qStat.position, queueTotal: qStat.total } : {}) });
   });
 
-  const subRow = (s, labels) => ({
-    id: s.id,
-    label: labels.get(s.problem_id) ?? '?',
-    verdict: s.verdict,
-    score: s.score,
-    lang: s.lang || 'c',
-    testsPassed: s.tests_passed,
-    testCount: s.test_count,
-    timeMs: s.time_ms,
-    memoryKb: s.memory_kb,
-    subtasks: s.subtasks_json ? JSON.parse(s.subtasks_json) : [],
-    createdAt: s.created_at,
-  });
+  const subRow = (s, labels) => {
+    const qStat = s.verdict === 'PENDING' && queue.getQueueStatus ? queue.getQueueStatus(s.id) : null;
+    return {
+      id: s.id,
+      label: labels.get(s.problem_id) ?? '?',
+      verdict: s.verdict,
+      ...(qStat ? { queuePosition: qStat.position, queueTotal: qStat.total } : {}),
+      score: s.score,
+      lang: s.lang || 'c',
+      testsPassed: s.tests_passed,
+      testCount: s.test_count,
+      timeMs: s.time_ms,
+      memoryKb: s.memory_kb,
+      subtasks: s.subtasks_json ? JSON.parse(s.subtasks_json) : [],
+      createdAt: s.created_at,
+    };
+  };
 
   r.get('/contests/:id/submissions', (req, res) => {
     const c = load(req, res);

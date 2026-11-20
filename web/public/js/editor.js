@@ -1,4 +1,4 @@
-import { explainHtml, parseGccLog } from './gcc-explain.js';
+import { explainHtml, parseGccLog } from './gcc-explain.js?v=8f6c1555';
 
 /* Trình soạn code đa ngôn ngữ (C / C++ / Python) dùng CodeMirror 6 (đóng gói sẵn ở /vendor/codemirror.js).
  * Nếu không tải được thư viện thì dùng textarea đơn giản để vẫn làm bài được. */

@@ -1,6 +1,6 @@
-import { api } from '../api.js';
-import { esc, go, renderMarkdown, SPINNER, toast, verdictLabel, verdictVar } from '../ui.js';
-import { confirmDialog, makeSortable, pill } from './kit.js';
+import { api } from '../api.js?v=548eb69b';
+import { esc, go, renderMarkdown, SPINNER, toast, verdictLabel, verdictVar } from '../ui.js?v=b772bd8a';
+import { confirmDialog, makeSortable, pill } from './kit.js?v=5474b8e9';
 
 const TABS = [
   ['info', 'Thông tin'],

@@ -1,6 +1,6 @@
-import { api } from '../api.js';
-import { esc, toast } from '../ui.js';
-import { confirmDialog } from './kit.js';
+import { api } from '../api.js?v=548eb69b';
+import { esc, toast } from '../ui.js?v=b772bd8a';
+import { confirmDialog } from './kit.js?v=5474b8e9';
 
 const randomCode = () => `K67-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 

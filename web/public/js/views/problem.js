@@ -1,10 +1,10 @@
-import { api } from '../api.js?v=31';
-import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js?v=31';
-import { mountEditor } from '../editor.js?v=32';
+import { api } from '../api.js?v=548eb69b';
+import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js?v=9506c3cf';
+import { mountEditor } from '../editor.js?v=0a718685';
 
-import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=31';
-import { highlightCode } from '../highlight.js';
-import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=322';
+import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=b772bd8a';
+import { highlightCode } from '../highlight.js?v=d1a94a9c';
+import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=cd4e9594';
 
 export function assistToggleMeta(lang) {
   if (lang === 'py' || lang === 'pypy3') {
@@ -604,6 +604,8 @@ export async function render(ctx) {
       const sub = await api(`/api/submissions/${id}`);
       if (!state.alive) return;
       if (sub.verdict === 'PENDING') {
+        state.result = { phase: 'judging', sub };
+        drawResult();
         state.timer = setTimeout(() => poll(id), POLL_MS);
         return;
       }
@@ -625,8 +627,10 @@ export async function render(ctx) {
     drawTabs();
     drawResult();
     try {
-      const { id } = await api('/api/submissions', { method: 'POST', body: { problemId: p.id, source: editor.value, lang: state.lang } });
-      poll(id);
+      const res = await api('/api/submissions', { method: 'POST', body: { problemId: p.id, source: editor.value, lang: state.lang } });
+      state.result = { phase: 'judging', sub: { verdict: 'PENDING', queuePosition: res.queuePosition, queueTotal: res.queueTotal } };
+      drawResult();
+      poll(res.id);
     } catch (err) {
       state.result = { phase: 'idle' };
       drawResult();

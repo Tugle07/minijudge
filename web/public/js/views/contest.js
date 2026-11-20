@@ -1,9 +1,9 @@
-import { api } from '../api.js';
-import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js';
-import { mountEditor } from '../editor.js?v=32';
-import { badge, esc, fmtClock, fmtWhen, fmtWorkTime, langBadge, renderAvatar, renderMarkdown, statLine, toast, verdictLabel } from '../ui.js';
-import { compileErrorsHtml, runResultHtml } from './problem-result.js';
-import { fmtCountdown, fmtDuration, fmtTime } from './contests.js?v=39';
+import { api } from '../api.js?v=548eb69b';
+import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js?v=9506c3cf';
+import { mountEditor } from '../editor.js?v=0a718685';
+import { badge, esc, fmtClock, fmtWhen, fmtWorkTime, langBadge, renderAvatar, renderMarkdown, statLine, toast, verdictLabel } from '../ui.js?v=b772bd8a';
+import { compileErrorsHtml, runResultHtml } from './problem-result.js?v=cd4e9594';
+import { fmtCountdown, fmtDuration, fmtTime } from './contests.js?v=4ab60ec4';
 
 /* Phòng thi. Trình duyệt không khóa được cả máy, nên phòng thi làm 3 việc: bắt buộc toàn màn hình +
  * một tab, ghi lại mọi lần rời bài (chuyển tab, thoát toàn màn hình, dán code từ ngoài) để giám thị xem,
@@ -731,9 +731,12 @@ $('[data-fill-tools]').innerHTML = p.samples.map((_, i) => `<button class="chip"
       const sts = s.subtasks?.length
         ? `<div class="exam-st">${s.subtasks.map((st) => `<span class="${st.got ? 'ok' : 'no'}">${st.got ? '✓' : '✗'} ${esc(st.name)} · đúng ${st.passedTests}/${st.tests} test · <b class="mono">${st.got}/${st.points} điểm</b></span>`).join('')}</div>`
         : '';
+      const pendingText = s.queuePosition != null && s.queuePosition > 0
+        ? (s.queuePosition === 1 ? 'Chờ chấm (#1)' : `Hàng đợi #${s.queuePosition}`)
+        : 'Đang chấm…';
       return `<div class="exam-sub" data-sub="${s.id}">
           <div class="exam-sub-head">${badge(s.verdict)}${langBadge(s.lang)}<span>${esc(verdictLabel(s.verdict))}</span><span class="faint mono" style="font-size:12.5px">${s.verdict === 'PENDING' ? '' : statLine(s)}</span><div class="spacer"></div>
-          <b class="mono">${s.verdict === 'PENDING' ? 'Đang chấm…' : `${Number((s.score ?? 0).toFixed(2))} điểm`}</b></div>
+          <b class="mono">${s.verdict === 'PENDING' ? pendingText : `${Number((s.score ?? 0).toFixed(2))} điểm`}</b></div>
           ${s.verdict !== 'PENDING' && s.verdict !== 'CE' ? `<span class="faint" style="font-size:12.5px">Đúng ${s.testsPassed}/${s.testCount} test</span>` : ''}
           ${sts}
         </div>`;
@@ -777,8 +780,9 @@ $('[data-fill-tools]').innerHTML = p.samples.map((_, i) => `<button class="chip"
       const btn = $('[data-submit]');
       btn.disabled = true;
       try {
-        const { id } = await api(`/api/contests/${cid}/submit`, { method: 'POST', body: { label: state.label, source: editor.value, lang: state.lang } });
-        toast('Đã nộp, đang chấm…');
+        const res = await api(`/api/contests/${cid}/submit`, { method: 'POST', body: { label: state.label, source: editor.value, lang: state.lang } });
+        const id = res.id;
+        toast(res.queuePosition && res.queuePosition > 1 ? `Đã nộp, đang trong hàng đợi (#${res.queuePosition})…` : 'Đã nộp, đang chấm…');
         await loadSubs();
         const poll = async () => {
           if (!state.alive) return;
@@ -788,6 +792,7 @@ $('[data-fill-tools]').innerHTML = p.samples.map((_, i) => `<button class="chip"
             await loadSubs();
             return toast(`Bài ${s.label}: ${Number(s.score.toFixed(2))} điểm`);
           }
+          await loadSubs();
           later(poll, POLL_MS);
         };
         later(poll, POLL_MS);

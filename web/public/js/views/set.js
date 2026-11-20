@@ -1,5 +1,5 @@
-import { api } from '../api.js?v=31';
-import { diffMeter, esc, pillStyle, setStatus } from '../ui.js?v=31';
+import { api } from '../api.js?v=548eb69b';
+import { diffMeter, esc, pillStyle, setStatus } from '../ui.js?v=b772bd8a';
 
 const MY = {
   ac: ['✓', 'ac', 'Đã Accepted'],

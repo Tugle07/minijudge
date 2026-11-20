@@ -57,7 +57,7 @@
   content: '';
   position: absolute;
   inset: -25px;
-  background-image: url('../img/hero-bg-night.jpg?v=300');
+  background-image: url('../img/hero-bg-night.jpg?v=f63e9cc2');
   background-size: cover;
   background-position: center center;
   filter: blur(50px) brightness(0.35);
@@ -67,12 +67,12 @@
 }
 
 [data-theme="light"] .hero-container::before {
-  background-image: url('../img/hero-bg-day.jpg?v=300');
+  background-image: url('../img/hero-bg-day.jpg?v=332dc28b');
   filter: blur(50px) brightness(0.65);
 }
 
 [data-theme="dark"] .hero-container::before {
-  background-image: url('../img/hero-bg-night.jpg?v=300');
+  background-image: url('../img/hero-bg-night.jpg?v=f63e9cc2');
   filter: blur(50px) brightness(0.35);
 }
 
@@ -96,7 +96,7 @@
   height: 100dvh;
   max-width: 100vw;
   max-height: 100dvh;
-  background-image: url('../img/hero-bg-night.jpg?v=300');
+  background-image: url('../img/hero-bg-night.jpg?v=f63e9cc2');
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
@@ -111,11 +111,11 @@
 }
 
 [data-theme="light"] .hero-canvas {
-  background-image: url('../img/hero-bg-day.jpg?v=300');
+  background-image: url('../img/hero-bg-day.jpg?v=332dc28b');
 }
 
 [data-theme="dark"] .hero-canvas {
-  background-image: url('../img/hero-bg-night.jpg?v=300');
+  background-image: url('../img/hero-bg-night.jpg?v=f63e9cc2');
 }
 
 /* HERO STAGE: Tỷ lệ 16:9 đồng bộ hoàn hảo với background-size: cover để căn tọa độ các điểm chạm trên tranh */

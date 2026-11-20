@@ -7,7 +7,7 @@ services:
       dockerfile: docker/web.Dockerfile
     environment:
       JUDGE_URL: http://judge:4000/judge
-      JUDGE_CONCURRENCY: "2"
+      JUDGE_CONCURRENCY: "3"
       COOKIE_SECURE: "1"
       TRUST_CLOUDFLARE: "1"
       REGISTER_CODE: ${REGISTER_CODE:-}
@@ -34,7 +34,7 @@ services:
       dockerfile: docker/judge.Dockerfile
     read_only: true
     environment:
-      WORKER_CONCURRENCY: "2"
+      WORKER_CONCURRENCY: "3"
       CUSTOM_PROBLEMS_DIR: /custom-problems
     volumes:
       # Bài tạo trên trang Admin: judge chỉ được đọc, không thấy database ở minijudge-data.
