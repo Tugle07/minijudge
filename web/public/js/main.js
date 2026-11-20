@@ -4,7 +4,7 @@ import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton
 import * as authView from './views/auth.js?v=4f7c272c';
 import * as contestView from './views/contest.js?v=d945bd54';
 import * as contestsView from './views/contests.js?v=4ab60ec4';
-import * as homeView from './views/home.js?v=ae0e8d6d';
+import * as homeView from './views/home.js?v=ed33d690';
 import * as problemsView from './views/problems.js?v=690de8fb';
 import * as problemView from './views/problem.js?v=5381451b';
 import * as profileView from './views/profile.js?v=2d602498';

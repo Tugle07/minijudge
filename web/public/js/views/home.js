@@ -54,11 +54,15 @@ export function resumeStripHtml(resume = {}) {
       </div>`);
   }
 
+  const subText = last && deadlines.length
+    ? 'Bài làm dở &amp; hạn nộp sắp tới'
+    : (last ? 'Bài tập bạn vừa thực hành gần nhất' : 'Bài tập lớp cần nộp trong 48 giờ tới');
+
   return `
     <section class="home-resume" aria-label="Tiếp tục ngay">
       <div class="home-resume-head">
         <span class="home-resume-eyebrow">⚡ Tiếp tục ngay</span>
-        <span class="home-resume-sub">Bài đang làm dở &amp; hạn nộp trong 48 giờ tới</span>
+        <span class="home-resume-sub">${subText}</span>
       </div>
       <div class="home-resume-grid">
         ${cards.join('')}
@@ -187,7 +191,7 @@ export async function render(ctx) {
           <h1 class="page-title">Khóa học Lập trình</h1>
           ${
             next
-              ? `<button class="btn-primary ov-next" data-go="#/set/${encodeURIComponent(next.id)}"><span>Làm tiếp: ${esc(next.title)}</span><span class="num ov-next-n">${next.ac}/${next.count}</span></button>`
+              ? `<button class="btn-primary ov-next" data-go="#/set/${encodeURIComponent(next.id)}"><span>Theo lộ trình: ${esc(next.title)}</span><span class="num ov-next-n">${next.ac}/${next.count}</span></button>`
               : '<span class="muted">Đã AC toàn bộ bài hiện có.</span>'
           }
         </div>
