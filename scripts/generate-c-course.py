@@ -433,7 +433,7 @@ Dòng đầu là số bước. Mỗi dòng sau gồm hai số `a b`: chuyển đ
          hint="Đệ quy `move(n, tu, trung_gian, den)`: chuyển $n-1$ đĩa sang cọc trung gian, chuyển đĩa lớn nhất sang đích, rồi chuyển $n-1$ đĩa từ trung gian sang đích. Số bước là $2^n - 1$."),
     dict(id="C10", set="c2", title="Tần suất phần tử", difficulty="Dễ", solve=sol_freq,
          gen=lambda r, big: (lambda n: f"{n}\n{gen.g_list(r, n, 0, 10**6 if big else 9)}")(100000 if big else r.randint(1, 12)),
-         samples=["7\n3 1 3 2 1 3 5"],
+         samples=["7\n3 1 3 2 1 3 5", "4\n7 0 7 0"],
          statement=r"""Cho dãy $n$ số nguyên. Với mỗi giá trị xuất hiện trong dãy, in ra giá trị đó và số lần xuất hiện, theo **thứ tự xuất hiện lần đầu**.
 
 ### Input
@@ -459,7 +459,7 @@ Vị trí đánh số từ $1$. Dữ liệu đảm bảo mọi thao tác hợp l
 In mảng sau cùng trên một dòng, hoặc `EMPTY` nếu mảng rỗng.""",
          hint="Chèn: dịch các phần tử từ cuối về vị trí $k$ sang phải một ô rồi gán. Xóa: dịch các phần tử sau $k$ sang trái một ô. Mảng tối đa $n + q$ phần tử."),
     dict(id="C12", set="c2", title="Tìm kiếm nhị phân", difficulty="Trung bình", solve=sol_bsearch, gen=g_bsearch,
-         samples=["6\n1 3 3 5 8 9\n4\n3 4 9 1"],
+         samples=["6\n1 3 3 5 8 9\n4\n3 4 9 1", "4\n10 20 30 40\n2\n15 40"],
          statement=r"""Cho dãy $n$ số nguyên đã sắp xếp **không giảm** và $q$ truy vấn. Mỗi truy vấn cho số $x$, hãy in vị trí **đầu tiên** của $x$ trong dãy (đánh số từ $1$), hoặc $-1$ nếu không có.
 
 ### Input
@@ -471,7 +471,7 @@ Mỗi truy vấn in kết quả trên một dòng.""",
          hint=r"Tìm tuyến tính mất $n \cdot q = 4 \cdot 10^{10}$ phép → TLE. Tìm nhị phân: khi `a[mid] >= x` thì ghi nhận `mid` và tiếp tục tìm ở **nửa trái** để ra vị trí đầu tiên."),
     dict(id="C13", set="c2", title="Chẵn tăng, lẻ giảm", difficulty="Trung bình", solve=sol_even_odd_sort,
          gen=lambda r, big: (lambda n: f"{n}\n{gen.g_list(r, n, -10**9 if big else -20, 10**9 if big else 20)}")(200000 if big else r.randint(1, 10)),
-         samples=["7\n5 2 8 3 4 1 9"],
+         samples=["7\n5 2 8 3 4 1 9", "5\n-4 7 -1 2 0"],
          statement=r"""Sắp xếp lại dãy $n$ số nguyên sao cho: các số **chẵn** đứng trước theo thứ tự **tăng dần**, sau đó là các số **lẻ** theo thứ tự **giảm dần**.
 
 ### Input
@@ -494,7 +494,7 @@ In dãy sau khi sắp xếp trên một dòng.""",
 In ra độ dài lớn nhất.""",
          hint="Duyệt một lần, giữ `cur` là độ dài đoạn tăng kết thúc tại vị trí hiện tại: nếu `a[i] > a[i-1]` thì `cur++`, ngược lại `cur = 1`; cập nhật `res = max(res, cur)`."),
     dict(id="C15", set="c3", title="Tổng hàng và cột", difficulty="Dễ", solve=sol_row_col, gen=g_row_col,
-         samples=["2 3\n1 2 3\n4 5 6"],
+         samples=["3 2\n4 1\n2 5\n3 0", "2 3\n-1 5 2\n3 0 -4"],
          statement=r"""Cho ma trận $n$ hàng, $m$ cột. Tính tổng từng hàng và tổng từng cột.
 
 ### Input
@@ -506,7 +506,7 @@ In ra độ dài lớn nhất.""",
 - Dòng 2: $m$ số là tổng cột $1, 2, \ldots, m$.""",
          hint="Hai vòng `for` lồng nhau. Có thể cộng dồn vào hai mảng `row[i]` và `col[j]` ngay khi đọc từng phần tử."),
     dict(id="C16", set="c3", title="Nhân hai ma trận", difficulty="Trung bình", solve=sol_matmul, gen=g_matmul,
-         samples=["2 3 2\n1 2 3\n4 5 6\n7 8\n9 10\n11 12"],
+         samples=["2 3 2\n1 2 3\n4 5 6\n7 8\n9 10\n11 12", "2 2 2\n1 0\n0 1\n5 -3\n2 4"],
          statement=r"""Cho ma trận $A$ kích thước $n \times m$ và $B$ kích thước $m \times p$. Tính $C = A \times B$, với $C_{ij} = \sum_{k=1}^{m} A_{ik} \cdot B_{kj}$.
 
 ### Input

@@ -468,7 +468,7 @@ N16 = dict(id="N16", title="Sắp xếp mảng tăng dần (nổi bọt)", diffi
 $n$ số đã sắp xếp, cách nhau dấu cách.""",
     hint="Hai vòng `for` lồng: ngoài `i = 0..n-2`, trong `j = 0..n-i-2`. Nếu `a[j] > a[j+1]` thì hoán đổi. "
          "Bubble sort O(n²) qua được tới n = 20 000; muốn n = 10^5 dùng `qsort`.",
-    samples=["5\n3 1 4 1 5", "3\n2 2 2"],
+    samples=["6\n7 -2 5 0 5 1", "3\n9 9 9"],
     tiers=[("n ≤ 100", 6, 50, "Bubble sort ổn", g_sort(100, 1000)),
            ("n ≤ 2000", 5, 25, "Vẫn O(n²) kịp (~4 triệu phép)", g_sort(2000, 10**9)),
            ("n ≤ 2·10^4", 4, 15, "Bubble gần giới hạn 400 triệu phép — nên dùng qsort", g_sort(2 * 10**4, 10**9))],
@@ -491,7 +491,7 @@ N17 = dict(id="N17", title="Sắp xếp mảng giảm dần (chọn)", difficult
 ### Output
 $n$ số đã sắp xếp giảm dần.""",
     hint="Vòng `i = 0..n-2`: tìm vị trí số lớn nhất trong `a[i..n-1]`, đổi chỗ với `a[i]`.",
-    samples=["5\n3 1 4 1 5", "4\n10 10 5 1"],
+    samples=["6\n4 9 1 7 4 2", "4\n-3 0 -1 5"],
     tiers=[("n ≤ 100", 6, 50, "", g_sort(100, 1000)),
            ("n ≤ 2000", 5, 25, "", g_sort(2000, 10**9)),
            ("n ≤ 2·10^4", 4, 15, "", g_sort(2 * 10**4, 10**9))],
@@ -534,7 +534,7 @@ N18 = dict(id="N18", title="Tìm kiếm nhị phân", difficulty="Trung bình", 
 $q$ dòng, mỗi dòng là vị trí hoặc $-1$.""",
     hint="Hàm `int tim(int a[], int n, int x)`: `lo = 0, hi = n - 1`. Lặp `while (lo <= hi)`: `mid = (lo + hi) / 2`. "
          "Nếu `a[mid] == x` trả về `mid + 1`. Nếu `a[mid] < x` thì `lo = mid + 1`, ngược lại `hi = mid - 1`. Hết vòng chưa thấy thì trả `-1`.",
-    samples=["5\n2 4 6 8 10\n3\n4 7 10"],
+    samples=["5\n2 4 6 8 10\n3\n4 7 10", "4\n10 20 30 40\n2\n10 99"],
     tiers=[("n, q ≤ 100", 6, 50, "Trâu for cho mỗi truy vấn", g_bs(100, 100)),
            ("n, q ≤ 2000", 5, 25, "O(n*q) sát giới hạn", g_bs(2000, 2000)),
            ("n, q tới 2·10^5", 4, 15, "Bắt buộc tìm kiếm nhị phân O(q log n)", g_bs(2 * 10**5, 2 * 10**5))],
@@ -618,7 +618,7 @@ N21 = dict(id="N21", title="Phần tử lớn thứ hai", difficulty="Trung bìn
 ### Output
 Một số: giá trị lớn thứ hai, hoặc `-1`.""",
     hint="Duyệt 1 lần: giữ 2 biến `max1` và `max2`, cập nhật song song. Nhớ chỉ cập nhật `max2` khi phần tử mới KHÁC `max1`.",
-    samples=["5\n3 1 4 1 5", "4\n7 7 7 7"],
+    samples=["6\n12 45 45 30 18 9", "4\n7 7 7 7"],
     tiers=[("n ≤ 100", 6, 50, "", g_sort(100, 100)),
            ("n ≤ 10^4", 5, 25, "", g_sort(10**4, 10**9)),
            ("n ≤ 10^5", 4, 15, "", g_sort(10**5, 10**9))],
@@ -684,7 +684,7 @@ N23 = dict(id="N23", title="Đếm số lần xuất hiện của X", difficulty
 ### Output
 Số lần xuất hiện.""",
     hint="Vòng for đơn giản: `for i = 0..n-1`, nếu `a[i] == x` thì `cnt++`.",
-    samples=["6\n1 2 2 3 2 1\n2"],
+    samples=["6\n1 2 2 3 2 1\n2", "4\n5 10 15 20\n7"],
     tiers=[("n ≤ 100", 6, 50, "", g_count(100)),
            ("n ≤ 10^4", 5, 25, "", g_count(10**4)),
            ("n ≤ 10^5", 4, 15, "", g_count(10**5))],

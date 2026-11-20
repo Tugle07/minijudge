@@ -20,14 +20,14 @@ while read -r pid file expect; do
     fail=1
   fi
 done <<'EOF'
-P01 p01-ac.c AC
-P01 p01-wa-overflow.c WA
-P01 p01-ce.c CE
-P01 p01-re.c RE
-P01 p01-tle.c TLE
-P01 p01-mle.c MLE
-P02 p02-ac-sliding-window.c AC
-P02 p02-tle-brute-force.c TLE
+C01_03 p01-ac.c AC
+C01_03 p01-wa-overflow.c WA
+C01_03 p01-ce.c CE
+C01_03 p01-re.c RE
+C01_03 p01-tle.c TLE
+C01_03 p01-mle.c MLE
+C07_15 p02-ac-sliding-window.c AC
+C07_15 p02-tle-brute-force.c TLE
 EOF
 
 exit "$fail"

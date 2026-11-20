@@ -568,7 +568,7 @@ $n$ dòng, mỗi dòng $m$ ký tự.""",
          hint="Hai vòng `for` lồng nhau: ô $(i, j)$ nằm trên viền khi `i == 0 || i == n-1 || j == 0 || j == m-1`. (Đề cương mục 3.3, 3.5)"),
     dict(id="K09", set="g3", title="Bảng cửu chương", difficulty="Dễ", solve=sol_table,
          gen=lambda r, big: (lambda a: f"{a} {r.randint(a, 9)}")(1 if big else r.randint(1, 9)),
-         samples=["2 3"],
+         samples=["2 3", "5 5"],
          statement=r"""In các bảng cửu chương từ bảng $a$ đến bảng $b$. Mỗi bảng $i$ gồm $10$ dòng `i x j = tích` với $j = 1, 2, \ldots, 10$.
 
 ### Input
@@ -655,7 +655,7 @@ Hãy cho biết số **lượt** của vòng lặp ngoài đã chạy, tổng s�
 - Dòng 2: mảng đã sắp xếp.""",
          hint="Mỗi lần vòng `i` bắt đầu thì tăng biến đếm lượt. Lượt cuối cùng không có hoán đổi vẫn được tính. (Slide 3.9 — bài tập thêm cờ hiệu cho bubble sort)"),
     dict(id="K15", set="g3m", title="Ma trận vuông", difficulty="Dễ", solve=sol_square, gen=g_square,
-         samples=["3\n1 2 3\n4 9 6\n7 8 9"],
+         samples=["3\n1 2 3\n4 9 6\n7 8 9", "2\n5 1\n3 5"],
          statement=r"""Cho ma trận vuông cấp $n$ (hàng, cột đánh số từ $0$).
 
 ### Input
@@ -690,7 +690,7 @@ Một số nguyên $n$ ($1 \le n \le {STAIRS_MAX}$).
 In ra số cách.""",
          hint=r"Công thức đệ quy: $f(n) = f(n-1) + f(n-2) + f(n-3)$, $f(0) = 1$. Đệ quy thuần gọi lại hàng tỉ lần → TLE; lưu kết quả đã tính vào mảng (đệ quy có nhớ) hoặc chuyển sang vòng lặp. Dùng `long long`. (Đề cương mục 4.5, slide 4.8)"),
     dict(id="K18", set="g45", title="Hoán đổi và đảo đoạn", difficulty="Trung bình", solve=sol_ops, gen=g_ops,
-         samples=["5\n1 2 3 4 5\n3\nS 0 4\nR 1 3\nS 2 2"],
+         samples=["6\n10 20 30 40 50 60\n2\nS 0 2\nR 2 5", "4\n7 3 9 1\n1\nS 1 1"],
          statement=r"""Cho mảng $n$ số nguyên (chỉ số từ $0$) và $q$ thao tác:
 - `S i j`: hoán đổi $a_i$ và $a_j$.
 - `R l r`: đảo ngược đoạn $a_l, a_{l+1}, \ldots, a_r$ ($l \le r$).
