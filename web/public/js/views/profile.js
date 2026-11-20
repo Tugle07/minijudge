@@ -608,6 +608,16 @@ export async function render(ctx) {
     availability: { hasClassesTab, hasFriendsTab, hasHistoryTab, hasUnsolvedTab, hasContestsTab },
   });
 
+  // Tách 2 trang: route #/classes = trang "Lớp học của tôi" (chỉ khu lớp);
+  // #/profile = trang "Hồ sơ" (thành tích/thông số, ẩn tab lớp).
+  const classesMode = ctx.page === 'classes' || /^#\/classes(?:[?/]|$)/i.test(hashStr);
+  const showClassesTab = hasClassesTab && classesMode;
+  const showOverviewTab = !classesMode;
+  const showFriendsTab = hasFriendsTab && !classesMode;
+  const showHistoryTab = hasHistoryTab && !classesMode;
+  const showUnsolvedTab = hasUnsolvedTab && !classesMode;
+  const showContestsTab = hasContestsTab && !classesMode;
+
   const friendsTabBadge = friendsState.incoming.length || friendsState.friends.length || Number(p.friendsCount || 0);
   const solvedCardSub = isStudentProfile
     ? rank.label
@@ -669,11 +679,11 @@ export async function render(ctx) {
 
       <!-- Navigation Tabs -->
       <nav class="pf-nav-tabs" aria-label="Điều hướng hồ sơ">
-        <button type="button" class="pf-tab-btn${activeTab === 'overview' ? ' active' : ''}" data-tab="overview">
+        ${showOverviewTab ? `<button type="button" class="pf-tab-btn${activeTab === 'overview' ? ' active' : ''}" data-tab="overview">
           <span>📊</span> <span>Tổng quan &amp; Chiến tích</span>
-        </button>
+        </button>` : ''}
         ${
-          hasClassesTab
+          showClassesTab
             ? `<button type="button" class="pf-tab-btn${activeTab === 'classes' ? ' active' : ''}" data-tab="classes">
                 <span>🎒</span> <span>Lớp học phần</span>
                 ${myClasses.length ? `<span class="pf-tab-count">${myClasses.length}</span>` : ''}
@@ -681,7 +691,7 @@ export async function render(ctx) {
             : ''
         }
         ${
-          hasFriendsTab
+          showFriendsTab
             ? `<button type="button" class="pf-tab-btn${activeTab === 'friends' ? ' active' : ''}" data-tab="friends">
                 <span>👥</span> <span>Bạn bè</span>
                 <span class="pf-tab-count" data-friends-tab-count${friendsTabBadge ? '' : ' hidden'}>${friendsTabBadge}</span>
@@ -689,7 +699,7 @@ export async function render(ctx) {
             : ''
         }
         ${
-          hasHistoryTab
+          showHistoryTab
             ? `<button type="button" class="pf-tab-btn${activeTab === 'history' ? ' active' : ''}" data-tab="history">
                 <span>📜</span> <span>Lịch sử nộp bài</span>
                 ${p.submissions ? `<span class="pf-tab-count">${p.submissions}</span>` : ''}
@@ -697,7 +707,7 @@ export async function render(ctx) {
             : ''
         }
         ${
-          hasUnsolvedTab
+          showUnsolvedTab
             ? `<button type="button" class="pf-tab-btn${activeTab === 'unsolved' ? ' active' : ''}" data-tab="unsolved">
                 <span>⏳</span> <span>Bài dở</span>
                 ${p.unsolvedTotal ? `<span class="pf-tab-count">${p.unsolvedTotal}</span>` : ''}
@@ -705,7 +715,7 @@ export async function render(ctx) {
             : ''
         }
         ${
-          hasContestsTab
+          showContestsTab
             ? `<button type="button" class="pf-tab-btn${activeTab === 'contests' ? ' active' : ''}" data-tab="contests">
                 <span>🏆</span> <span>Cuộc thi</span>
                 <span class="pf-tab-count">${p.contests.length}</span>
