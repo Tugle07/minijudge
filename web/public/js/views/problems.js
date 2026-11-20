@@ -19,6 +19,21 @@ const STATUS_LABELS = {
 };
 const SORT_KEYS = ['id', 'title', 'difficulty', 'solved', 'acRate'];
 
+export const CANONICAL_TOPICS = [
+  { id: 'co-ban', label: 'Cơ bản & Toán tử', keywords: ['toán tử', 'cơ bản', 'nhập xuất', 'biểu thức', 'số học', 'format', 'kiểu dữ liệu', 'in ra'] },
+  { id: 're-nhanh', label: 'Rẽ nhánh (If-Else)', keywords: ['if', 'if-else', 'rẽ nhánh', 'switch-case'] },
+  { id: 'vong-lap', label: 'Vòng lặp (For / While)', keywords: ['for', 'while', 'vòng lặp'] },
+  { id: 'mang-1d', label: 'Mảng 1 chiều', keywords: ['mảng 1 chiều', 'mảng 1d', 'array'] },
+  { id: 'mang-2d', label: 'Mảng 2 chiều (Ma trận)', keywords: ['mảng 2d', 'ma trận', 'xoắn ốc'] },
+  { id: 'chuoi', label: 'Chuỗi ký tự (String)', keywords: ['chuỗi', 'string', 'xâu', 'ascii', 'palindrome'] },
+  { id: 'ham-de-quy', label: 'Hàm & Đệ quy', keywords: ['hàm', 'đệ quy', 'recursion'] },
+  { id: 'con-tro', label: 'Con trỏ & Cấp phát động', keywords: ['con trỏ', 'pointer', 'malloc', 'bộ nhớ'] },
+  { id: 'struct', label: 'Cấu trúc (Struct)', keywords: ['struct', 'cấu trúc', 'hồ sơ', 'quản lý'] },
+  { id: 'sap-xep-tim-kiem', label: 'Sắp xếp & Tìm kiếm', keywords: ['sắp xếp', 'tìm kiếm', 'binary search', 'qsort', 'hai con trỏ', 'nhị phân'] },
+  { id: 'nang-cao', label: 'Thuật toán nâng cao', keywords: ['stack', 'chia để trị', 'bignum', 'bit', 'số nguyên tố', 'ucln', 'fibonacci', 'thuật toán'] },
+];
+export const TOPIC_OPTIONS = CANONICAL_TOPICS.map((t) => ({ value: t.id, label: t.label }));
+
 function defaultFilterState() {
   return {
     scope: 'all',
@@ -26,6 +41,7 @@ function defaultFilterState() {
     course: '',
     difficulty: '',
     status: '',
+    topic: '',
     tags: [],
     hideSolved: false,
     sort: { key: 'id', dir: 'asc' },
@@ -109,6 +125,9 @@ export function parseProblemFilters(hashOrQuery = '') {
   const mappedStatus = rawStatus === 'unsolved' ? 'idle' : rawStatus;
   const status = STATUS_OPTIONS.includes(mappedStatus) ? mappedStatus : '';
 
+  const rawTopic = (params.get('topic') || '').trim();
+  const topic = CANONICAL_TOPICS.some((t) => t.id === rawTopic) ? rawTopic : '';
+
   const rawTags = params.get('tags');
   const tags = rawTags !== null ? normalizeTagList(rawTags) : normalizeTagList(params.getAll('tag'));
 
@@ -123,7 +142,7 @@ export function parseProblemFilters(hashOrQuery = '') {
   const rawPageSize = Number(params.get('pageSize') || params.get('size'));
   const pageSize = PAGE_SIZES.includes(rawPageSize) ? rawPageSize : defaults.pageSize;
 
-  return { scope, query, course, difficulty, status, tags, hideSolved, sort, page, pageSize };
+  return { scope, query, course, difficulty, status, topic, tags, hideSolved, sort, page, pageSize };
 }
 
 /**
@@ -136,6 +155,9 @@ export function serializeProblemFilters(filterState = {}) {
 
   const query = String(filterState.query ?? '');
   if (query) parts.push(`q=${encodeURIComponent(query)}`);
+
+  const topic = CANONICAL_TOPICS.some((t) => t.id === filterState.topic) ? filterState.topic : '';
+  if (topic) parts.push(`topic=${encodeURIComponent(topic)}`);
 
   const course = String(filterState.course ?? '').trim();
   if (course) parts.push(`course=${encodeURIComponent(course)}`);
@@ -179,6 +201,24 @@ function matchesScope(p, scope) {
   return true;
 }
 
+export function stripMarks(str) {
+  return String(str ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
+export function problemMatchesTopic(p, topicId) {
+  if (!topicId) return true;
+  const topic = CANONICAL_TOPICS.find((t) => t.id === topicId);
+  if (!topic) return false;
+  const pTags = (p?.tags || []).map(stripMarks);
+  const kwList = topic.keywords.map(stripMarks);
+  return kwList.some((kw) => pTags.some((t) => t.includes(kw)));
+}
+
 function matchesBaseFilters(p, f) {
   const q = norm(f.query);
   const haystack = q
@@ -196,6 +236,7 @@ function matchesBaseFilters(p, f) {
     : '';
   return (
     matchesScope(p, f.scope || 'all') &&
+    (!f.topic || problemMatchesTopic(p, f.topic)) &&
     (!q || haystack.includes(q)) &&
     (!f.course || (p.courses || []).includes(f.course)) &&
     (!f.difficulty || p.difficulty === f.difficulty) &&
@@ -303,24 +344,6 @@ function uniqueCourses() {
   return [...values].sort((a, b) => String(a).localeCompare(String(b), 'vi'));
 }
 
-function uniqueTagsWithCounts() {
-  const allTags = new Set(state.tags);
-  state.all.forEach((p) => (p.tags || []).filter(Boolean).forEach((t) => allTags.add(t)));
-  const countMap = new Map();
-  for (const p of state.filtered) {
-    for (const t of p.tags || []) {
-      countMap.set(t, (countMap.get(t) || 0) + 1);
-    }
-  }
-  return [...allTags]
-    .sort((a, b) => String(a).localeCompare(String(b), 'vi'))
-    .map((tag) => ({
-      tag,
-      count: countMap.get(tag) || 0,
-      active: state.tags.includes(tag),
-    }));
-}
-
 function hasActiveFilters() {
   return Boolean(
     state.scope !== 'all' ||
@@ -328,6 +351,7 @@ function hasActiveFilters() {
       state.course ||
       state.difficulty ||
       state.status ||
+      state.topic ||
       state.tags.length ||
       state.hideSolved
   );
@@ -353,12 +377,16 @@ function renderActiveFiltersBar() {
   const chips = [];
   if (state.scope !== 'all') chips.push({ key: 'scope', label: `Phạm vi: ${SCOPE_LABELS[state.scope] || state.scope}` });
   if (state.query.trim()) chips.push({ key: 'query', label: `Tìm: "${state.query.trim()}"` });
+  if (state.topic) {
+    const matchedTopic = CANONICAL_TOPICS.find((t) => t.id === state.topic);
+    if (matchedTopic) chips.push({ key: 'topic', label: `Chủ đề: ${matchedTopic.label}` });
+  }
   if (state.course) chips.push({ key: 'course', label: `Khóa học: ${state.course}` });
   if (state.difficulty) chips.push({ key: 'difficulty', label: `Độ khó: ${state.difficulty}` });
   if (state.status) chips.push({ key: 'status', label: `Trạng thái: ${STATUS_LABELS[state.status] || state.status}` });
   if (state.hideSolved) chips.push({ key: 'hideSolved', label: 'Ẩn bài đã AC' });
   for (const tag of state.tags) {
-    chips.push({ key: 'tag', value: tag, label: `Chủ đề: ${tag}` });
+    chips.push({ key: 'tag', value: tag, label: `Tag: ${tag}` });
   }
   if (!chips.length) return '';
 
@@ -379,37 +407,25 @@ function renderActiveFiltersBar() {
 
 function renderFilters() {
   const courses = uniqueCourses();
-  const tagEntries = uniqueTagsWithCounts();
   const statusOpts = STATUS_OPTIONS.map((v) => ({ value: v, label: STATUS_LABELS[v] }));
   const noResults = state.filtered.length === 0;
 
-  return `<section class="probset-filters" aria-label="Bộ lọc bài tập 3 tầng">
+  return `<section class="probset-filters" aria-label="Bộ lọc bài tập">
     ${renderScopeTier()}
     <div class="probset-toolbar">
-      <label class="probset-search"><span class="probset-search-icon" aria-hidden="true">⌕</span><input data-search type="search" value="${esc(state.query)}" placeholder="Tìm mã bài, tên bài, chủ đề, thư viện…" autocomplete="off"><kbd>/</kbd></label>
+      <label class="probset-search"><span class="probset-search-icon" aria-hidden="true">⌕</span><input data-search type="search" value="${esc(state.query)}" placeholder="Tìm mã bài, tên bài, từ khóa…" autocomplete="off"><kbd>/</kbd></label>
+      ${selectMarkup('topic', 'Chủ đề', TOPIC_OPTIONS, state.topic, 'Mọi chủ đề')}
       ${selectMarkup('difficulty', 'Độ khó', DIFFICULTIES, state.difficulty, 'Mọi độ khó')}
       ${selectMarkup('status', 'Trạng thái', statusOpts, state.status, 'Mọi trạng thái')}
       ${selectMarkup('course', 'Khóa học', courses, state.course, 'Tất cả khóa học')}
       <label class="probset-check ${state.hideSolved ? 'is-checked' : ''}"><input type="checkbox" data-hide ${state.hideSolved ? 'checked' : ''}><span>Ẩn bài đã AC</span></label>
       <button type="button" class="probset-random-btn" data-random ${noResults ? 'disabled title="Không có bài phù hợp để gợi ý"' : 'title="Chọn ngẫu nhiên 1 bài chưa AC trong danh sách đang lọc"'}>🎲 Gợi ý 1 bài</button>
     </div>
-    ${
-      tagEntries.length
-        ? `<div class="probset-topics" role="group" aria-label="Lọc nhiều chủ đề">
-            <button type="button" class="probset-topic ${!state.tags.length ? 'is-active' : ''}" data-tag="" aria-pressed="${!state.tags.length}">
-              <span>Tất cả</span><span class="probset-topic-count">(${state.baseFiltered.length})</span>
-            </button>${tagEntries
-              .map(
-                ({ tag, count, active }) =>
-                  `<button type="button" class="probset-topic ${active ? 'is-active' : ''} ${!active && count === 0 ? 'is-zero' : ''}" data-tag="${esc(tag)}" aria-pressed="${active}"><span>${esc(tag)}</span><span class="probset-topic-count">(${count})</span></button>`
-              )
-              .join('')}
-          </div>`
-        : ''
-    }
     ${renderActiveFiltersBar()}
   </section>`;
 }
+
+const IGNORED_DISPLAY_TAGS = new Set(['28tech', 'đề 8 bài', 'format', 'k67', 'dự phòng', 'chính thức']);
 
 function renderTable() {
   const start = (state.page - 1) * state.pageSize;
@@ -439,7 +455,11 @@ function renderTable() {
               p.friendSolved && Number(p.friendSolvedCount) > 0
                 ? `<span class="probset-badge-friend" title="${Number(p.friendSolvedCount)} bạn bè đã AC bài này">🤝 ${Number(p.friendSolvedCount)} bạn đã giải</span>`
                 : '';
-            const topicChips = (p.tags || []).map((t) => `<span class="probset-tag-chip">${esc(t)}</span>`).join('');
+            const topicChips = (p.tags || [])
+              .filter((t) => !IGNORED_DISPLAY_TAGS.has(String(t).toLowerCase().trim()))
+              .slice(0, 4)
+              .map((t) => `<span class="probset-tag-chip">${esc(t)}</span>`)
+              .join('');
             return `<tr>
     <td>${statusMarkup(p.my)}</td>
     <td><a class="probset-id" href="${href}">${esc(p.id)}</a></td>
@@ -599,7 +619,7 @@ function bindEvents(root) {
       const key = el.dataset.clearFilter;
       if (key === 'scope') state.scope = 'all';
       else if (key === 'hideSolved') state.hideSolved = false;
-      else if (key === 'query' || key === 'course' || key === 'difficulty' || key === 'status') state[key] = '';
+      else if (key === 'query' || key === 'course' || key === 'difficulty' || key === 'status' || key === 'topic') state[key] = '';
       state.page = 1;
       renderView(root);
     })

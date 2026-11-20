@@ -687,6 +687,7 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
     assert.equal(parsed.query, '');
     assert.equal(parsed.course, '');
     assert.equal(parsed.status, '');
+    assert.equal(parsed.topic, '');
 
     // Round-trip back through serializeProblemFilters -> parseProblemFilters
     const serialized = serializeProblemFilters(parsed);
@@ -696,6 +697,7 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
     // Default state serializes cleanly to '#/problems' and parses back to defaults
     const defaults = parseProblemFilters('#/problems');
     assert.equal(defaults.scope, 'all');
+    assert.equal(defaults.topic, '');
     assert.deepEqual(defaults.tags, []);
     assert.equal(defaults.difficulty, '');
     assert.deepEqual(defaults.sort, { key: 'id', dir: 'asc' });
@@ -707,6 +709,7 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
     // Invalid params sanitize safely; Vietnamese query/tags/course & pageSize round-trip
     const invalid = parseProblemFilters('#/problems?scope=bogus&sort=evil:up&page=-3&pageSize=999');
     assert.equal(invalid.scope, 'all');
+    assert.equal(invalid.topic, '');
     assert.deepEqual(invalid.sort, { key: 'id', dir: 'asc' });
     assert.equal(invalid.page, 1);
     assert.equal(invalid.pageSize, 30);
@@ -717,6 +720,7 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
       course: 'Kỹ Thuật Lập Trình - [ C ]',
       difficulty: 'Khó',
       status: 'tried',
+      topic: 'mang-1d',
       tags: ['Mảng 1 chiều', 'Chuỗi'],
       hideSolved: true,
       sort: { key: 'solved', dir: 'desc' },
@@ -737,6 +741,10 @@ describe('Problemset Pure Filter Helpers & Static Checks', () => {
     // Multi-tag intersection: ['Mang', 'Chuoi'] matches P02 & P03 (not P01)
     const multi = filterAndSortProblems(sample, { tags: ['Mang', 'Chuoi'], sort: { key: 'acRate', dir: 'desc' } });
     assert.deepEqual(multi.map((p) => p.id), ['P02', 'P03']);
+
+    // Canonical topic filter: 'chuoi' matches P02 & P03 (which have tag 'Chuoi')
+    const topicFiltered = filterAndSortProblems(sample, { topic: 'chuoi' });
+    assert.deepEqual(topicFiltered.map((p) => p.id), ['P02', 'P03']);
 
     // Scope: enrolled -> P01, P03 (P02 has no set/course)
     assert.deepEqual(filterAndSortProblems(sample, { scope: 'enrolled' }).map((p) => p.id), ['P01', 'P03']);
