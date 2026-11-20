@@ -1330,27 +1330,19 @@ describe('Task 4: Profile Helpers, Privacy, Role Badges & Neo-Brutalist UI Check
 });
 
 describe('Task 5: Home Resume, Multi-lang Editor, Contest Filters & Light Auth Box', () => {
-  test('home.js renders "Tiếp tục ngay" banner with XSS escaping and omits when resume is empty', async () => {
+  test('home.js renders "Nhắc nhở bài tập" banner with XSS escaping and omits when upcomingDeadlines is empty', async () => {
     const { render, resumeStripHtml } = await import('../public/js/views/home.js');
     assert.equal(resumeStripHtml({ lastAttempt: null, upcomingDeadlines: [] }), '');
+    assert.equal(resumeStripHtml({ lastAttempt: { problemId: 'P01' }, upcomingDeadlines: [] }), '');
 
     const xssHtml = resumeStripHtml({
-      lastAttempt: {
-        problemId: 'P01',
-        title: '<script>alert(1)</script>',
-        difficulty: 'Dễ',
-        startedAt: Date.now() - 120_000,
-        status: 'tried',
-        setId: 'ch01',
-        setTitle: 'Chương <img onerror=alert(1)>',
-      },
       upcomingDeadlines: [
         {
           id: 9,
           classroomId: 4,
           className: 'Lớp <svg onload=alert(1)>',
           classCode: 'C1',
-          title: 'Bài tập hạn gần',
+          title: 'Bài tập hạn gần <script>alert(1)</script>',
           problemSetId: 'ch01',
           deadline: Date.now() + 3 * 3600_000,
           isTimed: false,
@@ -1359,12 +1351,11 @@ describe('Task 5: Home Resume, Multi-lang Editor, Contest Filters & Light Auth B
         },
       ],
     });
-    assert.ok(xssHtml.includes('Tiếp tục ngay'));
-    assert.ok(xssHtml.includes('Làm tiếp'));
+    assert.ok(xssHtml.includes('Nhắc nhở bài tập'));
+    assert.ok(xssHtml.includes('Làm ngay'));
     assert.ok(xssHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
     assert.ok(xssHtml.includes('&lt;svg onload=alert(1)&gt;'));
     assert.equal(xssHtml.includes('<script>'), false);
-    assert.ok(xssHtml.includes('#/problem/P01?set=ch01'));
     assert.ok(xssHtml.includes('#/class/4'));
     assert.ok(xssHtml.includes('1/4 bài'));
 
@@ -1379,7 +1370,20 @@ describe('Task 5: Home Resume, Multi-lang Editor, Contest Filters & Light Auth B
         coursesMeta: {},
         resume: {
           lastAttempt: { problemId: 'P02', title: 'Đoạn con', startedAt: Date.now(), status: 'tried', setId: 'ch01', setTitle: 'Chương 1' },
-          upcomingDeadlines: [],
+          upcomingDeadlines: [
+            {
+              id: 1,
+              classroomId: 2,
+              className: 'KTLT',
+              classCode: 'K67',
+              title: 'Bài tập Đoạn con',
+              problemSetId: 'ch01',
+              deadline: Date.now() + 3600_000,
+              isTimed: false,
+              solvedCount: 0,
+              totalCount: 2,
+            },
+          ],
         },
       }),
     });
@@ -1397,8 +1401,8 @@ describe('Task 5: Home Resume, Multi-lang Editor, Contest Filters & Light Auth B
     };
     try {
       const cleanup = await render({ view: fakeRoot, user: { username: 'sv_alpha' } });
-      assert.ok(fakeRoot.innerHTML.includes('Tiếp tục ngay'));
-      assert.ok(fakeRoot.innerHTML.includes('Đoạn con'));
+      assert.ok(fakeRoot.innerHTML.includes('Nhắc nhở bài tập'));
+      assert.ok(fakeRoot.innerHTML.includes('Bài tập Đoạn con'));
       cleanup?.();
     } finally {
       globalThis.fetch = origFetch;

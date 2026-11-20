@@ -12,31 +12,10 @@ function fmtDueLeft(deadlineMs) {
 }
 
 export function resumeStripHtml(resume = {}) {
-  const last = resume?.lastAttempt || null;
   const deadlines = Array.isArray(resume?.upcomingDeadlines) ? resume.upcomingDeadlines : [];
-  if (!last && !deadlines.length) return '';
+  if (!deadlines.length) return '';
 
   const cards = [];
-  if (last) {
-    const href = `#/problem/${encodeURIComponent(last.problemId)}${last.setId ? `?set=${encodeURIComponent(last.setId)}` : ''}`;
-    const statusBadge = last.status === 'tried' ? 'Đã thử · Chưa AC' : 'Đang làm dở';
-    cards.push(`
-      <div class="home-resume-card is-attempt" data-go="${href}" role="button" tabindex="0">
-        <div class="home-resume-top">
-          <span class="home-resume-pill is-attempt">${statusBadge}</span>
-          <span class="home-resume-time">${esc(fmtWhen(last.startedAt))}</span>
-        </div>
-        <div class="home-resume-title">
-          <span class="mono home-resume-pid">${esc(last.problemId)}</span>
-          <span>${esc(last.title)}</span>
-        </div>
-        <div class="home-resume-foot">
-          <span class="home-resume-meta">${last.setTitle ? esc(last.setTitle) : esc(last.difficulty || 'Luyện tập')}</span>
-          <span class="home-resume-cta">Làm tiếp ➔</span>
-        </div>
-      </div>`);
-  }
-
   for (const d of deadlines) {
     const href = `#/class/${encodeURIComponent(d.classroomId)}`;
     const progressTxt = d.totalCount > 0 ? `${d.solvedCount}/${d.totalCount} bài` : '';
@@ -49,20 +28,16 @@ export function resumeStripHtml(resume = {}) {
         <div class="home-resume-title">${esc(d.title)}</div>
         <div class="home-resume-foot">
           <span class="home-resume-meta">${esc(d.className)}${progressTxt ? ` · <b>${progressTxt}</b>` : ''}</span>
-          <span class="home-resume-cta">Vào lớp →</span>
+          <span class="home-resume-cta">Làm ngay ➔</span>
         </div>
       </div>`);
   }
 
-  const subText = last && deadlines.length
-    ? 'Bài làm dở &amp; hạn nộp sắp tới'
-    : (last ? 'Bài tập bạn vừa thực hành gần nhất' : 'Bài tập lớp cần nộp trong 48 giờ tới');
-
   return `
-    <section class="home-resume" aria-label="Tiếp tục ngay">
+    <section class="home-resume" aria-label="Nhắc nhở bài tập">
       <div class="home-resume-head">
-        <span class="home-resume-eyebrow">⚡ Tiếp tục ngay</span>
-        <span class="home-resume-sub">${subText}</span>
+        <span class="home-resume-eyebrow" style="color:var(--tle, #d97706)">⏰ Nhắc nhở bài tập</span>
+        <span class="home-resume-sub">Bạn có bài tập sắp đến hạn trong 48 giờ tới</span>
       </div>
       <div class="home-resume-grid">
         ${cards.join('')}
