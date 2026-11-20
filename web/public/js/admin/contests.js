@@ -616,7 +616,14 @@ async function detail(ctx, id, tab) {
           <thead><tr>
             <th style="width:50px;text-align:center">#</th>
             <th>Thí sinh</th>
-            ${b.problems.map((p) => `<th style="text-align:center" title="${esc(p.title)}">${esc(p.label)} <span class="faint">/${p.points}</span></th>`).join('')}
+            ${b.problems.map((p) => {
+              const href = p.problemId ? `#/problem/${encodeURIComponent(p.problemId)}` : null;
+              const titleAttr = p.title ? `${esc(p.label)}. ${esc(p.title)} · Bấm để xem đề bài` : esc(p.label);
+              const labelHtml = href
+                ? `<a href="${href}" style="color:var(--accent);text-decoration:none;font-weight:700" title="${titleAttr}">${esc(p.label)}</a>`
+                : esc(p.label);
+              return `<th style="text-align:center" title="${titleAttr}">${labelHtml} <span class="faint">/${p.points}</span></th>`;
+            }).join('')}
             <th style="text-align:center">Tổng</th>
             <th style="text-align:center" title="Thời gian làm bài thực tế từ lúc vào phòng">Làm bài</th>
             <th style="text-align:center" title="Thời điểm hoàn thành bài nộp đạt điểm">Hoàn thành</th>

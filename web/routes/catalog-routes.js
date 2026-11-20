@@ -4,9 +4,9 @@ import { Router } from 'express';
  * đang mở/đã đóng và bài đã xuất bản. Tất cả cần đăng nhập. */
 export function catalogRoutes({ db, catalog, stats, auth, settings, contests }) {
   /* Bài đang bị khóa bởi cuộc thi đang diễn ra: ẩn khỏi phần luyện tập (chỉ vào được qua phòng thi).
-   * Admin vẫn xem được để quản lý. */
+   * Admin & Giảng viên vẫn xem được để quản lý và hỗ trợ học viên. */
   const lockedIdsFor = (user) =>
-    contests && user?.role !== 'admin' ? contests.lockedProblemIds() : new Set();
+    contests && user?.role !== 'admin' && user?.role !== 'teacher' ? contests.lockedProblemIds() : new Set();
   const r = Router();
   r.use(auth.requireUser);
 

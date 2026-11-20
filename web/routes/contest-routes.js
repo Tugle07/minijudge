@@ -106,6 +106,7 @@ export function contestRoutes({ db, catalog, contests, auth, queue, settings, su
           .map((x) => [x.problem_id, x]),
       ) : new Map();
       out.problems = contests.problemsOf(c.id).map((p) => ({
+        problemId: p.problemId,
         label: p.label,
         title: p.title,
         points: p.points,

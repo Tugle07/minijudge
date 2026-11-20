@@ -265,6 +265,10 @@ describe('Cuộc thi', () => {
     const board = await sv2(`/api/contests/${cid}/results`);
     assert.equal(board.status, 200);
     assert.equal(board.data.phase, 'running');
+    assert.ok(board.data.problems.length > 0);
+    assert.ok(board.data.problems.every((p) => typeof p.problemId === 'string' && p.problemId.length > 0), 'Board problems must include problemId for problem linking');
+    const contestDetail = await sv2(`/api/contests/${cid}`);
+    assert.ok(contestDetail.data.problems.every((p) => typeof p.problemId === 'string' && p.problemId.length > 0), 'Contest details must include problemId');
     assert.equal(board.data.rows.find((r) => r.username === 'sv_hai')?.finished, true);
     assert.equal(board.data.rows.find((r) => r.username === 'sv_mot')?.finished, false);
     assert.ok(board.data.rows.every((r) => !('userId' in r)));

@@ -1136,7 +1136,16 @@ $('[data-fill-tools]').innerHTML = p.samples.map((_, i) => `<button class="chip"
             <div data-my-summary-table hidden style="margin-top:6px">
               <div class="table" role="table" style="max-width:800px">
                 <div class="trow thead exam-sum-cols"><span>Bài</span><span>Tên bài</span><span class="right">Số lần nộp</span><span class="right">Điểm</span></div>
-                ${info.problems.map((p) => `<div class="trow exam-sum-cols"><b class="mono">${esc(p.label)}</b><span class="ellipsis">${esc(p.title)}</span><span class="right mono muted">${p.tries}</span><b class="right mono">${scoreText(p.myScore, p.points)}</b></div>`).join('')}
+                ${info.problems.map((p) => {
+                  const href = p.problemId ? `#/problem/${encodeURIComponent(p.problemId)}` : null;
+                  const labelHtml = href
+                    ? `<a href="${href}" class="mono rank-prob-link" style="text-decoration:none;color:var(--accent);font-weight:700" title="Bấm để xem đề bài ${esc(p.label)}">${esc(p.label)}</a>`
+                    : `<b class="mono">${esc(p.label)}</b>`;
+                  const titleHtml = href
+                    ? `<a href="${href}" class="ellipsis rank-prob-link" style="text-decoration:none;color:inherit;font-weight:600" title="${esc(p.title)} · Bấm để xem đề bài">${esc(p.title)}</a>`
+                    : `<span class="ellipsis">${esc(p.title)}</span>`;
+                  return `<div class="trow exam-sum-cols">${labelHtml}${titleHtml}<span class="right mono muted">${p.tries}</span><b class="right mono">${scoreText(p.myScore, p.points)}</b></div>`;
+                }).join('')}
                 <div class="trow exam-sum-cols"><span></span><b>Tổng điểm</b><span></span><b class="right mono" style="font-size:16px">${Number(info.total.toFixed(2))}/${info.problems.reduce((s, p) => s + p.points, 0)}</b></div>
               </div>
             </div>
@@ -1335,7 +1344,15 @@ $('[data-fill-tools]').innerHTML = p.samples.map((_, i) => `<button class="chip"
             <div class="trow thead" style="grid-template-columns:${layout.cols};gap:${layout.gap}px;padding:10px 16px;align-items:center;">
               <span class="center">#</span>
               <span>Thí sinh</span>
-              ${b.problems.map((p) => `<span class="center" style="display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;font-size:12px;white-space:nowrap" title="${esc(p.title)}"><b style="color:var(--fg);font-size:13px">${esc(p.label)}</b><small class="faint" style="font-size:10px">/${p.points}</small></span>`).join('')}
+              ${b.problems.map((p) => {
+                const probHref = p.problemId ? `#/problem/${encodeURIComponent(p.problemId)}` : null;
+                const titleAttr = p.title ? `${esc(p.label)}. ${esc(p.title)} · Bấm để xem đề bài` : `${esc(p.label)} · Bấm để xem đề bài`;
+                const inner = `<b class="rank-prob-lbl" style="font-size:13px;transition:color 0.12s">${esc(p.label)}</b><small class="faint" style="font-size:10px">/${p.points}</small>`;
+                if (probHref) {
+                  return `<a href="${probHref}" class="center rank-prob-link" style="display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;font-size:12px;white-space:nowrap;text-decoration:none;color:inherit;cursor:pointer;border-radius:6px;padding:3px 6px;margin:-3px -6px;transition:background 0.12s, color 0.12s" title="${titleAttr}">${inner}</a>`;
+                }
+                return `<span class="center" style="display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;font-size:12px;white-space:nowrap" title="${esc(p.title)}">${inner}</span>`;
+              }).join('')}
               <span class="center" style="font-weight:700">Tổng</span>
               <span class="center" title="Thời gian làm bài thực tế từ lúc vào phòng thi">Làm bài</span>
               <span class="center" title="Thời điểm hoàn thành bài thi hoặc nộp bài đạt điểm">Hoàn tất</span>
