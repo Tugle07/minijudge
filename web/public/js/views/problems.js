@@ -447,17 +447,13 @@ function renderTable() {
       ? rows
           .map((p) => {
             const href = `#/problem/${encodeURIComponent(p.id)}${p.setId ? `?set=${encodeURIComponent(p.setId)}` : ''}`;
-            const courseBadges = (p.courses || [])
-              .filter((c) => c !== 'Thư viện đề')
-              .map((c) => `<span class="probset-badge-course">${esc(c)}</span>`)
-              .join('');
             const friendBadge =
               p.friendSolved && Number(p.friendSolvedCount) > 0
                 ? `<span class="probset-badge-friend" title="${Number(p.friendSolvedCount)} bạn bè đã AC bài này">🤝 ${Number(p.friendSolvedCount)} bạn đã giải</span>`
                 : '';
             const topicChips = (p.tags || [])
               .filter((t) => !IGNORED_DISPLAY_TAGS.has(String(t).toLowerCase().trim()))
-              .slice(0, 4)
+              .slice(0, 2)
               .map((t) => `<span class="probset-tag-chip">${esc(t)}</span>`)
               .join('');
             return `<tr>
@@ -466,8 +462,6 @@ function renderTable() {
     <td>
       <a class="probset-title" href="${href}">${esc(p.title)}</a>
       <div class="probset-tags">
-        ${p.isLibrary ? '<span class="probset-badge-lib">🏛️ Thư viện</span>' : ''}
-        ${courseBadges}
         ${friendBadge}
         ${topicChips}
       </div>
@@ -700,20 +694,36 @@ export function render(ctx) {
     Object.assign(state, parseProblemFilters(rawQuery));
   }
 
+  const inEditable = () => {
+    const el = document.activeElement;
+    return el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.isContentEditable;
+  };
+  const moveCursor = (delta) => {
+    const rows = [...root.querySelectorAll('.probset-table tbody tr')];
+    if (!rows.length) return;
+    state.cursor = Math.max(0, Math.min(rows.length - 1, (state.cursor ?? -1) + delta));
+    rows.forEach((r, i) => r.classList.toggle('is-cursor', i === state.cursor));
+    rows[state.cursor].scrollIntoView({ block: 'nearest' });
+  };
   const onDocKeyDown = (e) => {
-    if (disposed) return;
-    const tag = document.activeElement?.tagName;
-    if (
-      e.key === '/' &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !e.altKey &&
-      tag !== 'INPUT' &&
-      tag !== 'TEXTAREA' &&
-      !document.activeElement?.isContentEditable
-    ) {
+    if (disposed || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '/' && !inEditable()) {
       e.preventDefault();
       root.querySelector('[data-search]')?.focus();
+      return;
+    }
+    if (inEditable()) return;
+    if (e.key === 'j') { e.preventDefault(); moveCursor(1); return; }
+    if (e.key === 'k') { e.preventDefault(); moveCursor(-1); return; }
+    if (e.key === 'Enter') {
+      const row = root.querySelectorAll('.probset-table tbody tr')[state.cursor];
+      const link = row?.querySelector('.probset-action, .probset-title');
+      if (link) { e.preventDefault(); go(link.getAttribute('href')); }
+      return;
+    }
+    if (['1', '2', '3', '4'].includes(e.key)) {
+      const sc = SCOPES[Number(e.key) - 1];
+      if (sc) { e.preventDefault(); state.scope = sc; state.page = 1; state.cursor = -1; renderView(root); }
     }
   };
 
