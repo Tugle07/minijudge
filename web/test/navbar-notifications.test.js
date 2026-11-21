@@ -656,9 +656,13 @@ describe('Task 2: CSS, Index & Main Navbar Structure Checks', () => {
 
     assert.match(mainJs, /classes:\s*\{\s*view:\s*profileView,\s*nav:\s*'classes'/);
     assert.match(mainJs, /profile:\s*\{\s*view:\s*profileView,\s*nav:\s*'profile'/);
-    for (const label of ['Khóa học', 'Lớp học', 'Bài tập', 'Cuộc thi', 'Hồ sơ']) {
+    assert.match(mainJs, /playground:\s*\{\s*view:\s*playgroundView,\s*nav:\s*'playground',\s*title:\s*'Code Online'/);
+    for (const label of ['Khóa học', 'Lớp học', 'Bài tập', 'Cuộc thi', 'Hồ sơ', 'Code Online']) {
       assert.ok(mainJs.includes(label), `Missing nav item ${label}`);
     }
+    assert.ok(fs.existsSync(path.join(WEB, 'public/js/views/playground.js')), 'playground.js must exist');
+    assert.ok(fs.existsSync(path.join(WEB, 'public/css/playground.css')), 'playground.css must exist');
+    assert.match(indexHtml, /href="css\/playground\.css(?:\?v=[a-f0-9]+)?"/);
     assert.ok(mainJs.includes('⚙ Quản trị hệ thống'));
     assert.ok(mainJs.includes('🎓 Không gian Giảng dạy'));
     assert.ok(mainJs.includes('🤝 Trợ giảng'));

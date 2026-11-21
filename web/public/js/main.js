@@ -11,6 +11,7 @@ import * as profileView from './views/profile.js?v=c92f8b6f';
 import * as courseView from './views/course.js?v=8adb7a51';
 import * as setView from './views/set.js?v=4a219c8b';
 import * as classView from './views/class.js?v=b7414866';
+import * as playgroundView from './views/playground.js?v=46b8ee2d';
 import { mountNotificationBell } from './notifications.js?v=4ed91eed';
 
 try { sessionStorage.removeItem('mj_dismiss_gclass_prompt'); } catch {}
@@ -32,21 +33,24 @@ const ROUTES = {
   profile: { view: profileView, nav: 'profile', title: 'Hồ sơ' },
   class: { view: classView, nav: 'classes', title: 'Lớp học' },
   classes: { view: profileView, nav: 'classes', title: 'Lớp học của tôi' },
+  playground: { view: playgroundView, nav: 'playground', title: 'Code Online' },
 };
-// Thanh nav trên cùng chỉ còn 3 khu nội dung. "Lớp học" và "Hồ sơ" vào qua menu avatar
-// (cùng mở profileView), nên bỏ khỏi nav cho gọn.
+// Thanh nav trên cùng có 4 khu nội dung: Khóa học, Bài tập, Cuộc thi, Code Online.
+// "Lớp học" và "Hồ sơ" vào qua menu avatar (cùng mở profileView).
 const NAV = [
   ['home', 'Khóa học'],
   ['problems', 'Bài tập'],
   ['contests', 'Cuộc thi'],
+  ['playground', 'Code Online'],
 ];
 
-/* Thanh điều hướng dưới đáy cho điện thoại: đồng bộ 5 mục điều hướng chính. */
+/* Thanh điều hướng dưới đáy cho điện thoại: đồng bộ các mục điều hướng chính. */
 const TAB_ICONS = {
   home: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14z"/>',
   classes: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2.7 3 6 3s6-1 6-3v-5"/>',
   problems: '<path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13.5 5-3 14"/>',
   contests: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4"/><path d="M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4"/><path d="M8 20h8"/>',
+  playground: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/>',
 };
 const TABS = NAV;
@@ -308,8 +312,8 @@ async function router(opts = {}) {
       topbar.innerHTML = '';
     }
   }
-  /* Trang làm bài có thanh nút riêng ở đáy màn hình nên không hiện thanh điều hướng. */
-  document.body.classList.toggle('has-tabbar', Boolean(route.nav) && page !== 'problem');
+  /* Trang làm bài và Code Online có bố cục toàn màn hình riêng nên không hiện thanh điều hướng đáy. */
+  document.body.classList.toggle('has-tabbar', Boolean(route.nav) && page !== 'problem' && page !== 'playground');
   document.title = `${page === 'problem' && arg ? decodeURIComponent(arg) : route.title} · MiniJudge`;
 
   try {

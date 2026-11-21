@@ -123,6 +123,14 @@ describe('MiniJudge API', () => {
     assert.equal(data.output.trim(), '42');
     const ce = await api('/api/run', { method: 'POST', body: { source: 'int main( {', input: '' } });
     assert.equal(ce.data.verdict, 'CE');
+
+    // Code Online / Playground chạy độc lập không cần problemId
+    const pgCode = '#include <stdio.h>\nint main(void){ int x; if (scanf("%d", &x) == 1) printf("Result: %d\\n", x * 2); return 0; }\n';
+    const pgRun = await api('/api/run', { method: 'POST', body: { source: pgCode, input: '21', lang: 'c' } });
+    assert.equal(pgRun.data.verdict, 'OK');
+    assert.equal(pgRun.data.output.trim(), 'Result: 42');
+    assert.ok(typeof pgRun.data.time_ms === 'number');
+    assert.ok(typeof pgRun.data.memory_kb === 'number');
   });
 
   test('kiểm tra cú pháp khi đang gõ', async () => {
