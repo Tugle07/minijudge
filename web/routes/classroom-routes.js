@@ -950,6 +950,28 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
       ORDER BY cs.joined_at DESC
     `).all(req.user.id);
 
+    // Tiến độ mỗi lớp: số bài distinct đã AC / tổng bài distinct trong các khối được giao.
+    const addProgress = (list) => {
+      for (const r of list) {
+        const sets = db.prepare('SELECT ps.data AS d FROM classroom_assignments ca LEFT JOIN problem_sets ps ON ps.id = ca.problem_set_id WHERE ca.classroom_id = ?').all(r.id);
+        const ids = new Set();
+        for (const s of sets) {
+          try {
+            const dd = typeof s.d === 'string' ? JSON.parse(s.d) : (s.d || {});
+            (Array.isArray(dd.problems) ? dd.problems : []).forEach((p) => ids.add(p));
+          } catch {}
+        }
+        r.totalCount = ids.size;
+        r.solvedCount = 0;
+        if (ids.size) {
+          const arr = [...ids];
+          const ph = arr.map(() => '?').join(',');
+          r.solvedCount = db.prepare(`SELECT count(DISTINCT problem_id) AS c FROM submissions WHERE user_id = ? AND verdict = 'AC' AND problem_id IN (${ph})`).get(req.user.id, ...arr).c;
+        }
+      }
+      return list;
+    };
+
     const hasRegularApprovedClass = rows.some((r) => !r.is_community && (r.status === 'approved' || !r.status));
 
     // Nếu sinh viên CHƯA có lớp học chính quy: Tự động hiển thị Lớp Cộng Đồng
@@ -970,10 +992,10 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
       }
     } else {
       // Đã có lớp chính quy: ẩn lớp cộng đồng để không bị lặp / rối
-      return res.json(rows.filter((r) => !r.is_community));
+      return res.json(addProgress(rows.filter((r) => !r.is_community)));
     }
 
-    res.json(rows);
+    res.json(addProgress(rows));
   });
 
   // Chi tiết lớp học cho học viên & giảng viên vào xem bài và làm bài

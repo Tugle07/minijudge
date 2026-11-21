@@ -250,6 +250,14 @@ function renderClassList(classes) {
             <div>👨‍🏫 Giảng viên: <b style="color:var(--fg2)">${esc(c.teacher_name || c.teacher_username)}</b></div>
             ${c.semester ? `<div>🗓️ Học kỳ: <b>${esc(c.semester)}</b></div>` : ''}
             <div>📚 Bài tập: <b>${c.assignment_count || 0} bài</b></div>
+            ${
+              Number(c.totalCount) > 0
+                ? `<div style="margin-top:4px;">
+                     <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px;color:var(--fg2)"><span>Tiến độ</span><span style="font-weight:700;color:var(--accent-text)">${c.solvedCount}/${c.totalCount} bài · ${Math.round((c.solvedCount / c.totalCount) * 100)}%</span></div>
+                     <div style="height:6px;background:var(--bg3);border-radius:999px;overflow:hidden;border:1px solid var(--line)"><div style="width:${Math.round((c.solvedCount / c.totalCount) * 100)}%;height:100%;background:var(--accent)"></div></div>
+                   </div>`
+                : ''
+            }
           </div>
         </div>
         ${isApproved ? `<div style="padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;">
