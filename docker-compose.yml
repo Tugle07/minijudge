@@ -23,10 +23,10 @@ services:
     # Chỉ mở trên máy chủ (cho health check); người dùng vào qua Cloudflare Tunnel,
     # để không ai gọi thẳng cổng này và giả header CF-Connecting-IP.
     ports:
-      - "127.0.0.1:8080:3000"
+      - "0.0.0.0:8080:3000"
     networks: [public, judge-net]
     depends_on: [judge]
-    restart: unless-stopped
+    restart: always
 
   judge:
     build:
@@ -51,7 +51,7 @@ services:
     mem_limit: 1536m
     cpus: 2.0
     networks: [judge-net]
-    restart: unless-stopped
+    restart: always
 
   tunnel:
     image: cloudflare/cloudflared:latest
@@ -63,7 +63,7 @@ services:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     networks: [public]
     depends_on: [web]
-    restart: unless-stopped
+    restart: always
 
 networks:
   public: {}
