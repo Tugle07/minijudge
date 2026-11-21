@@ -1,6 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
 import { highlightCode } from '../highlight.js?v=d1a94a9c';
 import { badge, esc, fmtWhen, langBadge, langName, renderAvatar, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=b772bd8a';
+import { resumeStripHtml } from './home.js?v=63179cd1';
 
 const DAY = 86_400_000;
 const VERDICTS = ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE'];
@@ -499,17 +500,23 @@ export async function render(ctx) {
   let myClasses = [];
   let googleStatus = { connected: false };
   let friendsState = { friends: [], incoming: [], outgoing: [] };
+  let upcomingResume = null;
   if (isSelf) {
     const hashNow = typeof location !== 'undefined' ? (location.hash || '') : '';
     if (hashNow.includes('connected=1')) {
       toast('Đã liên kết thành công với Google Classroom!');
     }
+    // Trang Lớp học: nạp thêm /api/home để lấy "Sắp đến hạn" (bài giao có hạn + tiến độ).
+    const wantDeadlines = ctx.page === 'classes' || /^#\/classes(?:[?/]|$)/i.test(hashNow);
     try {
-      [myClasses, googleStatus, friendsState] = await Promise.all([
+      let home = null;
+      [myClasses, googleStatus, friendsState, home] = await Promise.all([
         api('/api/my-classes'),
         api('/api/classroom/status').catch(() => ({ connected: false })),
         api('/api/friends').catch(() => ({ friends: [], incoming: [], outgoing: [] })),
+        wantDeadlines ? api('/api/home').catch(() => null) : Promise.resolve(null),
       ]);
+      upcomingResume = home?.resume || null;
     } catch {
       myClasses = [];
       googleStatus = { connected: false };
@@ -814,6 +821,7 @@ export async function render(ctx) {
         hasClassesTab
           ? `
         <div class="pf-tab-pane${activeTab === 'classes' ? ' active' : ''}" data-pane="classes">
+          ${upcomingResume ? resumeStripHtml(upcomingResume) : ''}
           <section class="card-box" data-classroom-box>
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
               <div style="display:flex;align-items:center;gap:12px;">
