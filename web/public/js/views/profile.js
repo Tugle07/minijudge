@@ -646,7 +646,7 @@ export async function render(ctx) {
                 <h1 class="page-title" data-profile-fullname>${esc(p.fullName || p.username)}</h1>
                 ${renderRoleBadge(p)}
                 ${
-                  isStudentProfile
+                  isStudentProfile && !classesMode
                     ? `<span class="pf-rank-badge" style="color:${rank.color};background:${rank.bg};border-color:${rank.color}40;">
                         <span>${rank.icon}</span> <span>${rank.label}</span>
                       </span>`
@@ -657,15 +657,17 @@ export async function render(ctx) {
                 <span class="mono" style="font-weight:600;color:var(--fg2);">@${esc(p.username)}</span>
                 <span>•</span>
                 <span>Tham gia ${dmy(p.createdAt)}</span>
-                <span>•</span>
-                <span data-hero-friends-count>${Number(p.friendsCount || 0)} bạn bè</span>
+                ${!classesMode ? `<span>•</span>
+                <span data-hero-friends-count>${Number(p.friendsCount || 0)} bạn bè</span>` : ''}
               </div>
             </div>
           </div>
 
           <div class="pf-hero-actions">
             ${
-              isSelf
+              classesMode
+                ? ''
+                : isSelf
                 ? `<button type="button" class="btn" data-name-open>Đổi tên hiển thị</button>
                    <button type="button" class="btn" data-avatar-open>Đổi ảnh</button>
                    <button type="button" class="btn" data-pw-open>Đổi mật khẩu</button>`
