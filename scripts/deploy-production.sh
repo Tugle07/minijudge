@@ -44,6 +44,8 @@ echo "=== 2. Cập nhật mã nguồn ==="
 [ -d $DIR/.git ] || git init -q $DIR
 git config --global --get-all safe.directory | grep -qx $DIR || git config --global --add safe.directory $DIR
 cd $DIR
+git checkout -- docker-compose.yml 2>/dev/null || true
+rm -f scripts/emergency-recover.sh scripts/minijudge-watchdog.service scripts/watchdog.py 2>/dev/null || true
 git fetch -q \$B "+$BRANCH:refs/remotes/bundle/$BRANCH"
 git checkout -q --detach "refs/remotes/bundle/$BRANCH"
 rm -f \$B
