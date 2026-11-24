@@ -436,7 +436,7 @@ function renderTable() {
 
   return `<div class="probset-table-wrap"><table class="probset-table"><thead><tr>
     <th class="probset-col-status">Trạng thái</th>
-    <th><button type="button" data-sort="id"># ${arrow('id')}</button></th>
+    <th><button type="button" data-sort="id">Mã bài ${arrow('id')}</button></th>
     <th><button type="button" data-sort="title">Tên bài ${arrow('title')}</button></th>
     <th><button type="button" data-sort="difficulty">Độ khó ${arrow('difficulty')}</button></th>
     <th><button type="button" data-sort="solved">Đã giải ${arrow('solved')}</button></th>
