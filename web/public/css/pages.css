@@ -3026,7 +3026,8 @@
 .probset-table tbody tr { transition: background 0.13s; }
 .probset-table tbody tr:hover { background: var(--bg3); }
 .probset-table tbody tr.is-cursor { background: var(--bg3); box-shadow: inset 3px 0 0 var(--accent); }
-.probset-col-status { width: 46px; }
+.probset-col-status { width: 92px; white-space: nowrap; text-align: center; }
+.probset-table td:first-child { text-align: center; }
 .probset-col-action { width: 118px; }
 .probset-status {
   display: inline-block;
@@ -3197,10 +3198,21 @@
   color: var(--fg);
   font: 700 12px var(--font-code);
 }
-.probset-pages { display: flex; gap: 4px; }
-.probset-pages button {
-  width: 31px;
+.probset-pages { display: flex; align-items: center; gap: 4px; }
+.probset-page-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
   height: 31px;
+  color: var(--fg3);
+  font: 700 13px var(--font-code);
+  user-select: none;
+}
+.probset-pages button {
+  min-width: 31px;
+  height: 31px;
+  padding: 0 6px;
   border: 1.5px solid transparent;
   border-radius: var(--r-sm);
   background: transparent;

@@ -435,7 +435,7 @@ function renderTable() {
   const showReset = hasActiveFilters();
 
   return `<div class="probset-table-wrap"><table class="probset-table"><thead><tr>
-    <th class="probset-col-status">TT</th>
+    <th class="probset-col-status">Trạng thái</th>
     <th><button type="button" data-sort="id"># ${arrow('id')}</button></th>
     <th><button type="button" data-sort="title">Tên bài ${arrow('title')}</button></th>
     <th><button type="button" data-sort="difficulty">Độ khó ${arrow('difficulty')}</button></th>
@@ -482,16 +482,41 @@ function renderTable() {
   }</tbody></table></div>`;
 }
 
+export function buildPageItems(currentPage, totalPages) {
+  const pages = Math.max(1, Number(totalPages) || 1);
+  const page = Math.max(1, Math.min(pages, Number(currentPage) || 1));
+  if (pages <= 7) {
+    return Array.from({ length: pages }, (_, i) => i + 1);
+  }
+  const set = new Set([1, pages, page - 1, page, page + 1]);
+  if (page <= 2) set.add(3);
+  if (page >= pages - 1) set.add(pages - 2);
+  const sorted = [...set].filter((p) => p >= 1 && p <= pages).sort((a, b) => a - b);
+  const items = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const curr = sorted[i];
+    const prev = sorted[i - 1];
+    if (prev !== undefined) {
+      if (curr - prev === 2) items.push(prev + 1);
+      else if (curr - prev > 2) items.push('...');
+    }
+    items.push(curr);
+  }
+  return items;
+}
+
 function renderPagination() {
   const total = state.filtered.length;
   const pages = Math.max(1, Math.ceil(total / state.pageSize));
   const from = total ? (state.page - 1) * state.pageSize + 1 : 0;
   const to = Math.min(state.page * state.pageSize, total);
-  const buttons = [Math.max(1, state.page - 1), state.page, Math.min(pages, state.page + 1)].filter(
-    (p, i, a) => p >= 1 && p <= pages && a.indexOf(p) === i
-  );
-  return `<footer class="probset-pagination"><span>Hiển thị <b>${from}–${to}</b> trong <b>${total}</b> bài</span><div class="probset-pages"><button type="button" data-page="prev" ${state.page === 1 ? 'disabled' : ''}>←</button>${buttons
-    .map((p) => `<button type="button" data-page="${p}" class="${p === state.page ? 'is-current' : ''}">${p}</button>`)
+  const items = buildPageItems(state.page, pages);
+  return `<footer class="probset-pagination"><span>Hiển thị <b>${from}–${to}</b> trong <b>${total}</b> bài</span><div class="probset-pages"><button type="button" data-page="prev" ${state.page === 1 ? 'disabled' : ''}>←</button>${items
+    .map((item) =>
+      item === '...'
+        ? '<span class="probset-page-ellipsis" aria-hidden="true">…</span>'
+        : `<button type="button" data-page="${item}" class="${item === state.page ? 'is-current' : ''}">${item}</button>`
+    )
     .join('')}<button type="button" data-page="next" ${state.page === pages ? 'disabled' : ''}>→</button></div><label class="probset-page-size"><span>Dòng</span><select data-page-size>${PAGE_SIZES.map(
     (s) => `<option ${s === state.pageSize ? 'selected' : ''}>${s}</option>`
   ).join('')}</select></label></footer>`;
