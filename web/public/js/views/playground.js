@@ -69,8 +69,7 @@ function saveTabs(tabs) {
   } catch {}
 }
 
-export const playgroundView = {
-  async render(ctx) {
+export async function render(ctx) {
     let allowedLangs = ['c', 'cpp', 'py'];
     try {
       const cfg = await api('/api/config');
@@ -147,7 +146,7 @@ export const playgroundView = {
 
               <div class="spacer" style="flex:1"></div>
 
-              <button type="button" class="pg-run-btn" data-run-btn title="Chạy code (Ctrl + Enter hoặc F9)">
+              <button type="button" class="pg-run-btn" data-pg-run-btn title="Chạy code (Ctrl + Enter hoặc F9)">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                 <span>Chạy code</span>
                 <kbd class="pg-kbd">Ctrl+↵</kbd>
@@ -167,6 +166,10 @@ export const playgroundView = {
               </div>
               <div class="pg-status-right">
                 <span data-pg-lint-status class="faint">Sẵn sàng</span>
+                <label class="assist-toggle" title="Gợi ý từ khóa và hàm khi gõ" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
+                  <input type="checkbox" data-pg-assist style="accent-color:var(--accent);cursor:pointer" />
+                  <span>Gợi ý code</span>
+                </label>
               </div>
             </footer>
           </section>
@@ -284,11 +287,25 @@ export const playgroundView = {
 
     updateStatus(curTab.code || '');
 
-    // Synchronize Input change
+    const assistCheck = $('[data-pg-assist]');
+    if (assistCheck && state.editor.setAssist) {
+      assistCheck.checked = Boolean(state.editor.assist);
+      assistCheck.addEventListener('change', (e) => {
+        state.editor.setAssist(e.target.checked);
+      });
+    }
+
+    // Synchronize Input change & Ctrl+Enter shortcut
     stdinEl.addEventListener('input', () => {
       const tab = getActiveTab();
       tab.input = stdinEl.value;
       saveTabs(state.tabs);
+    });
+    stdinEl.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runCode();
+      }
     });
 
     // Run Code Handler
@@ -737,8 +754,9 @@ export const playgroundView = {
       window.removeEventListener('keydown', onKeyDown);
       state.editor?.destroy?.();
     };
-  },
-};
+}
+
+export const playgroundView = { render };
 
 function renderTabsHtml(tabs, activeId) {
   return tabs

@@ -2,6 +2,13 @@
    MiniJudge - Code Online / Playground Styling
    ========================================================================== */
 
+#view:has(> .pg-page) {
+  height: calc(100dvh - var(--h-header));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .pg-page {
   display: flex;
   flex-direction: column;

@@ -7,13 +7,14 @@ import { fileURLToPath } from 'node:url';
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 describe('Code Online / Playground Component & View Tests', () => {
-  test('playground.js is valid ES module and exports playgroundView with render method', async () => {
+  test('playground.js is valid ES module and exports top-level render(ctx) compatible with main.js namespace import', async () => {
     const playgroundPath = path.join(WEB, 'public/js/views/playground.js');
     assert.ok(fs.existsSync(playgroundPath), 'playground.js must exist');
     const content = fs.readFileSync(playgroundPath, 'utf8');
 
-    assert.match(content, /export\s+const\s+playgroundView\s*=\s*\{/);
-    assert.match(content, /async\s+render\s*\(\s*ctx\s*\)/);
+    assert.match(content, /export\s+async\s+function\s+render\s*\(\s*ctx\s*\)/);
+    assert.match(content, /data-pg-run-btn/);
+    assert.doesNotMatch(content, /data-run-btn/);
     assert.match(content, /TEMPLATES/);
     assert.match(content, /LANG_NAMES/);
     assert.match(content, /LANG_EXTS/);
