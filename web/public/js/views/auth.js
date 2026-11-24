@@ -46,10 +46,13 @@ export async function render(ctx) {
                 </div>
 
                 <!-- CTA Button -->
-                <div class="hero-cta-group">
+                <div class="hero-cta-group" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
                   <button class="btn-start" id="btnStart" type="button">
                     Bắt đầu ngay
                   </button>
+                  <a class="btn-start" href="#/playground" style="background:rgba(15,23,42,0.72);backdrop-filter:blur(8px);border:1.5px solid rgba(255,255,255,0.28);color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:8px">
+                    <span>⚡ Code Online</span>
+                  </a>
                 </div>
               </div>
 

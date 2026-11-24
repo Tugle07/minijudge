@@ -27,6 +27,7 @@ import { submissionRoutes } from './routes/submission-routes.js';
 import { createGoogleClassroomService } from './lib/google-classroom.js';
 import { createClassroomRouter } from './routes/classroom-routes.js';
 import { createFriendRouter } from './routes/friend-routes.js';
+import { playgroundRoutes } from './routes/playground-routes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -186,8 +187,8 @@ app.get('/api/health', async (_req, res) => {
   res.status(judgeOk ? 200 : 503).json({ ok: judgeOk, problems: catalog.problems.length, queue: queue.pending });
 });
 
-/* Đang trong giờ thi: khóa phần luyện tập (đề, lịch sử, bảng xếp hạng) với thí sinh đã vào phòng. */
-const PRACTICE_API = /^\/api\/(home|sets|problems|submissions|leaderboard|me\/profile|users)(\/|$|\?)/;
+/* Đang trong giờ thi: khóa phần luyện tập (đề, lịch sử, bảng xếp hạng, code online) với thí sinh đã vào phòng. */
+const PRACTICE_API = /^\/api\/(home|sets|problems|submissions|leaderboard|me\/profile|users|playground)(\/|$|\?)/;
 app.use((req, res, next) => {
   if (!req.user || req.user.role === 'admin' || !PRACTICE_API.test(req.path)) return next();
   const active = contests.activeFor(req.user.id);
@@ -196,6 +197,7 @@ app.use((req, res, next) => {
 });
 
 app.use('/api', authRoutes({ db, auth, authLimit, settings, adminUsers: ADMIN_USERS }));
+app.use('/api', playgroundRoutes({ db, judge, settings, runLimit, checkLimit }));
 app.use('/api', createClassroomRouter(db, auth, classroomService, catalog, settings));
 app.use('/api', catalogRoutes({ db, catalog, stats, auth, settings, contests }));
 app.use('/api', contestRoutes({ db, catalog, contests, auth, queue, settings, submitLimit }));

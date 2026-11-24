@@ -131,6 +131,32 @@ describe('MiniJudge API', () => {
     assert.equal(pgRun.data.output.trim(), 'Result: 42');
     assert.ok(typeof pgRun.data.time_ms === 'number');
     assert.ok(typeof pgRun.data.memory_kb === 'number');
+
+    // Interactive Terminal (Stateless Replay): bước 1 dừng ở scanf chờ input, bước 2 nạp input và chạy hoàn tất
+    const interactiveCode = '#include <stdio.h>\nint main(void){ int x; printf("Nhap x: "); scanf("%d", &x); printf("x*3 = %d\\n", x * 3); return 0; }\n';
+    const step1 = await api('/api/playground/run', { method: 'POST', body: { source: interactiveCode, input: '', lang: 'c', interactive: true } });
+    assert.equal(step1.data.verdict, 'OK');
+    assert.equal(step1.data.waitingInput, true);
+    assert.equal(step1.data.output, 'Nhap x: ');
+
+    const step2 = await api('/api/playground/run', { method: 'POST', body: { source: interactiveCode, input: '14\n', lang: 'c', interactive: true } });
+    assert.equal(step2.data.verdict, 'OK');
+    assert.equal(step2.data.waitingInput, false);
+    assert.equal(step2.data.output, 'Nhap x: x*3 = 42\n');
+
+    // Tạo link chia sẻ Code Online và người ngoài (chưa đăng nhập) xem được không cần login
+    const shareRes = await api('/api/playground/shares', {
+      method: 'POST',
+      body: { title: 'demo.c', lang: 'c', source: interactiveCode, input: '14\n', result: step2.data },
+    });
+    assert.equal(shareRes.status, 201);
+    assert.ok(shareRes.data.id);
+
+    const guestView = await fetch(`${BASE}/api/playground/shares/${shareRes.data.id}`);
+    assert.equal(guestView.status, 200);
+    const sharedData = await guestView.json();
+    assert.equal(sharedData.title, 'demo.c');
+    assert.equal(sharedData.source, interactiveCode);
   });
 
   test('kiểm tra cú pháp khi đang gõ', async () => {

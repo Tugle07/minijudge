@@ -239,6 +239,18 @@ export function openDatabase(file) {
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON notifications(user_id, read_at, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS playground_shares (
+      id          TEXT PRIMARY KEY,
+      user_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      title       TEXT NOT NULL DEFAULT 'main.c',
+      lang        TEXT NOT NULL DEFAULT 'c',
+      source      TEXT NOT NULL,
+      input       TEXT NOT NULL DEFAULT '',
+      output_json TEXT,
+      created_at  INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_playground_shares_user ON playground_shares(user_id, created_at DESC);
   `);
   migrate(db);
   return db;

@@ -1,7 +1,7 @@
 import { api } from './api.js?v=548eb69b';
 import { clearDrafts, setDraftOwner } from './drafts.js?v=9506c3cf';
 import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton, themeIcon, themeTooltip, themeText, toast } from './ui.js?v=b772bd8a';
-import * as authView from './views/auth.js?v=4f7c272c';
+import * as authView from './views/auth.js?v=8d1d6faf';
 import * as contestView from './views/contest.js?v=71e4cc64';
 import * as contestsView from './views/contests.js?v=4ab60ec4';
 import * as homeView from './views/home.js?v=63179cd1';
@@ -11,7 +11,7 @@ import * as profileView from './views/profile.js?v=c92f8b6f';
 import * as courseView from './views/course.js?v=8adb7a51';
 import * as setView from './views/set.js?v=4a219c8b';
 import * as classView from './views/class.js?v=b7414866';
-import * as playgroundView from './views/playground.js?v=8007fbc3';
+import * as playgroundView from './views/playground.js?v=34f40706';
 import { mountNotificationBell } from './notifications.js?v=4ed91eed';
 
 try { sessionStorage.removeItem('mj_dismiss_gclass_prompt'); } catch {}
@@ -275,9 +275,13 @@ function onLoggedIn(userOrName, role = 'student', avatar = '', fullName = '') {
     };
   }
   setDraftOwner(app.user.username);
+  const nextHash = sessionStorage.getItem('mj_login_next');
+  sessionStorage.removeItem('mj_login_next');
   if (mustChangePw) {
     toast('⚠️ Bạn đang dùng mật khẩu mặc định. Vui lòng đổi mật khẩu mới để bảo mật tài khoản.');
     go('#/profile');
+  } else if (nextHash && nextHash.startsWith('#/playground')) {
+    go(nextHash);
   } else {
     go('#/home');
   }
@@ -288,7 +292,7 @@ async function router(opts = {}) {
   const [, page = 'home', arg, extra] = hashPath.split('/');
   const query = new URLSearchParams(hashSearch);
   const route = ROUTES[page] || ROUTES.home;
-  if (!app.user && route.view !== authView) return go('#/login');
+  if (!app.user && route.view !== authView && page !== 'playground') return go('#/login');
   if (app.user && route.view === authView) return go('#/home');
   if (app.user?.mustChangePw && page !== 'profile' && route.view !== authView) {
     toast('⚠️ Bạn cần đổi mật khẩu mặc định trước khi tiếp tục.');
@@ -299,7 +303,7 @@ async function router(opts = {}) {
   app.cleanup = null;
   document.body.classList.remove('editor-open');
   window.scrollTo(0, 0);
-  if (route.nav) {
+  if (route.nav && page !== 'playground') {
     renderTopbar(route.nav);
     if (!opts.skipNotifRefresh && notifCtl) {
       notifCtl.close?.();
@@ -319,7 +323,7 @@ async function router(opts = {}) {
   try {
     const ctx = { view, page, user: app.user, arg: arg && decodeURIComponent(arg), extra, query, onLoggedIn };
     app.cleanup = (await route.view.render(ctx)) || null;
-    if (page !== 'contest' && page !== 'login' && page !== 'register') {
+    if (page !== 'contest' && page !== 'playground' && page !== 'login' && page !== 'register') {
       setTimeout(checkStudentClassroomPrompt, 500);
     }
   } catch (err) {
