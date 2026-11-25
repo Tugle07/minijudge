@@ -1,0 +1,60 @@
+name: Test & Deploy
+
+# Quy trình CI/CD:
+#   push nhánh dev  -> chạy test (cloud) -> PASS thì tự deploy lên STAGING (8081, LAN)
+#   push nhánh main -> chạy test (cloud) -> PASS thì tự deploy lên PRODUCTION (8080, oj.tuxstudy.site)
+# Job deploy chạy trên self-hosted runner (nhãn: self-hosted, minijudge) đặt trong WSL máy phụ.
+
+on:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build lõi C (judge-cli cho test tích hợp)
+        run: sudo apt-get update && sudo apt-get install -y gcc make && make
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Cài deps & kiểm cú pháp web + judge
+        run: |
+          cd web && npm install
+          node --check server.js
+          for f in lib/*.js routes/*.js ../judge/worker.js; do node --check "$f"; done
+          for f in public/js/*.js public/js/views/*.js; do node --input-type=module --check < "$f"; done
+
+      - name: Test tích hợp (server thật + judge thật)
+        run: cd web && npm test
+
+  deploy-staging:
+    needs: test
+    if: github.ref == 'refs/heads/dev'
+    runs-on: [self-hosted, minijudge]
+    concurrency: deploy-staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Backup DB staging (VACUUM INTO, trong volume)
+        run: |
+          ts=$(date +%Y%m%d-%H%M%S)
+          docker exec minijudge-staging-web-1 node -e "const {DatabaseSync}=require('node:sqlite');new DatabaseSync('/data/minijudge.db').exec(\"VACUUM INTO '/data/backup-ci-$ts.db'\")" \
+            && echo "đã backup: /data/backup-ci-$ts.db" || echo "bỏ qua backup (chưa có container staging)"
+
+      - name: Build & khởi động lại staging
+        run: docker compose -p minijudge-staging -f docker-compose.yml -f docker-compose.staging.yml up -d --build web judge
+
+      - name: Kiểm tra staging đã chạy (8081)
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8081/api/health && echo " staging OK" && exit 0
+            sleep 2
+          done
+          docker compose -p minijudge-staging logs --tail 50 web judge
+          exit 1

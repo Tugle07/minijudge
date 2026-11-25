@@ -596,29 +596,33 @@
 }
 
 .pg-term-in {
-  color: var(--accent-text);
-  font-weight: 700;
+  color: var(--fg);
+  font-weight: 400;
 }
 
 .pg-term-input-wrap {
   display: inline-flex;
-  align-items: center;
-  min-width: 180px;
+  align-items: baseline;
   vertical-align: baseline;
+  min-width: 120px;
 }
 
 .pg-term-input {
-  background: var(--bg);
-  color: var(--accent-text);
-  border: 1.5px solid var(--accent);
-  border-radius: 4px;
-  padding: 1px 7px;
+  background: transparent;
+  color: var(--fg);
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
   font-family: var(--font-code);
   font-size: 13.5px;
-  font-weight: 700;
-  min-width: 210px;
+  line-height: 1.6;
+  font-weight: 400;
+  min-width: 160px;
+  width: 240px;
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 18%, transparent);
+  box-shadow: none;
+  caret-color: var(--fg);
 }
 
 .pg-term-exit {

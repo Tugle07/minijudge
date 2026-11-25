@@ -633,7 +633,7 @@ export async function render(ctx) {
       .join('');
 
     const promptHtml = term.waitingInput
-      ? `<span class="pg-term-input-wrap"><input type="text" class="pg-term-input" data-term-live-input placeholder="Nhập tại đây rồi nhấn Enter…" autocomplete="off" spellcheck="false" /></span>`
+      ? `<span class="pg-term-input-wrap"><input type="text" class="pg-term-input" data-term-live-input autocomplete="off" spellcheck="false" /></span>`
       : '';
 
     const emptyNotice =
