@@ -14,7 +14,7 @@ export async function render(ctx) {
     loading: false,
     errors: {},
     general: '',
-    form: { user: '', pw: '', pw2: '', code: '' }
+    form: { user: '', pw: '', pw2: '', code: '', role: 'student' }
   };
 
   const queryErr = ctx.query?.get('error');
@@ -120,6 +120,19 @@ export async function render(ctx) {
                     <span class="rule-chip" data-rule="match"><span class="rule-icon">•</span> <span class="rule-text">Trùng khớp với mật khẩu trên</span></span>
                   </div>
                   ${!isLogin && state.errors.pw2 && !['Nhập lại mật khẩu', 'invalid'].includes(state.errors.pw2) ? `<span class="err-text">${esc(state.errors.pw2)}</span>` : ''}
+                </div>
+
+                <div class="input-group form-control" data-field="role">
+                  <div style="font-size:12.5px;font-weight:600;color:var(--fg2);margin-bottom:6px">Loại tài khoản đăng ký</div>
+                  <div role="radiogroup" aria-label="Loại tài khoản" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                    <button type="button" role="radio" data-reg-role="student" aria-checked="${state.form.role !== 'teacher'}" class="auth-role-opt ${state.form.role !== 'teacher' ? 'on' : ''}" style="display:flex;align-items:center;justify-content:center;gap:7px;height:40px;border-radius:var(--r-sm);border:1.5px solid ${state.form.role !== 'teacher' ? 'var(--accent)' : 'var(--line2)'};background:${state.form.role !== 'teacher' ? 'color-mix(in oklch, var(--accent) 14%, var(--bg))' : 'var(--bg)'};color:var(--fg);font-size:13.5px;font-weight:600;cursor:pointer;transition:all .15s">
+                      <span>🎓 Sinh viên</span>
+                    </button>
+                    <button type="button" role="radio" data-reg-role="teacher" aria-checked="${state.form.role === 'teacher'}" class="auth-role-opt ${state.form.role === 'teacher' ? 'on' : ''}" style="display:flex;align-items:center;justify-content:center;gap:7px;height:40px;border-radius:var(--r-sm);border:1.5px solid ${state.form.role === 'teacher' ? 'var(--accent)' : 'var(--line2)'};background:${state.form.role === 'teacher' ? 'color-mix(in oklch, var(--accent) 14%, var(--bg))' : 'var(--bg)'};color:var(--fg);font-size:13.5px;font-weight:600;cursor:pointer;transition:all .15s">
+                      <span>👨‍🏫 Giảng viên</span>
+                    </button>
+                  </div>
+                  <span class="help-text" data-role-help>${state.form.role === 'teacher' ? 'Tạo lớp học riêng, biên soạn học liệu, giao bài và tổ chức thi.' : 'Tham gia lớp học, luyện bài tập và thi trực tuyến.'}</span>
                 </div>
 
                 <div class="input-group form-control" data-field="code">
@@ -427,7 +440,7 @@ export async function render(ctx) {
     Object.assign(state, { loading: true, errors: {}, general: '' });
     draw();
     try {
-      const body = { username: user.trim(), password: pw, code };
+      const body = { username: user.trim(), password: pw, code, role: state.form.role || 'student' };
       const res = await api(isLogin ? '/api/login' : '/api/register', { method: 'POST', body });
       ctx.onLoggedIn(res);
     } catch (err) {
@@ -552,6 +565,25 @@ export async function render(ctx) {
     const tab = e.target.closest('[data-tab]');
     if (tab) {
       setTab(tab.dataset.tab);
+    }
+    const roleBtn = e.target.closest('[data-reg-role]');
+    if (roleBtn) {
+      const nextRole = roleBtn.dataset.regRole === 'teacher' ? 'teacher' : 'student';
+      state.form.role = nextRole;
+      ctx.view.querySelectorAll('[data-reg-role]').forEach((btn) => {
+        const active = btn.dataset.regRole === nextRole;
+        btn.classList.toggle('on', active);
+        btn.setAttribute('aria-checked', String(active));
+        btn.style.borderColor = active ? 'var(--accent)' : 'var(--line2)';
+        btn.style.background = active ? 'color-mix(in oklch, var(--accent) 14%, var(--bg))' : 'var(--bg)';
+      });
+      const helpEl = ctx.view.querySelector('[data-role-help]');
+      if (helpEl) {
+        helpEl.textContent =
+          nextRole === 'teacher'
+            ? 'Tạo lớp học riêng, biên soạn học liệu, giao bài và tổ chức thi.'
+            : 'Tham gia lớp học, luyện bài tập và thi trực tuyến.';
+      }
     }
     if (e.target.closest('[data-pw]')) {
       togglePw();

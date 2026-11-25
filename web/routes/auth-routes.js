@@ -31,7 +31,7 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
 
   r.post('/register', authLimit, (req, res) => {
     if (!settings.allowRegister) return res.status(403).json({ error: 'Lớp đang tạm khóa đăng ký mới' });
-    const { username, password, code } = req.body ?? {};
+    const { username, password, code, role: rawRole } = req.body ?? {};
     const errors = {};
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) {
       errors.user = 'Tên đăng nhập gồm 3–24 ký tự: chữ, số hoặc _';
@@ -49,7 +49,8 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
     if (Object.keys(errors).length) return res.status(400).json({ error: 'Thông tin chưa hợp lệ', fields: errors });
 
     const { hash, salt } = hashPassword(password);
-    const role = isBootstrapAdmin(username) ? 'admin' : 'student';
+    const requestedRole = String(rawRole || '').trim().toLowerCase() === 'teacher' ? 'teacher' : 'student';
+    const role = isBootstrapAdmin(username) ? 'admin' : requestedRole;
     const { lastInsertRowid } = db
       .prepare('INSERT INTO users (username, pass_hash, salt, role, created_at) VALUES (?, ?, ?, ?, ?)')
       .run(username, hash, salt, role, Date.now());

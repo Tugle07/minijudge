@@ -223,5 +223,11 @@ describe('MiniJudge API', () => {
     assert.equal(reg.status, 201);
     assert.equal(reg.data.role, 'student');
     assert.equal((await a('/api/admin/settings')).status, 403);
+
+    const tch = client();
+    const tchReg = await tch('/api/register', { method: 'POST', body: { username: 'gv_moi_dk', password: 'matkhau-test', code: CODE, role: 'teacher' } });
+    assert.equal(tchReg.status, 201);
+    assert.equal(tchReg.data.role, 'teacher');
+    assert.equal((await tch('/api/me')).data.user.role, 'teacher');
   });
 });
