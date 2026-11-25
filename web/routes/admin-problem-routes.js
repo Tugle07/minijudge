@@ -27,6 +27,22 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
   );
   const deleteMeta = db.prepare('DELETE FROM problem_meta WHERE id = ?');
 
+  const userRoleStmt = db.prepare('SELECT role FROM users WHERE id = ?');
+  const isSharedClassTeacher = db.prepare(`
+    SELECT 1
+    FROM class_managers cm1
+    JOIN class_managers cm2 ON cm1.classroom_id = cm2.classroom_id
+    WHERE cm1.user_id = ? AND cm2.user_id = ?
+    LIMIT 1
+  `);
+
+  const isSystemOrAdminProblem = (p) => {
+    if (!p) return false;
+    if (Boolean(p.isLibrary) || p.origin === 'repo' || p.createdBy == null) return true;
+    const creator = userRoleStmt.get(Number(p.createdBy));
+    return !creator || creator.role === 'admin';
+  };
+
   /** True when user is Admin or owns this web-created custom problem. */
   const canEditProblem = (user, p) => {
     if (!user || !p) return false;
@@ -37,14 +53,23 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
     return false;
   };
 
-  /** True when user can list/read this problem in the management workspace. */
+  /** True when user can list/read this problem in the management workspace.
+   *  Teachers are isolated from other teachers' custom problems unless they co-manage a class together. */
   const canViewProblem = (user, p) => {
     if (!user || !p) return false;
     if (user.role === 'admin') return true;
     if (p.createdBy != null && Number(p.createdBy) === Number(user.id)) return true;
     if (p.status === 'deleted') return false;
     const vis = p.visibility || (p.status === 'pub' ? 'public' : 'draft');
-    return p.status === 'pub' && (Boolean(p.isLibrary) || vis === 'public');
+    if (p.status !== 'pub' || vis === 'draft') return false;
+    if (isSystemOrAdminProblem(p)) {
+      return Boolean(p.isLibrary) || vis === 'public';
+    }
+    // Custom problem created by another teacher: only visible if co-managing a class with that teacher
+    if (user.role === 'teacher' && p.createdBy != null) {
+      return Boolean(isSharedClassTeacher.get(Number(user.id), Number(p.createdBy)));
+    }
+    return false;
   };
 
   /** Checks whether teacher owns the target set (directly or via course_meta). */
@@ -92,30 +117,45 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
     }
     return p;
   };
-  const detail = (p) => ({
-    id: p.id,
-    origin: p.origin,
-    overridesRepo: Boolean(p.overridesRepo),
-    createdBy: p.createdBy ?? null,
-    isLibrary: Boolean(p.isLibrary),
-    title: p.title,
-    timeMs: p.timeMs,
-    memoryMb: p.memoryMb,
-    difficulty: p.difficulty,
-    status: p.status,
-    visibility: p.visibility || (p.status === 'pub' ? 'public' : 'draft'),
-    allowUsers: p.allowUsers || [],
-    tags: p.tags,
-    statement: p.statement,
-    hint: p.hint,
-    solution: p.solution,
-    sets: catalog.sets.filter((s) => s.problems.includes(p.id)).map((s) => ({ id: s.id, short: s.short })),
-    tests: store.listTests(p.id, p.root),
-    testCount: p.tests,
-    subtasks: p.subtasks,
-    subtasksSource: p.subtasksSource,
-    fileSubtasks: p.fileSubtasks,
-  });
+  const detail = (p, viewer = null) => {
+    const canSeeSecrets = !viewer || canEditProblem(viewer, p);
+    const allTests = store.listTests(p.id, p.root);
+    const visibleTests = canSeeSecrets
+      ? allTests
+      : allTests.map((t) =>
+          t.sample
+            ? t
+            : {
+                ...t,
+                input: '(Test ẩn — chỉ chủ sở hữu đề mới xem được)',
+                output: '(Test ẩn — chỉ chủ sở hữu đề mới xem được)',
+              },
+        );
+    return {
+      id: p.id,
+      origin: p.origin,
+      overridesRepo: Boolean(p.overridesRepo),
+      createdBy: p.createdBy ?? null,
+      isLibrary: Boolean(p.isLibrary),
+      title: p.title,
+      timeMs: p.timeMs,
+      memoryMb: p.memoryMb,
+      difficulty: p.difficulty,
+      status: p.status,
+      visibility: p.visibility || (p.status === 'pub' ? 'public' : 'draft'),
+      allowUsers: canSeeSecrets ? (p.allowUsers || []) : [],
+      tags: p.tags,
+      statement: p.statement,
+      hint: p.hint,
+      solution: canSeeSecrets ? p.solution : '',
+      sets: catalog.sets.filter((s) => s.problems.includes(p.id)).map((s) => ({ id: s.id, short: s.short })),
+      tests: visibleTests,
+      testCount: p.tests,
+      subtasks: p.subtasks,
+      subtasksSource: p.subtasksSource,
+      fileSubtasks: p.fileSubtasks,
+    };
+  };
 
   r.get('/problems', (req, res) => {
     const stats = adminStats.problemStats(req.user);
@@ -305,7 +345,7 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
 
   r.get('/problems/:id', (req, res) => {
     const p = requireViewable(req, res);
-    if (p) res.json(detail(p));
+    if (p) res.json(detail(p, req.user));
   });
 
   r.post('/problems', (req, res) => {
@@ -410,12 +450,16 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
     res.json({ added, tests: store.listTests(p.id) });
   });
 
-  /* Đọc một test (toàn bộ nội dung, không bị cắt) để Admin chỉnh sửa. */
+  /* Đọc một test (toàn bộ nội dung, không bị cắt) để Admin hoặc chủ sở hữu đề chỉnh sửa. */
   r.get('/problems/:id/tests/:n', (req, res) => {
     const p = requireViewable(req, res);
     if (!p) return;
+    const testNum = Number(req.params.n);
+    if (!canEditProblem(req.user, p) && !(Array.isArray(p.sampleTests) && p.sampleTests.includes(testNum))) {
+      return res.status(403).json({ error: 'Bạn chỉ xem được nội dung test ẩn của bài tập do chính mình biên soạn' });
+    }
     try {
-      res.json(store.readTest(p.id, Number(req.params.n), p.root));
+      res.json(store.readTest(p.id, testNum, p.root));
     } catch (e) {
       res.status(e.status || 500).json({ error: e.message });
     }

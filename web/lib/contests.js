@@ -167,13 +167,54 @@ export function createContests(db, catalog) {
       status: row.status,
       visibility: row.visibility || (row.status === 'published' ? 'public' : 'draft'),
       createdBy: row.created_by || null,
-      settings: { code: '', ipPrefixes: [], allowUsers: [], publishResults: false, boardAfterFinish: true, blockMultiScreen: true, beepOnLeave: true, blockPaste: true, desktopOnly: true, showSubtaskNotes: false, ...JSON.parse(row.settings || '{}') },
+      settings: { code: '', ipPrefixes: [], allowUsers: [], classIds: [], publishResults: false, boardAfterFinish: true, blockMultiScreen: true, beepOnLeave: true, blockPaste: true, desktopOnly: true, showSubtaskNotes: false, ...JSON.parse(row.settings || '{}') },
       createdAt: row.created_at,
     };
 
-  const isUserAllowed = (allowUsers, user) => {
+  const canManageContest = (c, user) => {
+    if (!c || !user) return false;
+    if (user.role === 'admin') return true;
+    if (user.role !== 'teacher') return false;
+    if (c.createdBy != null && Number(c.createdBy) === Number(user.id)) return true;
+    const classIds = Array.isArray(c.settings?.classIds) ? c.settings.classIds.map(Number).filter(Boolean) : [];
+    if (classIds.length > 0) {
+      const ph = classIds.map(() => '?').join(',');
+      const co = db.prepare(`SELECT 1 FROM class_managers WHERE user_id = ? AND classroom_id IN (${ph}) LIMIT 1`).get(user.id, ...classIds);
+      if (co) return true;
+    }
+    if (c.createdBy != null) {
+      const shared = db.prepare(`
+        SELECT 1 FROM class_managers cm1
+        JOIN class_managers cm2 ON cm2.classroom_id = cm1.classroom_id
+        WHERE cm1.user_id = ? AND cm2.user_id = ?
+        LIMIT 1
+      `).get(user.id, Number(c.createdBy));
+      if (shared) return true;
+    }
+    return false;
+  };
+
+  const isUserInContestClasses = (c, user) => {
+    if (!c || !user?.id) return false;
+    const classIds = Array.isArray(c.settings?.classIds) ? c.settings.classIds.map(Number).filter(Boolean) : [];
+    if (!classIds.length) return false;
+    const ph = classIds.map(() => '?').join(',');
+    const inClass = db.prepare(`
+      SELECT 1 FROM classroom_students
+      WHERE user_id = ? AND classroom_id IN (${ph}) AND (status = 'approved' OR status IS NULL)
+      UNION
+      SELECT 1 FROM class_staff
+      WHERE user_id = ? AND classroom_id IN (${ph})
+      LIMIT 1
+    `).get(user.id, ...classIds, user.id, ...classIds);
+    return Boolean(inClass);
+  };
+
+  const isUserAllowed = (allowUsers, user, c = null) => {
     if (!user) return false;
     if (user.role === 'admin') return true;
+    if (c && canManageContest(c, user)) return true;
+    if (c && isUserInContestClasses(c, user)) return true;
     if (!Array.isArray(allowUsers) || !allowUsers.length) return false;
     const username = String(user.username || '').trim().toLowerCase();
     return allowUsers.some((u) => String(u || '').trim().toLowerCase() === username);
@@ -181,10 +222,11 @@ export function createContests(db, catalog) {
 
   const canAccessContest = (c, user) => {
     if (!c) return false;
-    if (user?.role === 'admin') return true;
+    if (user?.role === 'admin' || canManageContest(c, user)) return true;
     const vis = c.visibility || (c.status === 'published' ? 'public' : 'draft');
     if (vis === 'draft' || c.status === 'draft') return false;
-    if (vis === 'restricted') return isUserAllowed(c.settings?.allowUsers, user);
+    const hasClasses = Array.isArray(c.settings?.classIds) && c.settings.classIds.length > 0;
+    if (vis === 'restricted' || hasClasses) return isUserAllowed(c.settings?.allowUsers, user, c);
     return true; // 'public', 'unlisted'
   };
 
@@ -193,7 +235,9 @@ export function createContests(db, catalog) {
     const vis = c.visibility || (c.status === 'published' ? 'public' : 'draft');
     if (vis === 'draft' || c.status === 'draft') return false;
     if (vis === 'unlisted') return false; // Hidden from public contest list!
-    if (vis === 'restricted') return isUserAllowed(c.settings?.allowUsers, user);
+    if (user?.role === 'admin' || canManageContest(c, user)) return true;
+    const hasClasses = Array.isArray(c.settings?.classIds) && c.settings.classIds.length > 0;
+    if (vis === 'restricted' || hasClasses) return isUserAllowed(c.settings?.allowUsers, user, c);
     return true; // 'public'
   };
 
@@ -407,14 +451,33 @@ export function createContests(db, catalog) {
     return parse(q.get.get(Number(id)));
   }
 
-  /* Ai được xem bảng xếp hạng: Admin; thí sinh đã hoàn tất bài làm (bấm kết thúc hoặc hết giờ) nếu bật boardAfterFinish;
+  /* Ai được xem bảng xếp hạng: Admin / Giảng viên phụ trách; thí sinh đã hoàn tất bài làm (bấm kết thúc hoặc hết giờ) nếu bật boardAfterFinish;
    * mọi người sau giờ thi nếu Admin đã công bố kết quả. */
   function canSeeBoard(c, user, me) {
-    if (user.role === 'admin') return true;
+    if (user?.role === 'admin' || canManageContest(c, user)) return true;
     const ended = phase(c) === 'ended';
     if (ended) return true;
     const isFinished = Boolean(me && (me.finished_at || (me.joined_at && Date.now() >= c.endAt)));
     return Boolean(me && c.settings.boardAfterFinish !== false && isFinished);
+  }
+
+  function lockedProblemIdsForUser(user) {
+    if (user?.role === 'admin') return new Set();
+    const now = Date.now();
+    if (!user || user.role !== 'teacher') {
+      return new Set(q.lockedProblems.all(now).map((r) => r.problem_id));
+    }
+    const activeContests = q.all.all().map(parse).filter((c) => c.status === 'published' && c.endAt > now);
+    const locked = new Set();
+    for (const c of activeContests) {
+      if (canManageContest(c, user)) continue;
+      for (const cp of q.problems.all(c.id)) {
+        const p = catalog.problemMap.get(cp.problem_id);
+        if (p && p.createdBy != null && Number(p.createdBy) === Number(user.id)) continue;
+        locked.add(cp.problem_id);
+      }
+    }
+    return locked;
   }
 
   return {
@@ -429,6 +492,7 @@ export function createContests(db, catalog) {
     activeFor: (userId, now = Date.now()) => parse(q.activeFor.get(userId, now, now)),
     /* Bài đang nằm trong cuộc thi chưa kết thúc: ẩn khỏi phần luyện tập để không lộ đề. */
     lockedProblemIds: () => new Set(q.lockedProblems.all(Date.now()).map((r) => r.problem_id)),
+    lockedProblemIdsForUser,
     incidentsOf: (contestId, userId) => countIncidents(q.userEventTimes.all(contestId, userId)),
     logEvent: (contestId, userId, type, detail = '') => q.insertEvent.run(contestId, userId, type, String(detail).slice(0, 300), Date.now()),
     scoreSubmission,
@@ -437,6 +501,8 @@ export function createContests(db, catalog) {
     similar,
     canAccessContest,
     canListContest,
+    canManageContest,
+    isUserInContestClasses,
     isUserAllowed,
   };
 }

@@ -16,10 +16,15 @@ function readSettings(b) {
       .map((s) => String(s).trim())
       .filter(Boolean)
       .slice(0, 500);
+  const classIds = (Array.isArray(b.classIds) ? b.classIds : [])
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n > 0)
+    .slice(0, 100);
   return {
     code: String(b.code ?? '').trim().slice(0, 40),
     ipPrefixes: list(b.ipPrefixes).map((s) => s.slice(0, 45)),
     allowUsers: list(b.allowUsers).map((s) => s.slice(0, 40)),
+    classIds: [...new Set(classIds)],
     publishResults: Boolean(b.publishResults),
     boardAfterFinish: b.boardAfterFinish !== false,
     blockMultiScreen: b.blockMultiScreen !== false,
@@ -41,8 +46,8 @@ export function adminContestRoutes({ db, catalog, contests, auth }) {
       res.status(404).json({ error: 'Không tìm thấy cuộc thi' });
       return null;
     }
-    if (req.user?.role === 'teacher' && c.createdBy !== req.user.id) {
-      res.status(403).json({ error: 'Bạn chỉ có quyền quản lý cuộc thi do mình tạo' });
+    if (req.user?.role === 'teacher' && !contests.canManageContest(c, req.user)) {
+      res.status(403).json({ error: 'Bạn chỉ có quyền quản lý cuộc thi của mình hoặc của lớp đồng phụ trách' });
       return null;
     }
     return c;
@@ -70,7 +75,7 @@ export function adminContestRoutes({ db, catalog, contests, auth }) {
   r.get('/contests', (req, res) => {
     let list = contests.list();
     if (req.user?.role === 'teacher') {
-      list = list.filter((c) => c.createdBy === req.user.id);
+      list = list.filter((c) => contests.canManageContest(c, req.user));
     }
     res.json(list.map(summary));
   });

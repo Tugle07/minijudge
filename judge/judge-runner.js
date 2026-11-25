@@ -114,14 +114,14 @@ function syntaxCheck(workRoot, source, lang = 'c') {
 
     if (filename.endsWith('.pypy')) {
       const pypy = process.env.MJ_PYPY || 'pypy3';
-      execFile(pypy, ['-m', 'py_compile', filename], opts, (err, _out, stderr) => {
+      execFile(...sandboxed(pypy, ['-m', 'py_compile', filename]), opts, (err, _out, stderr) => {
         fs.rmSync(dir, { recursive: true, force: true });
         if (err && err.code === 'ENOENT') return resolve({ ok: false, log: '' });
         resolve({ ok: !err, log: stripPaths(String(stderr || ''), dir).slice(0, 16384) });
       });
     } else if (filename.endsWith('.py')) {
       const py = process.env.MJ_PYTHON || 'python3';
-      execFile(py, ['-m', 'py_compile', filename], opts, (err, _out, stderr) => {
+      execFile(...sandboxed(py, ['-m', 'py_compile', filename]), opts, (err, _out, stderr) => {
         fs.rmSync(dir, { recursive: true, force: true });
         if (err && err.code === 'ENOENT') return resolve({ ok: false, log: '' });
         resolve({ ok: !err, log: stripPaths(String(stderr || ''), dir).slice(0, 16384) });

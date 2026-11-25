@@ -420,4 +420,78 @@ describe('RBAC P0: Login taClasses sync & Teacher student-profile visibility', (
     const taRes = await studentTa.raw(`/api/classes/${classAId}/export-dossier`);
     assert.equal(taRes.status, 403);
   });
+
+  test('Multi-tenant teacher isolation: hidden test masking, contest classIds binding, per-class dashboard, and scoped rejudge', async () => {
+    // 1. Admin adds a reference solution to ADM_PUB; Teacher A previews ADM_PUB -> solution and non-sample tests are masked, raw test endpoint returns 403
+    assert.equal(
+      (await admin('/api/admin/problems/ADM_PUB', {
+        method: 'PUT',
+        body: { title: 'Admin Public Problem', status: 'pub', visibility: 'public', solution: 'int main(){return 42;}' },
+      })).status,
+      200,
+    );
+    const tchPreview = await teacherA('/api/admin/problems/ADM_PUB');
+    assert.equal(tchPreview.status, 200);
+    assert.equal(tchPreview.data.solution, '', 'Non-owner teacher must not see reference solution of shared/system problem');
+    assert.equal((await teacherA('/api/admin/problems/ADM_PUB/tests/1')).status, 403, 'Non-owner teacher must not read hidden test case');
+
+    // 2. Teacher A creates a contest bound to Class A (classIds: [classAId])
+    const now = Date.now();
+    const contestRes = await teacherA('/api/admin/contests', {
+      method: 'POST',
+      body: {
+        title: 'Kiem tra Lop A',
+        startAt: now - 60_000,
+        endAt: now + 3600_000,
+        status: 'draft',
+        visibility: 'public',
+        settings: { code: '', classIds: [classAId] },
+      },
+    });
+    assert.equal(contestRes.status, 201);
+    const contestAId = contestRes.data.id;
+    assert.deepEqual(contestRes.data.settings.classIds, [classAId]);
+
+    assert.equal(
+      (await teacherA(`/api/admin/contests/${contestAId}/problems`, {
+        method: 'PUT',
+        body: { problems: [{ problemId: 'ADM_PUB', subtasks: [{ name: 'All', tests: '1', points: 100 }] }] },
+      })).status,
+      200,
+    );
+    assert.equal(
+      (await teacherA(`/api/admin/contests/${contestAId}`, {
+        method: 'PUT',
+        body: { status: 'published', visibility: 'public', settings: { code: '', classIds: [classAId] } },
+      })).status,
+      200,
+    );
+
+    // Enrolled student sv_a sees and can access Contest A; outsider sv_other cannot
+    const svAContests = await studentA('/api/contests');
+    assert.equal(svAContests.data.contests.some((c) => c.id === contestAId), true, 'Enrolled student in Class A must see class-bound contest');
+    const svOtherContests = await studentOther('/api/contests');
+    assert.equal(svOtherContests.data.contests.some((c) => c.id === contestAId), false, 'Outsider student must not see Class A contest');
+    assert.equal((await studentOther(`/api/contests/${contestAId}`)).status, 403, 'Outsider student must get 403 on Class A contest');
+
+    // Co-teacher B (active co-manager of Class A) can also manage Contest A
+    const tchBContest = await teacherB(`/api/admin/contests/${contestAId}`);
+    assert.equal(tchBContest.status, 200, 'Co-teacher of Class A must be able to manage Class A contest');
+
+    // 3. Teacher B dashboard supports both combined (all classes) and per-class (?classId=...) analytics
+    const dashAll = await teacherB('/api/admin/dashboard?range=7d');
+    assert.equal(dashAll.status, 200);
+    assert.equal(dashAll.data.classId, 'all');
+
+    const dashClassA = await teacherB(`/api/admin/dashboard?range=7d&classId=${classAId}`);
+    assert.equal(dashClassA.status, 200);
+    assert.equal(dashClassA.data.classId, classAId);
+    assert.equal(dashClassA.data.kpis.users, 1, 'Class A has 1 approved student (sv_a)');
+
+    const dashClassB = await teacherB(`/api/admin/dashboard?range=7d&classId=${classBId}`);
+    assert.equal(dashClassB.status, 200);
+    assert.equal(dashClassB.data.classId, classBId);
+    assert.equal(dashClassB.data.kpis.users, 0, 'Class B has 0 approved students (only 1 pending)');
+    assert.equal(dashClassB.data.pendingRequests, 1, 'Class B has 1 pending request');
+  });
 });

@@ -2,7 +2,7 @@
  * keyOf mặc định tính theo IP + tài khoản: cả lớp ngồi chung wifi trường có chung một IP công khai,
  * nếu chỉ tính theo IP thì một người nộp nhanh sẽ chặn luôn cả lớp. */
 export const byIpAndUser = (req) =>
-  `${req.clientIp}|${req.user?.id ?? String(req.body?.username ?? '').trim().toLowerCase()}`;
+  `${req.clientIp}|${req.user?.id ? `u:${req.user.id}` : 'guest'}`;
 
 export function createRateLimit({ windowMs, max, message, keyOf = byIpAndUser }) {
   const hits = new Map();

@@ -23,8 +23,23 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     } catch {
       health = { ok: false };
     }
-    res.json({ ...adminStats.dashboard(range, req.user), judge: { ok: Boolean(health.ok), queue: queue.pending } });
+    res.json({ ...adminStats.dashboard(range, req.user, req.query.classId), judge: { ok: Boolean(health.ok), queue: queue.pending } });
   });
+
+  const canTeacherManageOwner = (teacherUser, ownerUsername) => {
+    if (!teacherUser || teacherUser.role !== 'teacher') return false;
+    const cleanOwner = String(ownerUsername || '').trim().toLowerCase();
+    if (!cleanOwner) return false;
+    if (cleanOwner === String(teacherUser.username || '').trim().toLowerCase()) return true;
+    const co = db.prepare(`
+      SELECT 1 FROM class_managers cm1
+      JOIN class_managers cm2 ON cm2.classroom_id = cm1.classroom_id
+      JOIN users u ON u.id = cm2.user_id
+      WHERE cm1.user_id = ? AND LOWER(u.username) = ?
+      LIMIT 1
+    `).get(teacherUser.id, cleanOwner);
+    return Boolean(co);
+  };
 
   /* ---------- Khối bài ---------- */
   const saveSets = (sets) => {
@@ -64,7 +79,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       const metaMap = getCoursesMeta();
       allSets = allSets.filter((s) => {
         const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
-        return owner.toLowerCase() === req.user.username.toLowerCase();
+        return canTeacherManageOwner(req.user, owner);
       });
     }
     res.json(
@@ -95,7 +110,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       const metaMap = getCoursesMeta();
       if (!isNew && idx >= 0) {
         const owner = (sets[idx].group && metaMap[sets[idx].group]?.ownerUsername) || sets[idx].ownerUsername || 'tugle07';
-        if (owner.toLowerCase() !== req.user.username.toLowerCase()) {
+        if (!canTeacherManageOwner(req.user, owner)) {
           return res.status(403).json({ error: 'Bạn chỉ có quyền chỉnh sửa khối bài tập của mình' });
         }
       }
@@ -106,6 +121,18 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       if (user.role === 'admin') return true;
       if (p.createdBy != null && Number(p.createdBy) === Number(user.id)) return true;
       if (p.status === 'deleted') return false;
+      if (p.createdBy != null && user.role === 'teacher') {
+        const co = db.prepare(`
+          SELECT 1 FROM class_managers cm1
+          JOIN class_managers cm2 ON cm2.classroom_id = cm1.classroom_id
+          WHERE cm1.user_id = ? AND cm2.user_id = ?
+          LIMIT 1
+        `).get(user.id, Number(p.createdBy));
+        if (co) return true;
+      }
+      const isSysOrAdmin = Boolean(p.isLibrary) || p.origin === 'repo' || Boolean(p.overridesRepo) || p.createdBy == null ||
+        db.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'admin'").get(Number(p.createdBy));
+      if (!isSysOrAdmin) return false;
       const vis = p.visibility || (p.status === 'pub' ? 'public' : 'draft');
       return p.status === 'pub' && (Boolean(p.isLibrary) || vis === 'public');
     };
@@ -154,7 +181,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     if (req.user?.role === 'teacher') {
       const metaMap = getCoursesMeta();
       const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
-      if (owner.toLowerCase() !== req.user.username.toLowerCase()) {
+      if (!canTeacherManageOwner(req.user, owner)) {
         return res.status(403).json({ error: 'Bạn chỉ có quyền thay đổi trạng thái khối bài tập của mình' });
       }
     }
@@ -193,7 +220,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     if (req.user?.role === 'teacher') {
       const metaMap = getCoursesMeta();
       const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
-      if (owner.toLowerCase() !== req.user.username.toLowerCase()) {
+      if (!canTeacherManageOwner(req.user, owner)) {
         return res.status(403).json({ error: 'Bạn chỉ có quyền xóa khối bài tập của mình' });
       }
     }
@@ -212,7 +239,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       if (ids.includes(s.id)) {
         if (req.user?.role === 'teacher') {
           const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
-          if (owner.toLowerCase() !== req.user.username.toLowerCase()) continue;
+          if (!canTeacherManageOwner(req.user, owner)) continue;
         }
         if (typeof group === 'string') s.group = group.trim().slice(0, 60);
         if (visibility && ['public', 'unlisted', 'restricted', 'draft'].includes(visibility)) {
@@ -274,9 +301,9 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       };
     });
 
-    // Nếu là Giảng viên: Chỉ quản lý các khóa học của mình
+    // Nếu là Giảng viên: Chỉ quản lý các khóa học của mình hoặc của lớp đồng quản lý
     if (_req.user?.role === 'teacher') {
-      courses = courses.filter(c => (c.meta?.ownerUsername || '').toLowerCase() === _req.user.username.toLowerCase());
+      courses = courses.filter((c) => canTeacherManageOwner(_req.user, c.meta?.ownerUsername || ''));
     }
 
     res.json(courses);
@@ -454,7 +481,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     const existingMeta = metaMap[oldName] || {};
     if (req.user?.role === 'teacher') {
       const currentOwner = (existingMeta.ownerUsername || 'tugle07').toLowerCase();
-      if (currentOwner !== req.user.username.toLowerCase()) {
+      if (!canTeacherManageOwner(req.user, currentOwner)) {
         return res.status(403).json({ error: 'Bạn chỉ có quyền quản trị khóa học của mình' });
       }
     }
@@ -510,7 +537,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     const metaMap = getCoursesMeta();
     if (req.user?.role === 'teacher') {
       const currentOwner = (metaMap[name]?.ownerUsername || 'tugle07').toLowerCase();
-      if (currentOwner !== req.user.username.toLowerCase()) {
+      if (!canTeacherManageOwner(req.user, currentOwner)) {
         return res.status(403).json({ error: 'Bạn chỉ có quyền xóa khóa học của mình' });
       }
     }
@@ -619,12 +646,22 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
 
   r.post('/rejudge', (req, res) => {
     const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Number.isInteger).slice(0, 500);
-    const reset = db.prepare(
-      "UPDATE submissions SET verdict = 'PENDING', time_ms = NULL, memory_kb = NULL, tests_passed = NULL, tests_json = NULL, compile_log = NULL, fail_output = NULL WHERE id = ? AND verdict != 'PENDING'",
-    );
+    const reset = req.user?.role === 'teacher'
+      ? db.prepare(
+          `UPDATE submissions SET verdict = 'PENDING', time_ms = NULL, memory_kb = NULL, tests_passed = NULL, tests_json = NULL, compile_log = NULL, fail_output = NULL
+           WHERE id = ? AND verdict != 'PENDING' AND user_id IN (
+             SELECT cs.user_id FROM classroom_students cs
+             WHERE cs.classroom_id IN (SELECT classroom_id FROM class_managers WHERE user_id = ?)
+               AND (cs.status = 'approved' OR cs.status IS NULL)
+           )`,
+        )
+      : db.prepare(
+          "UPDATE submissions SET verdict = 'PENDING', time_ms = NULL, memory_kb = NULL, tests_passed = NULL, tests_json = NULL, compile_log = NULL, fail_output = NULL WHERE id = ? AND verdict != 'PENDING'",
+        );
     let n = 0;
     for (const id of ids) {
-      if (reset.run(id).changes) {
+      const info = req.user?.role === 'teacher' ? reset.run(id, req.user.id) : reset.run(id);
+      if (info.changes) {
         queue.push(id);
         n += 1;
       }

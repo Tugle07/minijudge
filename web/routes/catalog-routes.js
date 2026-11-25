@@ -4,9 +4,14 @@ import { Router } from 'express';
  * đang mở/đã đóng và bài đã xuất bản. Tất cả cần đăng nhập. */
 export function catalogRoutes({ db, catalog, stats, auth, settings, contests }) {
   /* Bài đang bị khóa bởi cuộc thi đang diễn ra: ẩn khỏi phần luyện tập (chỉ vào được qua phòng thi).
-   * Admin & Giảng viên vẫn xem được để quản lý và hỗ trợ học viên. */
-  const lockedIdsFor = (user) =>
-    contests && user?.role !== 'admin' && user?.role !== 'teacher' ? contests.lockedProblemIds() : new Set();
+   * Admin và chính Giảng viên phụ trách cuộc thi đó vẫn xem được; giảng viên khác hoặc sinh viên không xem được. */
+  const lockedIdsFor = (user) => {
+    if (!contests || user?.role === 'admin') return new Set();
+    if (user?.role === 'teacher' && typeof contests.lockedProblemIdsForUser === 'function') {
+      return contests.lockedProblemIdsForUser(user);
+    }
+    return contests.lockedProblemIds();
+  };
   const r = Router();
   r.use(auth.requireUser);
 

@@ -248,7 +248,7 @@ function hardestHtml(hardest) {
  * Leads with actionable today cards (`Yêu cầu chờ duyệt vào lớp`, `Bài kiểm tra sắp mở/đóng`, `Sinh viên cần chú ý`),
  * class quick-cards (`Sinh viên`, `Giao bài`, `Bảng điểm`), and shortcut `"Quản lý SV & Reset MK trong lớp"` (never linking to `#/users`).
  */
-export function renderTeacherHubHtml(d = {}, classes = [], range = 'today') {
+export function renderTeacherHubHtml(d = {}, classes = [], range = 'today', selectedClassId = 'all') {
   const k = d.kpis || {};
   const pendingCount = Number(d.pendingRequests ?? k.pendingRequests ?? 0);
   const deadlines = Array.isArray(d.upcomingDeadlines) ? d.upcomingDeadlines : [];
@@ -257,6 +257,7 @@ export function renderTeacherHubHtml(d = {}, classes = [], range = 'today') {
   const pendingClasses = classList.filter((c) => Number(c.pendingRequests || 0) > 0);
   const firstClassStudentsHref = classList.length ? `#/classes/${classList[0].id}?tab=students` : '#/classes';
   const firstPendingHref = pendingClasses.length ? `#/classes/${pendingClasses[0].id}?tab=requests` : '#/classes';
+  const activeClass = classList.find((c) => String(c.id) === String(selectedClassId)) || null;
 
   return `
     <!-- HÀNG 1: 3 THẺ VIỆC CẦN LÀM HÔM NAY (ACTIONABLE TODAY CARDS) -->
@@ -416,9 +417,28 @@ export function renderTeacherHubHtml(d = {}, classes = [], range = 'today') {
       }
     </div>
 
-    <!-- HÀNG 3: CHỈ SỐ HỌC TẬP TRONG CÁC LỚP CỦA GIẢNG VIÊN -->
+    <!-- HÀNG 3: BỘ LỌC TÌNH HÌNH SINH VIÊN TỪNG LỚP / CHUNG CÁC LỚP + CHỈ SỐ HỌC TẬP -->
+    ${
+      classList.length > 0
+        ? `<div class="panel pad" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px">
+            <div style="display:flex;flex-direction:column;gap:2px">
+              <b style="font-size:14.5px;color:var(--fg)">📊 Tình hình học tập của sinh viên: ${activeClass ? esc(activeClass.name) : `Chung tất cả các lớp (${classList.length})`}</b>
+              <span class="faint" style="font-size:12.5px">Chuyển đổi nhanh để theo dõi tình hình chung các lớp hoặc đi sâu vào từng lớp riêng biệt</span>
+            </div>
+            <div class="seg" role="radiogroup" aria-label="Chọn lớp thống kê" style="flex-wrap:wrap">
+              <button type="button" class="${!activeClass ? 'on' : ''}" data-dash-class="all">Chung các lớp (${classList.length})</button>
+              ${classList
+                .map(
+                  (c) =>
+                    `<button type="button" class="${activeClass && activeClass.id === c.id ? 'on' : ''}" data-dash-class="${c.id}">${esc(c.name)}</button>`,
+                )
+                .join('')}
+            </div>
+          </div>`
+        : ''
+    }
     <div class="kpis">
-      ${kpiCard('Sinh viên trong lớp', fmtNum(k.users), [`+${k.newUsers || 0} trong ${RANGE_WORD[range]}`, k.newUsers ? 'var(--ac)' : 'var(--fg3)'])}
+      ${kpiCard(activeClass ? `Sinh viên (${activeClass.name})` : 'Sinh viên các lớp', fmtNum(k.users), [`+${k.newUsers || 0} trong ${RANGE_WORD[range]}`, k.newUsers ? 'var(--ac)' : 'var(--fg3)'])}
       ${kpiCard(`Bài nộp ${RANGE_WORD[range]}`, fmtNum(k.submissions), delta(k.submissions, k.prevSubmissions))}
       ${kpiCard(`Tỉ lệ AC ${RANGE_WORD[range]}`, `${k.acRate || 0}%`, delta(k.acRate, k.prevAcRate, '', true))}
       ${kpiCard('Đang hoạt động', fmtNum(k.active), ['trong 15 phút qua', 'var(--fg3)'])}
@@ -469,6 +489,7 @@ export function renderAdminOverviewHtml(d = {}, range = 'today') {
 
 export async function render(ctx) {
   let range = 'today';
+  let selectedClassId = 'all';
   let timer = null;
   let alive = true;
   const isTeacher = (ctx.workspace?.mode || ctx.me?.role) === 'teacher';
@@ -493,13 +514,14 @@ export async function render(ctx) {
   }
 
   async function load() {
+    const clsParam = isTeacher && selectedClassId !== 'all' ? `&classId=${encodeURIComponent(selectedClassId)}` : '';
     const [d, classes] = await Promise.all([
-      api(`/api/admin/dashboard?range=${range}`),
+      api(`/api/admin/dashboard?range=${range}${clsParam}`),
       isTeacher ? api('/api/classes').catch(() => []) : Promise.resolve([]),
     ]);
     if (!alive) return;
     ctx.setJudgeDown(!d.judge.ok, d.judge.queue);
-    ctx.page.innerHTML = isTeacher ? renderTeacherHubHtml(d, classes, range) : renderAdminOverviewHtml(d, range);
+    ctx.page.innerHTML = isTeacher ? renderTeacherHubHtml(d, classes, range, selectedClassId) : renderAdminOverviewHtml(d, range);
   }
 
   const actionsEl = ctx.actions?.();
@@ -510,7 +532,14 @@ export async function render(ctx) {
     head();
     load();
   };
+  const onPageClick = (e) => {
+    const clsBtn = e.target.closest('[data-dash-class]');
+    if (!clsBtn) return;
+    selectedClassId = clsBtn.dataset.dashClass || 'all';
+    load();
+  };
   actionsEl?.addEventListener('click', onActionClick);
+  ctx.page.addEventListener('click', onPageClick);
 
   head();
   await load();
@@ -519,5 +548,6 @@ export async function render(ctx) {
     alive = false;
     clearInterval(timer);
     actionsEl?.removeEventListener('click', onActionClick);
+    ctx.page.removeEventListener('click', onPageClick);
   };
 }

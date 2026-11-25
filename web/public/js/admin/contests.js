@@ -11,11 +11,13 @@ const PHASE = {
 
 function contestVisPill(c) {
   const v = c.visibility || (c.status === 'published' ? 'public' : 'draft');
-  if (v === 'public') return pill('Công khai', 'var(--ac)');
-  if (v === 'unlisted') return pill('Có link', '#0284c7');
+  const clsCount = Array.isArray(c.settings?.classIds) ? c.settings.classIds.length : 0;
+  const clsTag = clsCount > 0 ? ` · ${clsCount} lớp` : '';
+  if (v === 'public') return pill(clsCount > 0 ? `Theo lớp (${clsCount})` : 'Công khai', 'var(--ac)');
+  if (v === 'unlisted') return pill(`Có link${clsTag}`, '#0284c7');
   if (v === 'restricted') {
     const n = Array.isArray(c.settings?.allowUsers) ? c.settings.allowUsers.length : 0;
-    return pill(`Chỉ định (${n})`, '#ea580c');
+    return pill(`Chỉ định (${n}${clsTag})`, '#ea580c');
   }
   return pill('Nháp', 'var(--pd)');
 }
@@ -189,11 +191,16 @@ async function list(ctx) {
 
 /* ---------- Tạo / sửa cuộc thi (ngăn kéo) ---------- */
 async function editor(ctx, summary, problems, onSaved) {
-  const full = summary ? await api(`/api/admin/contests/${summary.id}`) : null;
+  const [full, myClasses] = await Promise.all([
+    summary ? api(`/api/admin/contests/${summary.id}`) : Promise.resolve(null),
+    api('/api/classes').catch(() => []),
+  ]);
+  const manageableClasses = (Array.isArray(myClasses) ? myClasses : []).filter((c) => c.myKind !== 'ta');
   const start = Date.now() + 3_600_000;
   const f = full
-    ? { ...full, visibility: full.visibility || (full.status === 'published' ? 'public' : 'draft'), settings: { ...full.settings }, problems: full.problems.map((p) => ({ problemId: p.problemId, subtasks: p.subtasks.map((s) => ({ ...s })) })) }
-    : { title: '', description: '', startAt: start - (start % 900_000), endAt: start - (start % 900_000) + 90 * 60_000, status: 'draft', visibility: 'public', settings: { code: Math.random().toString(36).slice(2, 8).toUpperCase(), ipPrefixes: [], allowUsers: [], publishResults: false, boardAfterFinish: true, blockMultiScreen: true, beepOnLeave: true, blockPaste: true, desktopOnly: true, showSubtaskNotes: false }, problems: [] };
+    ? { ...full, visibility: full.visibility || (full.status === 'published' ? 'public' : 'draft'), settings: { classIds: [], ...full.settings }, problems: full.problems.map((p) => ({ problemId: p.problemId, subtasks: p.subtasks.map((s) => ({ ...s })) })) }
+    : { title: '', description: '', startAt: start - (start % 900_000), endAt: start - (start % 900_000) + 90 * 60_000, status: 'draft', visibility: 'public', settings: { code: Math.random().toString(36).slice(2, 8).toUpperCase(), ipPrefixes: [], allowUsers: [], classIds: [], publishResults: false, boardAfterFinish: true, blockMultiScreen: true, beepOnLeave: true, blockPaste: true, desktopOnly: true, showSubtaskNotes: false }, problems: [] };
+  f.settings.classIds = Array.isArray(f.settings.classIds) ? f.settings.classIds.map(Number).filter(Boolean) : [];
   let errors = {};
   const pmap = new Map(problems.map((p) => [p.id, p]));
 
@@ -261,7 +268,28 @@ async function editor(ctx, summary, problems, onSaved) {
       <label class="afield"><span>Mã phòng thi</span><input class="input mono" data-s="code" value="${esc(f.settings.code)}" /><span class="help">Giám thị đọc mã này tại lớp. Để trống = không cần mã.</span></label>
       <label class="afield"><span>Chỉ nhận mạng (đầu IP)</span><input class="input mono" data-s="ipPrefixes" value="${esc(f.settings.ipPrefixes.join(', '))}" placeholder="vd. 113.161." /><span class="help">Để trống = mọi mạng. Sau Cloudflare đây là IP công khai của trường.</span></label>
     </div>
-    <label class="afield"><span>Danh sách thí sinh (tài khoản, cách nhau dấu phẩy/xuống dòng)</span><textarea class="input mono" data-s="allowUsers" style="height:64px;padding:8px" placeholder="Để trống = mọi tài khoản đã đăng ký">${esc(f.settings.allowUsers.join('\n'))}</textarea></label>
+    ${
+      manageableClasses.length > 0
+        ? `<div class="afield">
+            <span>Áp dụng cho lớp học (Sinh viên trong lớp được chọn sẽ tự động có quyền vào thi &amp; lưu kết quả)</span>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:8px;margin-top:4px">
+              ${manageableClasses
+                .map((cls) => {
+                  const checked = f.settings.classIds.includes(Number(cls.id));
+                  return `<label style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid ${checked ? 'var(--accent)' : 'var(--line2)'};border-radius:8px;cursor:pointer;background:${checked ? 'var(--accent-soft)' : 'var(--bg2)'}">
+                    <input type="checkbox" data-class-id="${cls.id}" ${checked ? 'checked' : ''} />
+                    <div style="min-width:0;display:flex;flex-direction:column">
+                      <b class="ellipsis" style="font-size:13px;color:var(--fg)">${esc(cls.name)}</b>
+                      <span class="mono faint" style="font-size:11.5px">${esc(cls.class_code || '')} · ${cls.student_count || 0} SV</span>
+                    </div>
+                  </label>`;
+                })
+                .join('')}
+            </div>
+          </div>`
+        : ''
+    }
+    <label class="afield"><span>Danh sách thí sinh bổ sung (tài khoản, cách nhau dấu phẩy/xuống dòng)</span><textarea class="input mono" data-s="allowUsers" style="height:64px;padding:8px" placeholder="Để trống nếu đã chọn lớp học ở trên hoặc cho phép mọi tài khoản đã đăng ký">${esc(f.settings.allowUsers.join('\n'))}</textarea></label>
     <div style="display:flex;flex-wrap:wrap;gap:18px;font-size:14.5px">
       <label style="display:flex;gap:7px;align-items:center"><input type="checkbox" data-b="blockMultiScreen" ${f.settings.blockMultiScreen !== false ? 'checked' : ''} />Chặn máy nối nhiều màn hình</label>
       <label style="display:flex;gap:7px;align-items:center"><input type="checkbox" data-b="beepOnLeave" ${f.settings.beepOnLeave !== false ? 'checked' : ''} />Phát 3 tiếng bíp khi thí sinh rời bài thi</label>
@@ -357,6 +385,15 @@ async function editor(ctx, summary, problems, onSaved) {
   });
   host.addEventListener('change', (e) => {
     if (e.target.dataset.b) f.settings[e.target.dataset.b] = e.target.checked;
+    if (e.target.dataset.classId) {
+      const cid = Number(e.target.dataset.classId);
+      const set = new Set(f.settings.classIds || []);
+      if (e.target.checked) set.add(cid);
+      else set.delete(cid);
+      f.settings.classIds = [...set];
+      redraw();
+      return;
+    }
     const t = e.target;
     const dur = f.endAt - f.startAt;
     const setStart = (ms) => ((f.startAt = ms), (f.endAt = ms + dur), redraw());

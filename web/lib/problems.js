@@ -47,9 +47,22 @@ export function canAccessCourse(courseMeta, user, db) {
 
   const owner = (courseMeta.ownerUsername || 'tugle07').toLowerCase();
 
-  // Nếu là Giảng viên: Chỉ xem khóa học của chính mình
+  // Nếu là Giảng viên: Chỉ xem khóa học của chính mình hoặc của giảng viên cùng đồng quản trị lớp
   if (user?.role === 'teacher') {
-    return user.username.toLowerCase() === owner;
+    if (user.username.toLowerCase() === owner) return true;
+    if (db && user.id) {
+      try {
+        const shared = db.prepare(`
+          SELECT 1 FROM class_managers cm1
+          JOIN class_managers cm2 ON cm1.classroom_id = cm2.classroom_id
+          JOIN users u ON u.id = cm2.user_id
+          WHERE cm1.user_id = ? AND LOWER(u.username) = ?
+          LIMIT 1
+        `).get(user.id, owner);
+        if (shared) return true;
+      } catch {}
+    }
+    return false;
   }
 
   // Nếu là Sinh viên / Khách vãng lai:
@@ -130,7 +143,21 @@ export function canAccessSet(s, user, coursesMeta, db) {
     // Khối không thuộc khóa nào: mặc định thuộc về tugle07 hoặc ownerUsername
     const owner = (s.ownerUsername || 'tugle07').toLowerCase();
     if (user?.role === 'teacher') {
-      if (user.username.toLowerCase() !== owner) return false;
+      if (user.username.toLowerCase() !== owner) {
+        let shared = false;
+        if (db && user.id) {
+          try {
+            shared = Boolean(db.prepare(`
+              SELECT 1 FROM class_managers cm1
+              JOIN class_managers cm2 ON cm1.classroom_id = cm2.classroom_id
+              JOIN users u ON u.id = cm2.user_id
+              WHERE cm1.user_id = ? AND LOWER(u.username) = ?
+              LIMIT 1
+            `).get(user.id, owner));
+          } catch {}
+        }
+        if (!shared) return false;
+      }
     } else {
       if (isUserAllowed(s.allowUsers, user)) return true;
       if (owner === 'admin') {
@@ -188,7 +215,42 @@ export function canAccessProblem(p, user, catalog, coursesMeta, db) {
   // 1. Nếu bài tập thuộc Thư viện đề chung của Admin -> Cho phép truy cập
   if (p.isLibrary) return true;
 
-  // 2. Nếu bài tập thuộc các lớp/khối mà sinh viên được truy cập
+  // 2. Cô lập bài tập tự tạo giữa các Giảng viên (tránh lộ bài của GV A sang GV B hoặc SV lớp khác)
+  if (db && p.origin === 'custom' && !p.overridesRepo && p.createdBy != null) {
+    try {
+      const creator = db.prepare('SELECT id, username, role FROM users WHERE id = ?').get(Number(p.createdBy));
+      if (creator && creator.role === 'teacher') {
+        if (user?.role === 'teacher') {
+          if (Number(user.id) === Number(creator.id)) return true;
+          const shared = db.prepare(`
+            SELECT 1 FROM class_managers cm1
+            JOIN class_managers cm2 ON cm1.classroom_id = cm2.classroom_id
+            WHERE cm1.user_id = ? AND cm2.user_id = ?
+            LIMIT 1
+          `).get(Number(user.id), Number(creator.id));
+          return Boolean(shared);
+        }
+        // Sinh viên: được truy cập nếu nằm trong allowUsers, hoặc học trong lớp do giảng viên đó (hoặc đồng giảng viên) phụ trách
+        if (isUserAllowed(p.allowUsers, user)) return true;
+        if (user?.id) {
+          const enrolledWithCreator = db.prepare(`
+            SELECT 1 FROM classroom_students cs
+            JOIN class_managers cm ON cm.classroom_id = cs.classroom_id
+            WHERE cs.user_id = ? AND cm.user_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+            LIMIT 1
+          `).get(Number(user.id), Number(creator.id));
+          if (enrolledWithCreator) return true;
+        }
+        if (catalog && catalog.sets) {
+          const parentSets = catalog.sets.filter((s) => s.problems.includes(p.id));
+          if (parentSets.some((s) => canAccessSet(s, user, coursesMeta, db))) return true;
+        }
+        return false;
+      }
+    } catch {}
+  }
+
+  // 3. Nếu bài tập thuộc các lớp/khối mà sinh viên được truy cập
   if (catalog && catalog.sets) {
     const parentSets = catalog.sets.filter((s) => s.problems.includes(p.id));
     if (parentSets.length > 0) {

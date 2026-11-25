@@ -73,7 +73,7 @@ int judge_compile(const char *source, const char *exe, const char *log_path, cha
         return (rc == 0 && mj_file_exists(exe)) ? 0 : -1;
     } else if (lang == LANG_PYPY) {
         snprintf(cmd, sizeof cmd, "pypy3 -m py_compile \"%s\" 2> \"%s\"", source, log_path);
-        int rc = system(cmd);
+        int rc = judge_shell(cmd);
         if (rc != 0) {
             if (log_out) *log_out = mj_read_file(log_path, NULL);
             return -1;
@@ -99,7 +99,7 @@ int judge_compile(const char *source, const char *exe, const char *log_path, cha
         return mj_file_exists(exe) ? 0 : -1;
     } else if (lang == LANG_PYTHON) {
         snprintf(cmd, sizeof cmd, "python3 -m py_compile \"%s\" 2> \"%s\"", source, log_path);
-        int rc = system(cmd);
+        int rc = judge_shell(cmd);
         if (rc != 0) {
             if (log_out) *log_out = mj_read_file(log_path, NULL);
             return -1;

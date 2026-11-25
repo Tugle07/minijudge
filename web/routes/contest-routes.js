@@ -23,8 +23,14 @@ export function contestRoutes({ db, catalog, contests, auth, queue, settings, su
   };
 
   const canSee = (c, user) => contests.canListContest(c, user);
-  const allowed = (c, user) => !c.settings.allowUsers.length || c.settings.allowUsers.map((u) => u.toLowerCase()).includes(user.username.toLowerCase());
+  const allowed = (c, user) => {
+    const hasClasses = Array.isArray(c.settings?.classIds) && c.settings.classIds.length > 0;
+    const hasUsers = Array.isArray(c.settings?.allowUsers) && c.settings.allowUsers.length > 0;
+    if (!hasClasses && !hasUsers) return true;
+    return contests.isUserAllowed(c.settings?.allowUsers, user, c);
+  };
   const ipOk = (c, ip) => !c.settings.ipPrefixes.length || c.settings.ipPrefixes.some((p) => String(ip || '').startsWith(p));
+  const isManager = (c, user) => user?.role === 'admin' || contests.canManageContest(c, user);
 
   function load(req, res) {
     const c = contests.get(req.params.id);
@@ -34,8 +40,9 @@ export function contestRoutes({ db, catalog, contests, auth, queue, settings, su
     }
     if (!contests.canAccessContest(c, req.user)) {
       const vis = c.visibility || (c.status === 'published' ? 'public' : 'draft');
-      if (vis === 'restricted') {
-        res.status(403).json({ error: 'Cuộc thi này chỉ dành cho thí sinh được chỉ định', code: 'restricted' });
+      const hasClasses = Array.isArray(c.settings?.classIds) && c.settings.classIds.length > 0;
+      if (vis === 'restricted' || hasClasses) {
+        res.status(403).json({ error: 'Cuộc thi này chỉ dành cho sinh viên trong lớp hoặc thí sinh được chỉ định', code: 'restricted' });
         return null;
       }
       res.status(404).json({ error: 'Không tìm thấy cuộc thi' });
@@ -44,10 +51,9 @@ export function contestRoutes({ db, catalog, contests, auth, queue, settings, su
     return c;
   }
 
-  /* Thí sinh đang thi đúng phiên này; trả participant hoặc gửi lỗi. */
-  /* Thí sinh đang thi đúng phiên này; trả participant hoặc gửi lỗi. Admin luôn được xem trước. */
+  /* Thí sinh đang thi đúng phiên này; trả participant hoặc gửi lỗi. Admin / Giảng viên phụ trách luôn được xem trước. */
   function seat(req, res, c, { needRunning = true } = {}) {
-    if (req.user.role === 'admin') {
+    if (isManager(c, req.user)) {
       return contests.participant(c.id, req.user.id) || { user_id: req.user.id, session_hash: req.sessionHash, isAdminPreview: true };
     }
     const p = contests.participant(c.id, req.user.id);
@@ -98,7 +104,7 @@ export function contestRoutes({ db, catalog, contests, auth, queue, settings, su
     const me = contests.participant(c.id, req.user.id);
     const out = { now: Date.now(), contest: publicContest(c, req.user, me), problems: [], total: 0, allowedLangs: settings?.allowedLangs || ['c'] };
     const phase = contests.phase(c);
-    if (req.user.role === 'admin' || (me && (phase === 'running' || phase === 'ended'))) {
+    if (isManager(c, req.user) || (me && (phase === 'running' || phase === 'ended'))) {
       const best = me ? new Map(
         db
           .prepare(`SELECT problem_id, MAX(score) AS score, COUNT(*) AS n FROM submissions WHERE contest_id = ? AND user_id = ? GROUP BY problem_id`)
@@ -124,7 +130,7 @@ export function contestRoutes({ db, catalog, contests, auth, queue, settings, su
     const c = load(req, res);
     if (!c) return;
     const phase = contests.phase(c);
-    if (phase !== 'running' && req.user.role !== 'admin') return res.status(409).json({ error: phase === 'upcoming' ? 'Chưa đến giờ thi' : 'Cuộc thi đã kết thúc' });
+    if (phase !== 'running' && !isManager(c, req.user)) return res.status(409).json({ error: phase === 'upcoming' ? 'Chưa đến giờ thi' : 'Cuộc thi đã kết thúc' });
     if (!allowed(c, req.user)) return res.status(403).json({ error: 'Tài khoản của bạn không có trong danh sách thí sinh' });
     if (!ipOk(c, req.clientIp)) return res.status(403).json({ error: 'Chỉ được vào thi bằng mạng của phòng thi' });
     const { code, extended, touch } = req.body ?? {};
@@ -164,7 +170,7 @@ export function contestRoutes({ db, catalog, contests, auth, queue, settings, su
   r.get('/contests/:id/problems/:label', (req, res) => {
     const c = load(req, res);
     if (!c || !seat(req, res, c, { needRunning: false })) return;
-    if (contests.phase(c) === 'upcoming' && req.user.role !== 'admin') return res.status(409).json({ error: 'Chưa đến giờ thi' });
+    if (contests.phase(c) === 'upcoming' && !isManager(c, req.user)) return res.status(409).json({ error: 'Chưa đến giờ thi' });
     const cp = contests.problemsOf(c.id).find((p) => p.label === req.params.label);
     const p = cp && catalog.problemMap.get(cp.problemId);
     if (!p) return res.status(404).json({ error: 'Không tìm thấy bài' });
@@ -177,7 +183,7 @@ export function contestRoutes({ db, catalog, contests, auth, queue, settings, su
       samples: p.samples,
       points: cp.points,
       /* Mô tả subtask có thể lộ hướng giải hoặc giá trị biên — chỉ gửi khi Admin bật showSubtaskNotes. */
-      subtasks: cp.subtasks.map((s) => ({ name: s.name, points: s.points, tests: s.tests, note: (c.settings.showSubtaskNotes || req.user.role === 'admin') ? s.note || '' : '' })),
+      subtasks: cp.subtasks.map((s) => ({ name: s.name, points: s.points, tests: s.tests, note: (c.settings.showSubtaskNotes || isManager(c, req.user)) ? s.note || '' : '' })),
     });
   });
 
@@ -259,7 +265,7 @@ export function contestRoutes({ db, catalog, contests, auth, queue, settings, su
 
   r.post('/contests/:id/events', (req, res) => {
     const c = load(req, res);
-    if (!c || req.user.role === 'admin' || !contests.participant(c.id, req.user.id)) return res.status(204).end();
+    if (!c || isManager(c, req.user) || !contests.participant(c.id, req.user.id)) return res.status(204).end();
     const { type, detail } = req.body ?? {};
     if (!CLIENT_EVENTS.includes(type)) return res.status(400).json({ error: 'Sự kiện không hợp lệ' });
     if (tooManyEvents(`${c.id}:${req.user.id}`)) return res.status(429).json({ error: 'Quá nhiều sự kiện' });

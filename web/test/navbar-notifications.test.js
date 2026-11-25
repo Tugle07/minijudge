@@ -663,9 +663,8 @@ describe('Task 2: CSS, Index & Main Navbar Structure Checks', () => {
     assert.ok(fs.existsSync(path.join(WEB, 'public/js/views/playground.js')), 'playground.js must exist');
     assert.ok(fs.existsSync(path.join(WEB, 'public/css/playground.css')), 'playground.css must exist');
     assert.match(indexHtml, /href="css\/playground\.css(?:\?v=[a-f0-9]+)?"/);
-    assert.ok(mainJs.includes('⚙ Quản trị hệ thống'));
-    assert.ok(mainJs.includes('🎓 Không gian Giảng dạy'));
-    assert.ok(mainJs.includes('🤝 Trợ giảng'));
+    assert.ok(mainJs.includes('data-act="admin">Quản trị</button>'));
+    assert.ok(!mainJs.includes('data-role-portal'), 'Topbar must not render role-portal pill');
     assert.ok(mainJs.includes('Sinh viên · Trợ giảng'));
     assert.ok(mainJs.includes('mountNotificationBell'));
     assert.doesNotMatch(mainJs, /style="width:30px;height:30px/);

@@ -166,9 +166,113 @@ export function createAdminStats(db, catalog) {
   `);
   const problemSetDataQ = q('SELECT data FROM problem_sets WHERE id = ?');
 
-  function getStrugglingStudents(user) {
+  /* Queries lọc theo đúng 1 lớp học cụ thể (classroom_id = ?) */
+  const classSub = `
+    SELECT cs.user_id FROM classroom_students cs
+    WHERE cs.classroom_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+  `;
+  const classCountUsers = q(`
+    SELECT COUNT(DISTINCT cs.user_id) AS n
+    FROM classroom_students cs
+    WHERE cs.classroom_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+  `);
+  const classNewUsers = q(`
+    SELECT COUNT(DISTINCT cs.user_id) AS n
+    FROM classroom_students cs
+    JOIN users u ON u.id = cs.user_id
+    WHERE cs.classroom_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+      AND (cs.joined_at >= ? OR cs.approved_at >= ? OR u.created_at >= ?)
+  `);
+  const classSubsIn = q(`
+    SELECT s.verdict, s.created_at
+    FROM submissions s
+    WHERE s.created_at >= ? AND s.created_at < ?
+      AND s.verdict NOT IN ('PENDING', 'IE')
+      AND s.user_id IN (${classSub})
+  `);
+  const classSubsCount = q(`
+    SELECT COUNT(*) AS n
+    FROM submissions s
+    WHERE s.created_at >= ? AND s.created_at < ?
+      AND s.user_id IN (${classSub})
+  `);
+  const classActive = q(`
+    SELECT COUNT(DISTINCT u.id) AS n
+    FROM users u
+    JOIN classroom_students cs ON cs.user_id = u.id
+    WHERE cs.classroom_id = ? AND (cs.status = 'approved' OR cs.status IS NULL) AND u.last_seen >= ?
+  `);
+  const classTriedSolved = q(`
+    SELECT s.problem_id, COUNT(DISTINCT s.user_id) AS tried,
+           COUNT(DISTINCT CASE WHEN s.verdict = 'AC' THEN s.user_id END) AS solved
+    FROM submissions s
+    WHERE s.verdict NOT IN ('PENDING', 'IE')
+      AND s.user_id IN (${classSub})
+    GROUP BY s.problem_id
+  `);
+  const classAcPairs = q(`
+    SELECT DISTINCT s.user_id, s.problem_id
+    FROM submissions s
+    WHERE s.verdict = 'AC'
+      AND s.user_id IN (${classSub})
+  `);
+  const classTopStudentsQ = q(`
+    SELECT u.id, u.username, u.full_name AS fullName, u.avatar,
+           COUNT(DISTINCT s.problem_id) AS solved,
+           COUNT(*) AS tries
+    FROM submissions s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.verdict = 'AC' AND s.contest_id IS NULL
+      AND s.user_id IN (${classSub})
+    GROUP BY u.id
+    ORDER BY solved DESC, tries ASC
+    LIMIT 5
+  `);
+  const classPunchRows = q(`
+    SELECT s.created_at
+    FROM submissions s
+    WHERE s.verdict NOT IN ('PENDING', 'IE') AND s.created_at >= ?
+      AND s.user_id IN (${classSub})
+  `);
+  const classFeed = q(`
+    SELECT s.id, s.problem_id, s.verdict, s.time_ms, s.memory_kb, s.created_at, u.username, u.full_name AS fullName, u.avatar
+    FROM submissions s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.user_id IN (${classSub})
+    ORDER BY s.id DESC LIMIT 12
+  `);
+  const classPendingRequests = q(`
+    SELECT COUNT(*) AS n
+    FROM classroom_students cs
+    WHERE cs.classroom_id = ? AND cs.status = 'pending'
+  `);
+  const classUpcomingDeadlines = q(`
+    SELECT ca.id, ca.classroom_id, c.name AS class_name, ca.title, ca.problem_set_id,
+           COALESCE(ca.deadline, ca.end_at) AS due_at, ca.is_timed
+    FROM classroom_assignments ca
+    JOIN classrooms c ON c.id = ca.classroom_id
+    WHERE ca.classroom_id = ?
+      AND COALESCE(ca.deadline, ca.end_at) IS NOT NULL
+      AND COALESCE(ca.deadline, ca.end_at) >= ?
+    ORDER BY due_at ASC
+    LIMIT 10
+  `);
+
+  function resolveClassId(user, rawClassId) {
+    if (!rawClassId || rawClassId === 'all') return null;
+    const cid = Number(rawClassId);
+    if (!Number.isInteger(cid) || cid <= 0) return null;
+    if (user?.role === 'teacher') {
+      const managed = teacherManagedClasses.all(user.id);
+      if (!managed.some((c) => c.id === cid)) return null;
+    }
+    return cid;
+  }
+
+  function getStrugglingStudents(user, cid = null) {
     const isTeacher = user?.role === 'teacher';
-    const classes = isTeacher ? teacherManagedClasses.all(user.id) : allClassesForStruggling.all();
+    let classes = isTeacher ? teacherManagedClasses.all(user.id) : allClassesForStruggling.all();
+    if (cid) classes = classes.filter((c) => c.id === cid);
     const now = Date.now();
     const since = now - 14 * DAY;
     const results = [];
@@ -267,11 +371,11 @@ export function createAdminStats(db, catalog) {
     return { unit: 'ngày', vals, labels };
   }
 
-  function setCompletion(user) {
+  function setCompletion(user, cid = null) {
     const isTeacher = user?.role === 'teacher';
-    const students = isTeacher ? teacherCountUsers.get(user.id).n : countUsers.get().n;
+    const students = cid ? classCountUsers.get(cid).n : isTeacher ? teacherCountUsers.get(user.id).n : countUsers.get().n;
     const solvedBy = new Map();
-    const rows = isTeacher ? teacherAcPairs.all(user.id) : acPairs.all();
+    const rows = cid ? classAcPairs.all(cid) : isTeacher ? teacherAcPairs.all(user.id) : acPairs.all();
     for (const { user_id, problem_id } of rows) {
       if (!solvedBy.has(user_id)) solvedBy.set(user_id, new Set());
       solvedBy.get(user_id).add(problem_id);
@@ -285,10 +389,10 @@ export function createAdminStats(db, catalog) {
     );
   }
 
-  function getPunchCard(sinceMs, user) {
+  function getPunchCard(sinceMs, user, cid = null) {
     const matrix = Array.from({ length: 7 }, () => Array(24).fill(0));
     const isTeacher = user?.role === 'teacher';
-    const rows = isTeacher ? teacherPunchRows.all(sinceMs, user.id) : punchRows.all(sinceMs);
+    const rows = cid ? classPunchRows.all(sinceMs, cid) : isTeacher ? teacherPunchRows.all(sinceMs, user.id) : punchRows.all(sinceMs);
     let max = 0;
     let peak = { day: 5, hour: 20, count: 0 };
     for (const r of rows) {
@@ -304,9 +408,9 @@ export function createAdminStats(db, catalog) {
     return { matrix, max, peak, total: rows.length };
   }
 
-  function getSkillRadar(user) {
+  function getSkillRadar(user, cid = null) {
     const isTeacher = user?.role === 'teacher';
-    const students = (isTeacher ? teacherCountUsers.get(user.id).n : countUsers.get().n) || 1;
+    const students = (cid ? classCountUsers.get(cid).n : isTeacher ? teacherCountUsers.get(user.id).n : countUsers.get().n) || 1;
     const modules = [
       { key: 'io', name: 'Nhập xuất & Toán tử', sets: ['ch01'] },
       { key: 'branch', name: 'Cấu trúc rẽ nhánh', sets: ['ch02'] },
@@ -317,7 +421,7 @@ export function createAdminStats(db, catalog) {
     ];
     const setMap = new Map(catalog.sets.map((s) => [s.id, s.problems]));
     const solvedMap = new Map();
-    const rows = isTeacher ? teacherAcPairs.all(user.id) : acPairs.all();
+    const rows = cid ? classAcPairs.all(cid) : isTeacher ? teacherAcPairs.all(user.id) : acPairs.all();
     for (const { user_id, problem_id } of rows) {
       if (!solvedMap.has(problem_id)) solvedMap.set(problem_id, new Set());
       solvedMap.get(problem_id).add(user_id);
@@ -339,24 +443,25 @@ export function createAdminStats(db, catalog) {
   return {
     setCompletion,
 
-    dashboard(range, user) {
+    dashboard(range, user, rawClassId = 'all') {
       const isTeacher = user?.role === 'teacher';
+      const cid = resolveClassId(user, rawClassId);
       const r = rangeOf(range);
-      const rows = isTeacher ? teacherSubsIn.all(r.from, r.to, user.id) : subsIn.all(r.from, r.to);
-      const prev = isTeacher ? teacherSubsIn.all(r.prevFrom, r.prevTo, user.id) : subsIn.all(r.prevFrom, r.prevTo);
+      const rows = cid ? classSubsIn.all(r.from, r.to, cid) : isTeacher ? teacherSubsIn.all(r.from, r.to, user.id) : subsIn.all(r.from, r.to);
+      const prev = cid ? classSubsIn.all(r.prevFrom, r.prevTo, cid) : isTeacher ? teacherSubsIn.all(r.prevFrom, r.prevTo, user.id) : subsIn.all(r.prevFrom, r.prevTo);
       const acRate = (list) => (list.length ? Math.round((list.filter((s) => s.verdict === 'AC').length / list.length) * 100) : 0);
       const dist = VERDICTS.map((v) => ({ verdict: v, n: rows.filter((s) => s.verdict === v).length }));
-      const triedRows = isTeacher ? teacherTriedSolved.all(user.id) : triedSolved.all();
+      const triedRows = cid ? classTriedSolved.all(cid) : isTeacher ? teacherTriedSolved.all(user.id) : triedSolved.all();
       const stats = new Map(triedRows.map((x) => [x.problem_id, x]));
       const hardest = [...stats.values()]
         .filter((x) => x.tried >= 2 && catalog.problemMap.has(x.problem_id))
         .map((x) => ({ id: x.problem_id, title: catalog.problemMap.get(x.problem_id).title, tried: x.tried, solved: x.solved, rate: Math.round((x.solved / x.tried) * 100) }))
         .sort((a, b) => a.rate - b.rate || b.tried - a.tried)
         .slice(0, 5);
-      const completion = setCompletion(user);
+      const completion = setCompletion(user, cid);
       const now = Date.now();
-      const pendingRequests = isTeacher ? teacherPendingRequests.get(user.id).n : allPendingRequests.get().n;
-      const upcomingDeadlines = (isTeacher ? teacherUpcomingDeadlines.all(user.id, now) : allUpcomingDeadlines.all(now)).map((d) => ({
+      const pendingRequests = cid ? classPendingRequests.get(cid).n : isTeacher ? teacherPendingRequests.get(user.id).n : allPendingRequests.get().n;
+      const upcomingDeadlines = (cid ? classUpcomingDeadlines.all(cid, now) : isTeacher ? teacherUpcomingDeadlines.all(user.id, now) : allUpcomingDeadlines.all(now)).map((d) => ({
         id: d.id,
         classroomId: d.classroom_id,
         className: d.class_name,
@@ -365,30 +470,31 @@ export function createAdminStats(db, catalog) {
         deadline: d.due_at,
         isTimed: Boolean(d.is_timed),
       }));
-      const strugglingStudents = getStrugglingStudents(user);
+      const strugglingStudents = getStrugglingStudents(user, cid);
       return {
         range,
+        classId: cid || 'all',
         pendingRequests,
         upcomingDeadlines,
         strugglingStudents,
         kpis: {
-          users: isTeacher ? teacherCountUsers.get(user.id).n : countUsers.get().n,
-          newUsers: isTeacher ? teacherNewUsers.get(user.id, r.from, r.from, r.from).n : newUsers.get(r.from).n,
-          submissions: isTeacher ? teacherSubsCount.get(r.from, r.to, user.id).n : subsCount.get(r.from, r.to).n,
-          prevSubmissions: isTeacher ? teacherSubsCount.get(r.prevFrom, r.prevTo, user.id).n : subsCount.get(r.prevFrom, r.prevTo).n,
+          users: cid ? classCountUsers.get(cid).n : isTeacher ? teacherCountUsers.get(user.id).n : countUsers.get().n,
+          newUsers: cid ? classNewUsers.get(cid, r.from, r.from, r.from).n : isTeacher ? teacherNewUsers.get(user.id, r.from, r.from, r.from).n : newUsers.get(r.from).n,
+          submissions: cid ? classSubsCount.get(r.from, r.to, cid).n : isTeacher ? teacherSubsCount.get(r.from, r.to, user.id).n : subsCount.get(r.from, r.to).n,
+          prevSubmissions: cid ? classSubsCount.get(r.prevFrom, r.prevTo, cid).n : isTeacher ? teacherSubsCount.get(r.prevFrom, r.prevTo, user.id).n : subsCount.get(r.prevFrom, r.prevTo).n,
           acRate: acRate(rows),
           prevAcRate: acRate(prev),
-          active: isTeacher ? teacherActive.get(user.id, now - 15 * 60_000).n : active.get(now - 15 * 60_000).n,
+          active: cid ? classActive.get(cid, now - 15 * 60_000).n : isTeacher ? teacherActive.get(user.id, now - 15 * 60_000).n : active.get(now - 15 * 60_000).n,
           pendingRequests,
         },
         series: series(range, rows, r),
         dist,
         hardest,
         setProgress: catalog.sets.slice(0, 6).map((s) => ({ id: s.id, title: s.title, pct: completion.get(s.id) ?? 0 })),
-        punchCard: getPunchCard(r.from, user),
-        skills: getSkillRadar(user),
-        topStudents: isTeacher ? teacherTopStudentsQ.all(user.id) : topStudentsQ.all(),
-        feed: (isTeacher ? teacherFeed.all(user.id) : feed.all()).map((f) => ({ ...f, title: catalog.problemMap.get(f.problem_id)?.title ?? f.problem_id })),
+        punchCard: getPunchCard(r.from, user, cid),
+        skills: getSkillRadar(user, cid),
+        topStudents: cid ? classTopStudentsQ.all(cid) : isTeacher ? teacherTopStudentsQ.all(user.id) : topStudentsQ.all(),
+        feed: (cid ? classFeed.all(cid) : isTeacher ? teacherFeed.all(user.id) : feed.all()).map((f) => ({ ...f, title: catalog.problemMap.get(f.problem_id)?.title ?? f.problem_id })),
       };
     },
 
