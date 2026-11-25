@@ -248,10 +248,9 @@ export async function render(ctx) {
 
             <div class="spacer" style="flex:1"></div>
 
-            <button type="button" class="pg-run-btn" data-pg-run-btn title="Chạy code (Ctrl + Enter hoặc F9)">
+            <button type="button" class="pg-run-btn" data-pg-run-btn title="Chạy code">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               <span>Chạy code</span>
-              <kbd class="pg-kbd">Ctrl+↵</kbd>
             </button>
           </header>
 
@@ -279,49 +278,43 @@ export async function render(ctx) {
         <!-- Divider giữa Cột trái và Cột phải -->
         <div class="pg-col-sep" data-col-sep role="separator" aria-orientation="vertical" aria-label="Kéo để chỉnh độ rộng 2 cột" tabindex="0"></div>
 
-        <!-- Cột phải: Chuyển đổi linh hoạt giữa Terminal tương tác & Dán sẵn Input -->
+        <!-- Cột phải: Terminal & O/I File -->
         <section class="pg-io-pane" aria-label="Terminal và Kết quả chạy">
           <div class="pg-io-mode-bar">
             <div class="pg-mode-seg" role="tablist" aria-label="Chế độ chạy">
-              <button type="button" role="tab" class="pg-mode-btn ${state.ioMode === 'terminal' ? 'on' : ''}" data-io-mode="terminal" aria-selected="${state.ioMode === 'terminal'}" title="Gõ dữ liệu trực tiếp từng bước như màn hình đen Dev-C++ / OnlineGDB">
-                <span>&gt;_ Terminal tương tác</span>
+              <button type="button" role="tab" class="pg-mode-btn ${state.ioMode === 'terminal' ? 'on' : ''}" data-io-mode="terminal" aria-selected="${state.ioMode === 'terminal'}">
+                <span>Terminal</span>
               </button>
-              <button type="button" role="tab" class="pg-mode-btn ${state.ioMode === 'batch' ? 'on' : ''}" data-io-mode="batch" aria-selected="${state.ioMode === 'batch'}" title="Dán sẵn toàn bộ bộ test input trước khi bấm chạy">
-                <span>📋 Dán sẵn Input</span>
+              <button type="button" role="tab" class="pg-mode-btn ${state.ioMode === 'batch' ? 'on' : ''}" data-io-mode="batch" aria-selected="${state.ioMode === 'batch'}">
+                <span>O/I File</span>
               </button>
             </div>
             <div class="pg-panel-actions">
               <span data-pg-verdict></span>
               <span class="pg-meta-badge" data-pg-meta></span>
+              <button type="button" class="btn-ghost-sm" data-term-eof hidden title="Kết thúc luồng nhập (EOF)">⏹ EOF</button>
+              <button type="button" class="btn-ghost-sm" data-copy-output title="Sao chép kết quả">Sao chép</button>
+              <button type="button" class="btn-ghost-sm" data-clear-term title="Xóa màn hình">Xóa</button>
             </div>
           </div>
 
-          <!-- CHẾ ĐỘ 1: TERMINAL TƯƠNG TÁC (STATELESS REPLAY) -->
+          <!-- CHẾ ĐỘ 1: TERMINAL -->
           <div class="pg-terminal-view" data-view-terminal ${state.ioMode === 'terminal' ? '' : 'hidden'}>
-            <div class="pg-term-subbar">
-              <span class="faint" data-term-hint style="font-size:12px">Gõ trực tiếp khi chương trình hỏi dữ liệu (scanf, cin, input)</span>
-              <div class="pg-panel-actions">
-                <button type="button" class="btn-ghost-sm" data-term-eof hidden title="Kết thúc luồng nhập (Ctrl + D)">⏹ Gửi EOF</button>
-                <button type="button" class="btn-ghost-sm" data-copy-output title="Sao chép nội dung màn hình">Sao chép</button>
-                <button type="button" class="btn-ghost-sm" data-clear-term title="Xóa màn hình Terminal">Xóa</button>
-              </div>
-            </div>
             <div class="pg-term-body" data-term-body tabindex="0"></div>
           </div>
 
-          <!-- CHẾ ĐỘ 2: DÁN SẴN INPUT (2 Ô TRÊN - DƯỚI) -->
+          <!-- CHẾ ĐỘ 2: O/I FILE -->
           <div class="pg-batch-view" data-view-batch ${state.ioMode === 'batch' ? '' : 'hidden'}>
             <div class="pg-input-box">
               <div class="pg-panel-head">
                 <div class="pg-panel-title">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-                  <span>Đầu vào dựng sẵn (stdin)</span>
+                  <span>Input</span>
                 </div>
                 <div class="pg-panel-actions">
-                  <button type="button" class="btn-ghost-sm" data-clear-input title="Xóa toàn bộ nội dung input">Xóa</button>
+                  <button type="button" class="btn-ghost-sm" data-clear-input title="Xóa input">Xóa</button>
                 </div>
               </div>
-              <textarea class="pg-stdin" data-pg-stdin placeholder="Dán sẵn toàn bộ dữ liệu test (stdin) tại đây trước khi bấm Chạy code…" spellcheck="false" wrap="off">${esc(curTab.input || '')}</textarea>
+              <textarea class="pg-stdin" data-pg-stdin spellcheck="false" wrap="off">${esc(curTab.input || '')}</textarea>
             </div>
 
             <div class="pg-row-sep" data-row-sep role="separator" aria-orientation="horizontal" aria-label="Kéo để chỉnh độ cao Input và Output" tabindex="0"></div>
@@ -329,12 +322,11 @@ export async function render(ctx) {
             <div class="pg-output-box">
               <div class="pg-panel-head">
                 <div class="pg-panel-title">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                  <span>Kết quả xuất (stdout)</span>
+                  <span>Output</span>
                 </div>
                 <div class="pg-panel-actions">
-                  <button type="button" class="btn-ghost-sm" data-copy-output title="Sao chép kết quả xuất">Sao chép</button>
-                  <button type="button" class="btn-ghost-sm" data-clear-output title="Xóa kết quả màn hình">Xóa</button>
+                  <button type="button" class="btn-ghost-sm" data-copy-output title="Sao chép output">Sao chép</button>
+                  <button type="button" class="btn-ghost-sm" data-clear-output title="Xóa output">Xóa</button>
                 </div>
               </div>
               <div class="pg-output-content" data-pg-output>
@@ -488,7 +480,6 @@ export async function render(ctx) {
       runBtn.innerHTML = `
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
         <span>Chạy code</span>
-        <kbd class="pg-kbd">Ctrl+↵</kbd>
       `;
     }
   }
@@ -606,23 +597,10 @@ export async function render(ctx) {
     const term = tab?.term || defaultTermState();
 
     if (termEofBtn) termEofBtn.hidden = !term.waitingInput;
-    if (termHintEl) {
-      termHintEl.textContent = term.waitingInput
-        ? '⌨ Chương trình đang đợi bạn nhập dữ liệu — Gõ vào dòng nhấp nháy bên dưới rồi nhấn Enter'
-        : 'Gõ trực tiếp khi chương trình hỏi dữ liệu (scanf, cin, input)';
-    }
 
     if (!term.started) {
       updateHeaderBadges({});
-      termBodyEl.innerHTML = `
-        <div class="pg-empty-state">
-          <svg class="pg-empty-icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-          <div>
-            <div style="font-weight:600;color:var(--fg2);margin-bottom:4px">Terminal tương tác sẵn sàng</div>
-            <div style="font-size:12.5px">Nhấn <b>Chạy code</b> hoặc bấm <kbd class="pg-kbd" style="color:var(--fg);background:var(--bg3)">Ctrl + Enter</kbd> / <kbd class="pg-kbd" style="color:var(--fg);background:var(--bg3)">F9</kbd>. Nếu code có lệnh đọc dữ liệu (<code>scanf</code>, <code>cin</code>, <code>input</code>), màn hình sẽ dừng lại cho bạn gõ trực tiếp từng dòng như Dev-C++.</div>
-          </div>
-        </div>
-      `;
+      termBodyEl.innerHTML = '<div class="pg-term-screen"><pre class="pg-term-pre"></pre></div>';
       return;
     }
 
@@ -1354,15 +1332,7 @@ function renderTabsHtml(tabs, activeId) {
 
 function renderBatchOutputHtml(result) {
   if (!result) {
-    return `
-      <div class="pg-empty-state">
-        <svg class="pg-empty-icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        <div>
-          <div style="font-weight:600;color:var(--fg2);margin-bottom:4px">Chưa có kết quả chạy</div>
-          <div style="font-size:12.5px">Dán dữ liệu test vào ô Đầu vào ở trên rồi nhấn <b>Chạy code</b> (<kbd class="pg-kbd" style="color:var(--fg);background:var(--bg3)">Ctrl + Enter</kbd> / <kbd class="pg-kbd" style="color:var(--fg);background:var(--bg3)">F9</kbd>)</div>
-        </div>
-      </div>
-    `;
+    return '';
   }
 
   if (result.error) {
