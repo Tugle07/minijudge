@@ -1,6 +1,6 @@
 import { go } from '../ui.js?v=b772bd8a';
 import { SKELETON } from './kit.js?v=5474b8e9';
-import { mountCourses } from './courses.js?v=a8e947be';
+import { mountCourses } from './courses.js?v=a501b222';
 import { mountProblems } from './probs.js?v=acf653a4';
 import { mountSets } from './sets.js?v=eddde779';
 

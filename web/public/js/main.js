@@ -2,16 +2,16 @@ import { api } from './api.js?v=548eb69b';
 import { clearDrafts, setDraftOwner } from './drafts.js?v=9506c3cf';
 import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton, themeIcon, themeTooltip, themeText, toast } from './ui.js?v=b772bd8a';
 import * as authView from './views/auth.js?v=68aaa9dc';
-import * as contestView from './views/contest.js?v=71e4cc64';
+import * as contestView from './views/contest.js?v=16475514';
 import * as contestsView from './views/contests.js?v=4ab60ec4';
 import * as homeView from './views/home.js?v=63179cd1';
 import * as problemsView from './views/problems.js?v=c3bdda44';
-import * as problemView from './views/problem.js?v=5381451b';
+import * as problemView from './views/problem.js?v=efcec65b';
 import * as profileView from './views/profile.js?v=c92f8b6f';
 import * as courseView from './views/course.js?v=8adb7a51';
 import * as setView from './views/set.js?v=4a219c8b';
 import * as classView from './views/class.js?v=b7414866';
-import * as playgroundView from './views/playground.js?v=d94d6cc6';
+import * as playgroundView from './views/playground.js?v=73598867';
 import { mountNotificationBell } from './notifications.js?v=4ed91eed';
 
 try { sessionStorage.removeItem('mj_dismiss_gclass_prompt'); } catch {}

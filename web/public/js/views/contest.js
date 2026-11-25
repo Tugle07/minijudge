@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
 import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js?v=9506c3cf';
-import { mountEditor } from '../editor.js?v=0a718685';
+import { mountEditor } from '../editor.js?v=c6565dcc';
 import { badge, esc, fmtClock, fmtWhen, fmtWorkTime, langBadge, renderAvatar, renderMarkdown, statLine, toast, verdictLabel } from '../ui.js?v=b772bd8a';
 import { compileErrorsHtml, runResultHtml } from './problem-result.js?v=cd4e9594';
 import { fmtCountdown, fmtDuration, fmtTime } from './contests.js?v=4ab60ec4';

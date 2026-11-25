@@ -128,7 +128,7 @@ export async function mountEditor(container, { value = '', lang = 'c', onChange,
   let curLang = normEditorLang(lang);
   const CM = typeof document !== 'undefined' && typeof document.createRange === 'function' ? await loadCodeMirror() : null;
   if (!CM) return plainEditor(container, { value, lang: curLang, onChange, onSubmit, onRun });
-  const { EditorView, EditorState, Compartment, cpp, keymap, indentWithTab, indentUnit, HighlightStyle, syntaxHighlighting, tags: t, setDiagnostics, lintGutter, linter, autocompletion, completeAnyWord, snippetCompletion } = CM;
+  const { EditorView, EditorState, Compartment, cpp, keymap, indentWithTab, indentUnit, HighlightStyle, syntaxHighlighting, StreamLanguage, tags: t, setDiagnostics, lintGutter, linter, autocompletion, completeAnyWord, snippetCompletion } = CM;
   /* Như basicSetup của CodeMirror nhưng tách riêng gợi ý code để bật/tắt được. */
   const coreSetup = [
     CM.lineNumbers(), CM.highlightActiveLineGutter(), CM.highlightSpecialChars(), CM.history(), CM.foldGutter(),
@@ -236,8 +236,54 @@ export async function mountEditor(container, { value = '', lang = 'c', onChange,
     size = Number(localStorage.getItem(FONT_KEY)) || 14;
     assist = localStorage.getItem(ASSIST_KEY) === '1';
   } catch {}
+  const PY_KW = new Set('and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(' '));
+  const PY_BOOL = new Set(['True', 'False', 'None']);
+  const PY_BUILTIN = new Set('abs all any bin bool chr dict dir divmod enumerate eval exec filter float format frozenset getattr globals hasattr hash help hex id input int isinstance issubclass iter len list locals map max min next object oct open ord pow print property range repr reversed round set setattr slice sorted str sum super tuple type vars zip __name__ __main__'.split(' '));
+  const pyStream = StreamLanguage
+    ? StreamLanguage.define({
+        startState: () => ({ triple: null }),
+        token(stream, state) {
+          if (state.triple) {
+            while (!stream.eol()) {
+              if (stream.match(state.triple)) {
+                state.triple = null;
+                return 'string';
+              }
+              stream.next();
+            }
+            return 'string';
+          }
+          if (stream.eatSpace()) return null;
+          if (stream.peek() === '#') {
+            stream.skipToEnd();
+            return 'comment';
+          }
+          if (stream.match(/^[fFrRbBuU]{0,2}("""|''')/)) {
+            state.triple = stream.current().slice(-3);
+            return 'string';
+          }
+          if (stream.match(/^[fFrRbBuU]{0,2}("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/)) {
+            return 'string';
+          }
+          if (stream.match(/^@\w+/)) return 'meta';
+          if (stream.match(/^0[xXoObB][\da-fA-F_]+/) || stream.match(/^\d[\d_]*(?:\.[\d_]+)?(?:[eE][+-]?[\d_]+)?j?/)) {
+            return 'number';
+          }
+          if (stream.match(/^[A-Za-z_]\w*/)) {
+            const w = stream.current();
+            if (PY_KW.has(w)) return 'keyword';
+            if (PY_BOOL.has(w)) return 'bool';
+            if (PY_BUILTIN.has(w)) return 'typeName';
+            return 'variableName';
+          }
+          stream.next();
+          return null;
+        },
+      })
+    : [];
+
   const langConf = new Compartment();
-  const langExt = (l) => (isPythonLang(l) ? [] : cpp());
+  const langExt = (l) => (isPythonLang(l) ? pyStream : cpp());
   const lintConf = new Compartment();
   const liveCheckExt = (l) => (!onCheck || isPythonLang(l) ? [] : liveCheck);
   const attrConf = new Compartment();

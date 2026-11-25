@@ -7,7 +7,7 @@ export {
 export { EditorState, Compartment } from '@codemirror/state';
 export { cpp } from '@codemirror/lang-cpp';
 export { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-export { indentUnit, HighlightStyle, syntaxHighlighting, indentOnInput, bracketMatching, foldGutter, foldKeymap } from '@codemirror/language';
+export { indentUnit, HighlightStyle, syntaxHighlighting, indentOnInput, bracketMatching, foldGutter, foldKeymap, StreamLanguage } from '@codemirror/language';
 export { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 export { setDiagnostics, lintGutter, linter, lintKeymap } from '@codemirror/lint';
 export { autocompletion, completeAnyWord, snippetCompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';

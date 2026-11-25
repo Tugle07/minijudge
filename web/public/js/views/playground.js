@@ -1,20 +1,20 @@
 import { api } from '../api.js?v=548eb69b';
-import { mountEditor } from '../editor.js?v=0a718685';
+import { mountEditor } from '../editor.js?v=c6565dcc';
 import { currentTheme, esc, go, renderAvatar, SHIMMER, SPINNER, toast, verdictLabel, verdictVar } from '../ui.js?v=b772bd8a';
 import { compileErrorsHtml } from './problem-result.js?v=cd4e9594';
 
-const STORAGE_TABS_KEY = 'mj_playground_tabs_v2';
-const STORAGE_ACTIVE_KEY = 'mj_playground_active_tab_v2';
+const STORAGE_TABS_KEY = 'mj_playground_tabs_v3';
+const STORAGE_ACTIVE_KEY = 'mj_playground_active_tab_v3';
 const STORAGE_SPLIT_W = 'mj_playground_split_w';
 const STORAGE_IO_H = 'mj_playground_io_h';
 const STORAGE_IO_MODE = 'mj_playground_io_mode';
 
 const TEMPLATES = {
-  c: '#include <stdio.h>\n\nint main(void) {\n    int n;\n    printf("Nhap so n: ");\n    if (scanf("%d", &n) == 1) {\n        printf("Xin chao! n * 2 = %d\\n", n * 2);\n    }\n    return 0;\n}\n',
-  cpp: '#include <iostream>\n\nusing namespace std;\n\nint main() {\n    int n;\n    cout << "Nhap so n: ";\n    if (cin >> n) {\n        cout << "Xin chao! n * 2 = " << n * 2 << "\\n";\n    }\n    return 0;\n}\n',
-  cpp14: '#include <iostream>\n\nusing namespace std;\n\nint main() {\n    int n;\n    cout << "Nhap so n: ";\n    if (cin >> n) {\n        cout << "Xin chao! n * 2 = " << n * 2 << "\\n";\n    }\n    return 0;\n}\n',
-  py: '# Viết code Python tại đây\ndef main():\n    ten = input("Nhap ten cua ban: ")\n    print(f"Xin chao, {ten}!")\n\nif __name__ == "__main__":\n    main()\n',
-  pypy3: '# Viết code PyPy 3 tại đây\ndef main():\n    ten = input("Nhap ten cua ban: ")\n    print(f"Xin chao, {ten}!")\n\nif __name__ == "__main__":\n    main()\n',
+  c: '#include <stdio.h>\n\nint main(void) {\n    printf("Hello, World!\\n");\n    return 0;\n}\n',
+  cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Hello, World!\\n";\n    return 0;\n}\n',
+  cpp14: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Hello, World!\\n";\n    return 0;\n}\n',
+  py: 'print("Hello, World!")\n',
+  pypy3: 'print("Hello, World!")\n',
 };
 
 const LANG_NAMES = {
