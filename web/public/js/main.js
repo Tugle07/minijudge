@@ -149,21 +149,12 @@ function renderTopbar(active) {
         : isTA
           ? 'Sinh viên · Trợ giảng'
           : 'Sinh viên';
-  const rolePortalBtn =
-    app.user.role === 'admin'
-      ? '<button type="button" class="role-pill is-admin" data-act="admin" title="Mở Cổng Quản trị hệ thống">⚙ Quản trị hệ thống</button>'
-      : app.user.role === 'teacher'
-        ? '<button type="button" class="role-pill is-teacher" data-act="admin" title="Mở Không gian Giảng dạy">🎓 Không gian Giảng dạy</button>'
-        : isTA
-          ? `<button type="button" class="role-pill is-ta" data-act="admin" title="Quản lý lớp trợ giảng">🤝 Trợ giảng (${Number(app.user.taClasses)})</button>`
-          : '';
 
   topbar.innerHTML = `
     <div class="topbar-inner">
       <button class="brand" data-go="#/home"><span class="logo-mark" aria-hidden="true"></span><span class="logo-text">MiniJudge</span></button>
       <nav class="topnav wide-only">${NAV.map(([k, label]) => `<button class="${k === active ? 'on' : ''}" data-go="#/${k}">${label}</button>`).join('')}</nav>
       <div class="user-menu">
-        ${rolePortalBtn}
         <div class="notif-host" data-notif-host></div>
         ${themeButton()}
         <button class="avatar-btn" aria-haspopup="menu" aria-expanded="false" data-act="menu" title="${esc(cleanFullName)} (@${esc(name)})">
@@ -180,9 +171,8 @@ function renderTopbar(active) {
             </div>
           </div>
           <div class="narrow-only">${NAV.map(([k, label]) => `<button role="menuitem" style="width:100%" data-go="#/${k}">${label}</button>`).join('')}<hr /></div>
-          ${(app.user.role === 'admin' || app.user.role === 'teacher') ? '<button role="menuitem" data-act="admin">Quản trị</button>' : ''}
+          ${(app.user.role === 'admin' || app.user.role === 'teacher' || isTA) ? '<button role="menuitem" data-act="admin">Quản trị</button>' : ''}
           ${app.user.role === 'student' ? '<button role="menuitem" data-act="classes">Lớp học của tôi</button>' : ''}
-          ${isTA ? '<button role="menuitem" data-act="admin">Lớp tôi trợ giảng</button>' : ''}
           <button role="menuitem" data-act="profile">Hồ sơ</button>
           <button role="menuitem" class="danger" data-act="logout">Đăng xuất</button>
         </div>
