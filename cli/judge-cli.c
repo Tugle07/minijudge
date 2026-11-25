@@ -62,10 +62,18 @@ static int run_custom(int argc, char **argv) {
 /* Cầu nối cho web server: chấm 1 bài và in kết quả dạng JSON ra stdout. */
 int main(int argc, char **argv) {
     if (argc >= 2 && strcmp(argv[1], "--run") == 0) return run_custom(argc, argv);
-    if (argc >= 2 && strcmp(argv[1], "--all") == 0) {
-        judge_run_all = 1;
-        argc--;
-        argv++;
+    while (argc >= 2 && strncmp(argv[1], "--", 2) == 0) {
+        if (strcmp(argv[1], "--all") == 0) {
+            judge_run_all = 1;
+            argc--;
+            argv++;
+        } else if (strcmp(argv[1], "--stream") == 0) {
+            judge_stream_progress = 1;
+            argc--;
+            argv++;
+        } else {
+            break;
+        }
     }
     if (argc < 4) return usage();
     const char *root = argv[1], *id = argv[2], *source = argv[3];

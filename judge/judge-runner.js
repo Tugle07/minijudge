@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +24,7 @@ function stripPaths(log, dir) {
 }
 
 /* Gọi judge-cli trong một thư mục tạm riêng, luôn dọn dẹp và luôn trả về JSON (lỗi → IE). */
-function invoke(judgeBin, workRoot, files, buildArgs, env) {
+function invoke(judgeBin, workRoot, files, buildArgs, env, onProgress) {
   return new Promise((resolve) => {
     const dir = path.join(workRoot, crypto.randomUUID());
     fs.mkdirSync(dir, { recursive: true, mode: 0o755 });
@@ -35,6 +35,50 @@ function invoke(judgeBin, workRoot, files, buildArgs, env) {
     for (const [name, content] of Object.entries(files)) {
       paths[name] = path.join(dir, name);
       fs.writeFileSync(paths[name], content, { mode: 0o644 });
+    }
+    if (typeof onProgress === 'function') {
+      const child = spawn(judgeBin, buildArgs(paths, dir), {
+        windowsHide: true,
+        env: { ...process.env, ...env },
+      });
+      let stdout = '';
+      let stderrBuf = '';
+      const timer = setTimeout(() => {
+        try { child.kill('SIGKILL'); } catch {}
+      }, JUDGE_TIMEOUT_MS);
+      child.stdout.on('data', (d) => {
+        if (stdout.length < (1 << 20)) stdout += d.toString('utf8');
+      });
+      child.stderr.on('data', (d) => {
+        stderrBuf += d.toString('utf8');
+        let nl;
+        while ((nl = stderrBuf.indexOf('\n')) !== -1) {
+          const line = stderrBuf.slice(0, nl).trim();
+          stderrBuf = stderrBuf.slice(nl + 1);
+          if (line.startsWith('@@MJ_TEST@@')) {
+            try {
+              onProgress(JSON.parse(line.slice(11)));
+            } catch {}
+          }
+        }
+      });
+      child.on('close', () => {
+        clearTimeout(timer);
+        fs.rmSync(dir, { recursive: true, force: true });
+        try {
+          const result = JSON.parse(stdout);
+          if (result.compile_log) result.compile_log = stripPaths(result.compile_log, dir);
+          resolve(result);
+        } catch {
+          resolve({ verdict: 'IE', compile_log: 'judge-cli output invalid' });
+        }
+      });
+      child.on('error', (err) => {
+        clearTimeout(timer);
+        fs.rmSync(dir, { recursive: true, force: true });
+        resolve({ verdict: 'IE', compile_log: String(err.message) });
+      });
+      return;
     }
     const opts = { timeout: JUDGE_TIMEOUT_MS, maxBuffer: 1 << 20, windowsHide: true, env: { ...process.env, ...env } };
     execFile(judgeBin, buildArgs(paths, dir), opts, (err, stdout) => {
@@ -117,14 +161,16 @@ export function createRunner({ judgeBin, problemsDir, customDir, workRoot }) {
   if (IS_ROOT) fs.chmodSync(workRoot, 0o1733);
   return {
     /* all = true: chạy hết mọi test thay vì dừng ở test sai đầu tiên (chấm điểm theo subtask). */
-    judge: (problemId, source, { slot, origin, all, lang } = {}) => {
+    judge: (problemId, source, { slot, origin, all, lang, onProgress } = {}) => {
       const fname = sourceFilename(lang);
+      const streamFlag = typeof onProgress === 'function' ? ['--stream'] : [];
       return invoke(
         judgeBin,
         workRoot,
         { [fname]: source },
-        (p, dir) => [...(all ? ['--all'] : []), origin === 'custom' && customDir ? customDir : problemsDir, problemId, p[fname], dir],
+        (p, dir) => [...(all ? ['--all'] : []), ...streamFlag, origin === 'custom' && customDir ? customDir : problemsDir, problemId, p[fname], dir],
         slotEnv(slot),
+        onProgress,
       );
     },
     health: async () => ({ ok: true }),

@@ -34,6 +34,7 @@ static const char *NAMES[VERDICT_COUNT] = {
     "Runtime Error",   "Compilation Error", "Internal Error",      "Pending"};
 
 int judge_run_all = 0;
+int judge_stream_progress = 0;
 
 const char *verdict_code(verdict_t v) {
     return (unsigned)v < VERDICT_COUNT ? CODES[v] : "IE";
@@ -194,6 +195,11 @@ int judge_submission(const problem_t *p, const char *source, const char *work_di
         rep->test_count = i;
         if (r->time_ms > rep->max_time_ms) rep->max_time_ms = r->time_ms;
         if (r->memory_kb > rep->max_memory_kb) rep->max_memory_kb = r->memory_kb;
+        if (judge_stream_progress) {
+            fprintf(stderr, "@@MJ_TEST@@{\"test\":%d,\"verdict\":\"%s\",\"time_ms\":%d,\"memory_kb\":%ld}\n",
+                    i, verdict_code(r->verdict), r->time_ms, r->memory_kb);
+            fflush(stderr);
+        }
         if (r->verdict != VERDICT_AC) {
             if (rep->verdict == VERDICT_AC) rep->verdict = r->verdict;
             if (!judge_run_all) break;

@@ -85,9 +85,11 @@ const server = http.createServer((req, res) => {
     else chunks.push(c);
   });
   req.on('end', async () => {
+    let payload;
     let task;
     try {
-      task = route(JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {});
+      payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {};
+      task = route(payload);
     } catch {
       return send(res, 400, { error: 'invalid json' });
     }
@@ -100,6 +102,30 @@ const server = http.createServer((req, res) => {
       } finally {
         checking -= 1;
       }
+    }
+    if (req.url === '/judge' && payload.stream === true) {
+      res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-cache' });
+      try {
+        const finalResult = await enqueue((slot) =>
+          runner.judge(payload.problemId, payload.source, {
+            slot,
+            origin: payload.origin === 'custom' ? 'custom' : 'repo',
+            all: payload.all === true,
+            lang: payload.lang,
+            onProgress: (ev) => {
+              try {
+                res.write(JSON.stringify({ type: 'test', ...ev }) + '\n');
+              } catch {}
+            },
+          }),
+        );
+        res.write(JSON.stringify({ type: 'done', result: finalResult }) + '\n');
+        res.end();
+      } catch (e) {
+        res.write(JSON.stringify({ type: 'done', result: { verdict: 'IE', compile_log: String(e) } }) + '\n');
+        res.end();
+      }
+      return;
     }
     try {
       send(res, 200, await enqueue(task));

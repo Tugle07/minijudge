@@ -101,23 +101,42 @@ export function resultHtml(state, totalTests) {
   }
   if (phase === 'judging') {
     const qPos = sub?.queuePosition;
-    let queueText;
-    if (qPos === 0) {
-      queueText = `Đang biên dịch và chấm ${totalTests} test…`;
-    } else if (qPos === 1) {
-      queueText = `Đang chờ chấm (Vị trí: #1 — Lượt tiếp theo)…`;
-    } else if (qPos > 1) {
-      const total = sub?.queueTotal ? ` / ${sub.queueTotal}` : '';
-      queueText = `Đang chờ trong hàng đợi (Vị trí: #${qPos}${total})…`;
-    } else {
-      queueText = `Đang biên dịch và chấm ${totalTests} test…`;
-    }
+    const partialTests = Array.isArray(sub?.tests) ? sub.tests : [];
+    const doneCount = partialTests.length;
     const isWaiting = qPos != null && qPos > 0;
-    const rows = Array.from({ length: totalTests }, (_, i) =>
-      testRow(i + 1, `<span class="vtext" style="--v:var(--fg3)">${i === 0 ? SPINNER : ''}<span>${i === 0 ? (isWaiting ? 'Đang xếp hàng' : 'Đang chạy…') : 'Đang chờ'}</span></span>`, '—', '—'),
-    ).join('');
+    let queueText;
+    if (isWaiting) {
+      if (qPos === 1) {
+        queueText = `Đang chờ chấm (Vị trí: #1 — Lượt tiếp theo)…`;
+      } else {
+        const total = sub?.queueTotal ? ` / ${sub.queueTotal}` : '';
+        queueText = `Đang chờ trong hàng đợi (Vị trí: #${qPos}${total})…`;
+      }
+    } else if (doneCount > 0) {
+      queueText = `Đang chấm Test #${Math.min(totalTests, doneCount + 1)} / ${totalTests} (Đã xong ${doneCount}/${totalTests} test)…`;
+    } else {
+      queueText = `Đang biên dịch và chạy Test #1 / ${totalTests}…`;
+    }
+
+    const pct = totalTests > 0 ? Math.min(100, Math.round((doneCount / totalTests) * 100)) : 0;
+    const progressBar = `<div class="judge-live-bar" role="progressbar" aria-valuenow="${doneCount}" aria-valuemin="0" aria-valuemax="${totalTests}"><div class="judge-live-fill" style="width:${pct}%"></div></div>`;
+
+    const rows = Array.from({ length: totalTests }, (_, i) => {
+      const t = partialTests[i];
+      if (t) {
+        const label = `<span class="vtext" style="--v:${verdictVar(t.verdict)}"><b class="vbadge">${esc(t.verdict)}</b><span>${esc(verdictLabel(t.verdict))}</span></span>`;
+        return testRow(i + 1, label, `${t.verdict === 'TLE' ? '> ' : ''}${t.time_ms} ms`, `${t.memory_kb} KB`);
+      }
+      const isCurrent = !isWaiting && i === doneCount;
+      return testRow(
+        i + 1,
+        `<span class="vtext" style="--v:${isCurrent ? 'var(--accent)' : 'var(--fg3)'}">${isCurrent ? SPINNER : ''}<span>${isCurrent ? 'Đang test…' : (isWaiting && i === 0 ? 'Đang xếp hàng…' : 'Đang chờ')}</span></span>`,
+        '—',
+        '—',
+      );
+    }).join('');
     return `
-      <div class="judging"><div class="judging-line">${SPINNER}<span>${esc(queueText)}</span></div>${SHIMMER}</div>
+      <div class="judging"><div class="judging-line">${SPINNER}<span>${esc(queueText)}</span></div>${progressBar}</div>
       <div class="tests" role="table">${head}${rows}</div>`;
   }
 

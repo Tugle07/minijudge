@@ -4,7 +4,7 @@ import { mountEditor } from '../editor.js?v=c6565dcc';
 
 import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=b772bd8a';
 import { highlightCode } from '../highlight.js?v=d1a94a9c';
-import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=cd4e9594';
+import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=5febcef5';
 
 export function assistToggleMeta(lang) {
   if (lang === 'py' || lang === 'pypy3') {
@@ -69,7 +69,7 @@ const LANG_SHORT = {
   pypy3: 'PyPy 3',
 };
 const SPINNER_SM = '<span class="spin-sm" aria-hidden="true"></span>';
-const POLL_MS = 800;
+const POLL_MS = 160;
 const readDraft = (id, lang = 'c') => draftGet(`code-${id}-${lang}`) ?? (lang === 'c' ? draftGet(`code-${id}`) : null);
 const saveDraft = (id, lang, code) => {
   draftSet(`code-${id}-${lang}`, code);
@@ -208,6 +208,7 @@ export async function render(ctx) {
     history: [],
     detail: null,
     timer: null,
+    revealTimer: null,
     alive: true,
   };
 
@@ -269,16 +270,23 @@ export async function render(ctx) {
             <div class="io-output" data-run-result></div>
           </div>
         </div>
-        <div class="result-tabs" role="tablist" style="margin-top:12px">
-          <button class="on" role="tab" data-rtab="submit">Kết quả chấm</button>
-          <button role="tab" data-rtab="history">Bài nộp của tôi (<span data-hcount>0</span>)</button>
-        </div>
-        <div data-tab-content="submit" class="exam-latest" style="margin-top:4px">
-          <div class="result" data-result></div>
-        </div>
-        <div data-panel="history" class="history exam-latest" style="margin-top:4px" hidden></div>
       </section>
     </div>
+    <dialog class="pf-dialog judge-modal" data-judge-modal>
+      <div class="judge-modal-head">
+        <div class="judge-modal-tabs" role="tablist">
+          <button type="button" class="on" role="tab" data-rtab="submit">Kết quả chấm</button>
+          <button type="button" role="tab" data-rtab="history">Lịch sử nộp (<span data-hcount>0</span>)</button>
+        </div>
+        <button type="button" class="judge-modal-close" data-close-judge-modal aria-label="Đóng">✕</button>
+      </div>
+      <div class="judge-modal-body">
+        <div data-tab-content="submit">
+          <div class="result judge-modal-result" data-result></div>
+        </div>
+        <div data-panel="history" class="history judge-modal-history" hidden></div>
+      </div>
+    </dialog>
     <div class="mobile-bar narrow-only"><span data-mobile-verdict></span><button class="btn-primary" data-open-editor>Viết code</button></div>`;
 
   const $ = (sel) => ctx.view.querySelector(sel);
@@ -599,6 +607,42 @@ export async function render(ctx) {
     if (state.alive) drawHistory();
   }
 
+  function revealSubResult(sub) {
+    clearTimeout(state.revealTimer);
+    const fullTests = Array.isArray(sub?.tests) ? sub.tests : [];
+    const curTests = Array.isArray(state.result?.sub?.tests) ? state.result.sub.tests : [];
+    // Nếu bài có từ 2 test trở lên và judge hoàn tất nhanh hơn chu kỳ poll, phát hiệu ứng chạy từng test real-time
+    if (sub.verdict !== 'CE' && sub.verdict !== 'IE' && fullTests.length > 1 && curTests.length < fullTests.length) {
+      let shown = curTests.length;
+      const stepMs = Math.max(55, Math.min(130, Math.round(650 / fullTests.length)));
+      const tick = () => {
+        if (!state.alive) return;
+        shown += 1;
+        if (shown < fullTests.length) {
+          state.result = {
+            phase: 'judging',
+            sub: { ...sub, verdict: 'PENDING', tests: fullTests.slice(0, shown) },
+          };
+          drawResult();
+          state.revealTimer = setTimeout(tick, stepMs);
+        } else {
+          state.result = { phase: 'done', sub };
+          state.lastSubmit = sub;
+          drawResult();
+          editor.showDiagnostics?.(sub.compileLog);
+          loadHistory();
+        }
+      };
+      state.revealTimer = setTimeout(tick, stepMs);
+      return;
+    }
+    state.result = { phase: 'done', sub };
+    state.lastSubmit = sub;
+    drawResult();
+    editor.showDiagnostics?.(sub.compileLog);
+    loadHistory();
+  }
+
   async function poll(id) {
     try {
       const sub = await api(`/api/submissions/${id}`);
@@ -609,10 +653,7 @@ export async function render(ctx) {
         state.timer = setTimeout(() => poll(id), POLL_MS);
         return;
       }
-      state.result = { phase: 'done', sub };
-      drawResult();
-      editor.showDiagnostics?.(sub.compileLog);
-      loadHistory();
+      revealSubResult(sub);
     } catch (err) {
       state.result = { phase: 'idle' };
       drawResult();
@@ -621,20 +662,44 @@ export async function render(ctx) {
   }
 
   async function submit() {
-    if (state.result.phase === 'judging') return;
+    if (state.result.phase === 'judging') {
+      openJudgeModal('submit');
+      return;
+    }
     if (!editor.value.trim()) return toast('Mã nguồn đang trống');
-    Object.assign(state, { tab: 'submit', result: { phase: 'judging' } });
+    Object.assign(state, { tab: 'submit', result: { phase: 'judging', sub: { verdict: 'PENDING', tests: [] } } });
+    clearTimeout(state.revealTimer);
     drawTabs();
     drawResult();
+    openJudgeModal('submit');
     try {
       const res = await api('/api/submissions', { method: 'POST', body: { problemId: p.id, source: editor.value, lang: state.lang } });
-      state.result = { phase: 'judging', sub: { verdict: 'PENDING', queuePosition: res.queuePosition, queueTotal: res.queueTotal } };
+      state.result = { phase: 'judging', sub: { verdict: 'PENDING', queuePosition: res.queuePosition, queueTotal: res.queueTotal, tests: [] } };
       drawResult();
       poll(res.id);
     } catch (err) {
       state.result = { phase: 'idle' };
       drawResult();
+      closeJudgeModal();
       toast(err.message);
+    }
+  }
+
+  function openJudgeModal(tabName) {
+    if (tabName) {
+      state.tab = tabName;
+      drawTabs();
+    }
+    const dlg = $('[data-judge-modal]');
+    if (dlg && !dlg.open) {
+      try { dlg.showModal(); } catch {}
+    }
+  }
+
+  function closeJudgeModal() {
+    const dlg = $('[data-judge-modal]');
+    if (dlg && dlg.open) {
+      try { dlg.close(); } catch {}
     }
   }
 
@@ -645,6 +710,8 @@ export async function render(ctx) {
       state.detail = await api(`/api/submissions/${subRow.dataset.sub}`);
       return drawHistory();
     }
+    if (t.closest('[data-close-judge-modal]')) return closeJudgeModal();
+    if (t.matches('[data-judge-modal]')) return closeJudgeModal();
     if (t.closest('[data-back-history]')) return (state.detail = null), drawHistory();
     if (t.closest('[data-load-code]')) {
       const { id, source, lang: subLang } = state.detail;
@@ -659,10 +726,12 @@ export async function render(ctx) {
       Object.assign(state, { tab: 'submit', detail: null });
       drawTabs();
       drawHistory();
+      closeJudgeModal();
       return toast(`Đã nạp code của bài nộp #${id}`);
     }
     const goto = t.closest('[data-goto-line]');
     if (goto) {
+      closeJudgeModal();
       document.body.classList.add('editor-open');
       return editor.gotoLine(Number(goto.dataset.gotoLine));
     }
@@ -836,6 +905,7 @@ export async function render(ctx) {
   drawResult();
   drawHistory();
   loadHistory();
+  if (ctx.extra === 'history') openJudgeModal('history');
 
   /* Alt + A/B/C/… nhảy sang bài tương ứng trong khối, miễn con trỏ không ở trong trình soạn code hay ô nhập. */
   const onKey = (e) => {
@@ -860,6 +930,7 @@ export async function render(ctx) {
     state.alive = false;
     document.body.classList.remove('exam-mode');
     clearTimeout(state.timer);
+    clearTimeout(state.revealTimer);
     clearTimeout(savedTimer);
     if (examTimerInterval) {
       clearInterval(examTimerInterval);
