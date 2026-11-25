@@ -126,10 +126,10 @@ export async function render(ctx) {
                   <div style="font-size:12.5px;font-weight:600;color:var(--fg2);margin-bottom:6px">Loại tài khoản đăng ký</div>
                   <div role="radiogroup" aria-label="Loại tài khoản" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
                     <button type="button" role="radio" data-reg-role="student" aria-checked="${state.form.role !== 'teacher'}" class="auth-role-opt ${state.form.role !== 'teacher' ? 'on' : ''}" style="display:flex;align-items:center;justify-content:center;gap:7px;height:40px;border-radius:var(--r-sm);border:1.5px solid ${state.form.role !== 'teacher' ? 'var(--accent)' : 'var(--line2)'};background:${state.form.role !== 'teacher' ? 'color-mix(in oklch, var(--accent) 14%, var(--bg))' : 'var(--bg)'};color:var(--fg);font-size:13.5px;font-weight:600;cursor:pointer;transition:all .15s">
-                      <span>🎓 Sinh viên</span>
+                      <span>Sinh viên</span>
                     </button>
                     <button type="button" role="radio" data-reg-role="teacher" aria-checked="${state.form.role === 'teacher'}" class="auth-role-opt ${state.form.role === 'teacher' ? 'on' : ''}" style="display:flex;align-items:center;justify-content:center;gap:7px;height:40px;border-radius:var(--r-sm);border:1.5px solid ${state.form.role === 'teacher' ? 'var(--accent)' : 'var(--line2)'};background:${state.form.role === 'teacher' ? 'color-mix(in oklch, var(--accent) 14%, var(--bg))' : 'var(--bg)'};color:var(--fg);font-size:13.5px;font-weight:600;cursor:pointer;transition:all .15s">
-                      <span>👨‍🏫 Giảng viên</span>
+                      <span>Giảng viên</span>
                     </button>
                   </div>
                   <span class="help-text" data-role-help>${state.form.role === 'teacher' ? 'Tạo lớp học riêng, biên soạn học liệu, giao bài và tổ chức thi.' : 'Tham gia lớp học, luyện bài tập và thi trực tuyến.'}</span>
