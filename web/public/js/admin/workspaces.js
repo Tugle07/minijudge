@@ -36,10 +36,11 @@ const TEACHER_NAV_GROUPS = [
     id: 'teaching',
     label: '',
     items: [
-      { key: 'dash', label: '🏠 Việc cần làm & Lớp của tôi', href: '#/dash', matchKeys: ['dash', 'classes'] },
-      { key: 'materials', label: '📚 Học liệu giảng dạy', href: '#/materials', matchKeys: ['materials', 'courses', 'sets', 'probs'] },
-      { key: 'contests', label: '🏆 Kiểm tra & Thi lớp', href: '#/contests', matchKeys: ['contests'] },
-      { key: 'subs', label: '📝 Bài nộp sinh viên', href: '#/subs', matchKeys: ['subs'] },
+      { key: 'dash', label: '📊 Tổng quan Giảng dạy', href: '#/dash', matchKeys: ['dash'] },
+      { key: 'classes', label: '🏫 Lớp học của tôi', href: '#/classes', matchKeys: ['classes'] },
+      { key: 'materials', label: '📚 Học liệu & Khóa bài tập', href: '#/materials', matchKeys: ['materials', 'courses', 'sets', 'probs'] },
+      { key: 'contests', label: '🏆 Kiểm tra & Contest', href: '#/contests', matchKeys: ['contests'] },
+      { key: 'subs', label: '📝 Kho Bài nộp SV', href: '#/subs', matchKeys: ['subs'] },
     ],
   },
 ];

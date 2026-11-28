@@ -182,15 +182,6 @@ export function createContests(db, catalog) {
       const co = db.prepare(`SELECT 1 FROM class_managers WHERE user_id = ? AND classroom_id IN (${ph}) LIMIT 1`).get(user.id, ...classIds);
       if (co) return true;
     }
-    if (c.createdBy != null) {
-      const shared = db.prepare(`
-        SELECT 1 FROM class_managers cm1
-        JOIN class_managers cm2 ON cm2.classroom_id = cm1.classroom_id
-        WHERE cm1.user_id = ? AND cm2.user_id = ?
-        LIMIT 1
-      `).get(user.id, Number(c.createdBy));
-      if (shared) return true;
-    }
     return false;
   };
 

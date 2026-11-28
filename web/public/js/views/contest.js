@@ -1,9 +1,9 @@
 import { api } from '../api.js?v=548eb69b';
 import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js?v=9506c3cf';
 import { mountEditor } from '../editor.js?v=c6565dcc';
-import { badge, esc, fmtClock, fmtWhen, fmtWorkTime, langBadge, renderAvatar, renderMarkdown, statLine, toast, verdictLabel } from '../ui.js?v=b772bd8a';
-import { compileErrorsHtml, runResultHtml } from './problem-result.js?v=5febcef5';
-import { fmtCountdown, fmtDuration, fmtTime } from './contests.js?v=4ab60ec4';
+import { badge, esc, fmtClock, fmtWhen, fmtWorkTime, langBadge, renderAvatar, renderMarkdown, statLine, toast, verdictLabel } from '../ui.js?v=2934f81a';
+import { compileErrorsHtml, runResultHtml } from './problem-result.js?v=51250565';
+import { fmtCountdown, fmtDuration, fmtTime } from './contests.js?v=b746e092';
 
 /* Phòng thi. Trình duyệt không khóa được cả máy, nên phòng thi làm 3 việc: bắt buộc toàn màn hình +
  * một tab, ghi lại mọi lần rời bài (chuyển tab, thoát toàn màn hình, dán code từ ngoài) để giám thị xem,

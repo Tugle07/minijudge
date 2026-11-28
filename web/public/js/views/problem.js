@@ -2,9 +2,9 @@ import { api } from '../api.js?v=548eb69b';
 import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js?v=9506c3cf';
 import { mountEditor } from '../editor.js?v=c6565dcc';
 
-import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=b772bd8a';
-import { highlightCode } from '../highlight.js?v=d1a94a9c';
-import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=5febcef5';
+import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=2934f81a';
+import { highlightCode } from '../highlight.js?v=15b39b9d';
+import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=51250565';
 
 export function assistToggleMeta(lang) {
   if (lang === 'py' || lang === 'pypy3') {

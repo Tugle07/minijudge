@@ -1,5 +1,5 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, fmtWhen } from '../ui.js?v=b772bd8a';
+import { esc, fmtWhen } from '../ui.js?v=2934f81a';
 
 function fmtDueLeft(deadlineMs) {
   const diff = deadlineMs - Date.now();

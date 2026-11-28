@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, go, renderAvatar, toast } from '../ui.js?v=b772bd8a';
-import { confirmDialog, fmtAgo } from './kit.js?v=5474b8e9';
+import { esc, go, renderAvatar, toast } from '../ui.js?v=2934f81a';
+import { confirmDialog, fmtAgo } from './kit.js?v=dafb460a';
 
 export const USER_ROLE_TABS = [
   { key: 'all', label: 'Tất cả' },
@@ -165,6 +165,7 @@ export async function render(ctx) {
           <td style="text-align:center">
             <div style="display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px">
               <span style="display:inline-block;padding:2px 9px;border-radius:6px;border:1px solid ${admin ? 'color-mix(in oklch, var(--re) 45%, transparent)' : u.role === 'teacher' ? 'color-mix(in oklch, var(--wa) 50%, transparent)' : 'var(--line2)'};color:${admin ? 'var(--re)' : u.role === 'teacher' ? 'var(--wa)' : 'var(--fg2)'};font-size:12.5px;font-weight:600">${admin ? 'Quản trị' : u.role === 'teacher' ? 'Giảng viên' : 'Sinh viên'}</span>
+              ${u.role === 'teacher' ? `<span style="display:inline-block;padding:2px 8px;border-radius:6px;border:1px solid var(--line2);background:var(--bg3);color:var(--fg2);font-size:11.5px;font-weight:600" title="Số lớp và khóa học giảng viên đang quản lý">🏫 ${Number(u.classCount || 0)} lớp · 📚 ${Number(u.courseCount || 0)} khóa</span>` : ''}
               ${taCount > 0 ? `<span style="display:inline-block;padding:2px 8px;border-radius:6px;border:1px solid color-mix(in oklch, var(--tle) 45%, transparent);background:color-mix(in oklch, var(--tle) 12%, transparent);color:var(--tle);font-size:11.5px;font-weight:600" title="Đang được gán trợ giảng ${taCount} lớp">🤝 TA (${taCount})</span>` : ''}
             </div>
           </td>

@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, toast } from '../ui.js?v=b772bd8a';
-import { THEMES, getTheme } from './courses.js?v=e3b31df0';
-import { openCourseShareModal } from './course-share-modal.js?v=d166e6d9';
+import { esc, toast } from '../ui.js?v=2934f81a';
+import { THEMES, getTheme } from './courses.js?v=2e8841d8';
+import { openCourseShareModal } from './course-share-modal.js?v=4290e841';
 
 const COURSE_ICONS = [
   '📖', '📚', '📜', '🎓', '🏛️', '📝', '✏️', '💡',
@@ -71,6 +71,8 @@ export function openCourseEditor({ course = null, allSets = [], initialTab = 'ge
   let customColorVal = currentMeta.customColor || '';
   let isTemplateVal = Boolean(currentMeta.isTemplate);
   let isCommunityVal = Boolean(currentMeta.isCommunity);
+  let classIdsVal = Array.isArray(currentMeta.classIds) ? currentMeta.classIds.map(Number).filter(Boolean) : [];
+  let manageableClasses = [];
   let highlightsVal = (currentMeta.highlights && currentMeta.highlights.length)
     ? currentMeta.highlights.join('\n')
     : (isNew ? '' : '11 Chương bài học bám sát đề cương chuẩn UTC2\nWebsite chấm tự động 24/7 với hệ thống MiniJudge\nHơn 100 bài tập thực hành từ cơ bản đến con trỏ');
@@ -435,6 +437,13 @@ export function openCourseEditor({ course = null, allSets = [], initialTab = 'ge
                     <span>🌐 Đặt làm Khóa học Cộng đồng (Học sinh vãng lai / tự do)</span>
                   </label>
 
+                  <div data-course-classes-box style="display:flex;flex-direction:column;gap:6px">
+                    <div style="font-size:12px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:0.03em">Gắn cho Lớp học (Chia sẻ với Đồng GV &amp; SV lớp)</div>
+                    <div data-course-classes-list style="display:flex;flex-direction:column;gap:5px;max-height:110px;overflow-y:auto">
+                      <span class="faint" style="font-size:12px">Đang tải danh sách lớp…</span>
+                    </div>
+                  </div>
+
                   <div style="display:flex;align-items:center;justify-content:space-between">
                     <div>
                       <div style="font-size:12px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:0.03em">Khối bài trực thuộc</div>
@@ -600,6 +609,35 @@ export function openCourseEditor({ course = null, allSets = [], initialTab = 'ge
 
   renderModalHtml();
 
+  function renderClassChoices() {
+    const box = wrap.querySelector('[data-course-classes-list]');
+    if (!box) return;
+    if (!manageableClasses.length) {
+      box.innerHTML = '<span class="faint" style="font-size:12px">Chưa có lớp học nào.</span>';
+      return;
+    }
+    box.innerHTML = manageableClasses
+      .map((cls) => {
+        const checked = classIdsVal.includes(Number(cls.id));
+        return `<label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid ${checked ? 'var(--accent)' : 'var(--line2)'};border-radius:var(--r-xs);background:var(--bg2);cursor:pointer;font-size:12.5px">
+          <input type="checkbox" data-course-class-id="${cls.id}" ${checked ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);flex-shrink:0" />
+          <span class="ellipsis" style="font-weight:600;flex:1">${esc(cls.name)}</span>
+          <span class="mono faint" style="font-size:11px">${esc(cls.class_code || '')}</span>
+        </label>`;
+      })
+      .join('');
+  }
+
+  api('/api/classes')
+    .then((rows) => {
+      manageableClasses = (Array.isArray(rows) ? rows : []).filter((c) => c.myKind !== 'ta' && c.myKind !== 'admin_readonly');
+      renderClassChoices();
+    })
+    .catch(() => {
+      manageableClasses = [];
+      renderClassChoices();
+    });
+
   function updatePreview() {
     const container = wrap.querySelector('[data-preview-container]');
     if (container) container.innerHTML = renderPreviewHtml();
@@ -694,6 +732,14 @@ export function openCourseEditor({ course = null, allSets = [], initialTab = 'ge
     }
     if (e.target.matches('[data-is-community]')) {
       isCommunityVal = e.target.checked;
+    }
+    if (e.target.matches('[data-course-class-id]')) {
+      const cid = Number(e.target.dataset.courseClassId);
+      const next = new Set(classIdsVal);
+      if (e.target.checked) next.add(cid);
+      else next.delete(cid);
+      classIdsVal = [...next];
+      renderClassChoices();
     }
     if (e.target.matches('[data-color-picker]')) {
       customColorVal = e.target.value;
@@ -875,6 +921,35 @@ export function openCourseEditor({ course = null, allSets = [], initialTab = 'ge
         error = 'Vui lòng nhập tên khóa học';
         activeTab = 'general';
         renderModalHtml();
+
+  function renderClassChoices() {
+    const box = wrap.querySelector('[data-course-classes-list]');
+    if (!box) return;
+    if (!manageableClasses.length) {
+      box.innerHTML = '<span class="faint" style="font-size:12px">Chưa có lớp học nào.</span>';
+      return;
+    }
+    box.innerHTML = manageableClasses
+      .map((cls) => {
+        const checked = classIdsVal.includes(Number(cls.id));
+        return `<label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid ${checked ? 'var(--accent)' : 'var(--line2)'};border-radius:var(--r-xs);background:var(--bg2);cursor:pointer;font-size:12.5px">
+          <input type="checkbox" data-course-class-id="${cls.id}" ${checked ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);flex-shrink:0" />
+          <span class="ellipsis" style="font-weight:600;flex:1">${esc(cls.name)}</span>
+          <span class="mono faint" style="font-size:11px">${esc(cls.class_code || '')}</span>
+        </label>`;
+      })
+      .join('');
+  }
+
+  api('/api/classes')
+    .then((rows) => {
+      manageableClasses = (Array.isArray(rows) ? rows : []).filter((c) => c.myKind !== 'ta' && c.myKind !== 'admin_readonly');
+      renderClassChoices();
+    })
+    .catch(() => {
+      manageableClasses = [];
+      renderClassChoices();
+    });
         return;
       }
 
@@ -885,6 +960,7 @@ export function openCourseEditor({ course = null, allSets = [], initialTab = 'ge
         name: cleanName,
         isTemplate: isTemplateVal,
         isCommunity: isCommunityVal,
+        classIds: classIdsVal,
         visibility: visibilityVal,
         allowUsers: allowUsersVal
           ? allowUsersVal.split(/[\r\n,]+/).map((s) => s.trim().toLowerCase()).filter(Boolean)

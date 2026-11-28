@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
-import { diffColor, esc, go, toast } from '../ui.js?v=b772bd8a';
-import { confirmDialog, pill, promptDialog } from './kit.js?v=5474b8e9';
-import { renderEditor } from './prob-editor.js?v=211c58f1';
+import { diffColor, esc, go, toast } from '../ui.js?v=2934f81a';
+import { confirmDialog, pill, promptDialog } from './kit.js?v=dafb460a';
+import { renderEditor } from './prob-editor.js?v=bd9c39c7';
 
 const statusPill = (p) => {
   if (p.status === 'deleted') return pill('Thùng rác', 'var(--wa)');
@@ -129,6 +129,7 @@ export async function mountProblems(ctx, opts = {}) {
 
   const mode = ctx.workspace?.mode || (ctx.me?.role === 'teacher' ? 'teacher' : 'admin');
   const isTeacher = mode === 'teacher';
+  const isAdmin = mode === 'admin';
   const heading = probHeadingForMode(mode);
 
   ctx.setHead({
@@ -137,8 +138,11 @@ export async function mountProblems(ctx, opts = {}) {
     actions: `<button class="btn-dark" data-new>${esc(heading.ctaLabel)}</button>`,
   });
 
-  let [problems, sets] = await Promise.all([api('/api/admin/problems'), api('/api/admin/sets')]);
-  let scope = isTeacher ? (ctx.query?.get('scope') === 'library' ? 'library' : 'mine') : 'all';
+  let scope = isTeacher ? (ctx.query?.get('scope') === 'library' ? 'library' : 'mine') : (ctx.query?.get('scope') === 'teacher' ? 'teacher' : 'system');
+  let [problems, sets] = await Promise.all([
+    api(isAdmin ? `/api/admin/problems?scope=${scope}` : '/api/admin/problems'),
+    api(isAdmin ? '/api/admin/sets?scope=system' : '/api/admin/sets'),
+  ]);
   const f = {
     q: opts.initialQuery ?? ctx.query?.get('q') ?? '',
     set: opts.initialSet ?? ctx.query?.get('set') ?? 'all',
@@ -177,7 +181,23 @@ export async function mountProblems(ctx, opts = {}) {
                 }
               </span>
             </div>`
-          : ''
+          : `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+              <div class="seg" role="tablist" aria-label="Phạm vi đề bài" data-prob-subtabs>
+                <button type="button" role="tab" class="${scope === 'system' ? 'on' : ''}" data-prob-scope="system" aria-selected="${scope === 'system'}">
+                  🏛️ Thư viện đề chuẩn Hệ thống
+                </button>
+                <button type="button" role="tab" class="${scope === 'teacher' ? 'on' : ''}" data-prob-scope="teacher" aria-selected="${scope === 'teacher'}">
+                  🔍 Tra cứu kỹ thuật đề GV (Bảo mật test ẩn &amp; lời giải)
+                </button>
+              </div>
+              <span class="faint" style="font-size:13px">
+                ${
+                  scope === 'teacher'
+                    ? '🔒 Chỉ xem metadata đề do Giảng viên tự soạn; bộ test ẩn và code lời giải được bảo vệ.'
+                    : '🏛️ Đề trong repo &amp; Thư viện đề dùng chung toàn hệ thống.'
+                }
+              </span>
+            </div>`
       }
       <div class="filters">
         <input class="ctl" data-q placeholder="Tìm theo mã hoặc tên bài" value="${esc(f.q)}" style="flex:1 1 240px;max-width:340px" />
@@ -374,6 +394,9 @@ export async function mountProblems(ctx, opts = {}) {
         scope = nextScope;
         selected.clear();
         f.status = 'all';
+        if (isAdmin) {
+          problems = await api(`/api/admin/problems?scope=${scope}`);
+        }
         renderShell();
         draw();
       }

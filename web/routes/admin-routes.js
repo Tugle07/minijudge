@@ -26,19 +26,47 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     res.json({ ...adminStats.dashboard(range, req.user, req.query.classId), judge: { ok: Boolean(health.ok), queue: queue.pending } });
   });
 
-  const canTeacherManageOwner = (teacherUser, ownerUsername) => {
+  const parseClassIds = (val) =>
+    (Array.isArray(val) ? val : [])
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0)
+      .slice(0, 100);
+
+  const teacherManagedSetOf = (userId) =>
+    new Set(db.prepare('SELECT classroom_id FROM class_managers WHERE user_id = ?').all(userId).map((r) => Number(r.classroom_id)));
+
+  const canTeacherManageCourse = (teacherUser, _courseName, meta = {}, managedClassIds = null) => {
     if (!teacherUser || teacherUser.role !== 'teacher') return false;
-    const cleanOwner = String(ownerUsername || '').trim().toLowerCase();
-    if (!cleanOwner) return false;
-    if (cleanOwner === String(teacherUser.username || '').trim().toLowerCase()) return true;
-    const co = db.prepare(`
-      SELECT 1 FROM class_managers cm1
-      JOIN class_managers cm2 ON cm2.classroom_id = cm1.classroom_id
-      JOIN users u ON u.id = cm2.user_id
-      WHERE cm1.user_id = ? AND LOWER(u.username) = ?
+    const owner = String(meta?.ownerUsername || 'tugle07').trim().toLowerCase();
+    if (owner === String(teacherUser.username || '').trim().toLowerCase()) return true;
+    const courseClassIds = parseClassIds(meta?.classIds);
+    if (!courseClassIds.length) return false;
+    const managed = managedClassIds || teacherManagedSetOf(teacherUser.id);
+    return courseClassIds.some((cid) => managed.has(cid));
+  };
+
+  const canTeacherManageSet = (teacherUser, setObj, metaMap = {}, managedClassIds = null) => {
+    if (!teacherUser || teacherUser.role !== 'teacher') return false;
+    const courseMeta = setObj.group ? metaMap[setObj.group] : null;
+    const owner = String(courseMeta?.ownerUsername || setObj.ownerUsername || 'tugle07').trim().toLowerCase();
+    if (owner === String(teacherUser.username || '').trim().toLowerCase()) return true;
+    const managed = managedClassIds || teacherManagedSetOf(teacherUser.id);
+    if (!managed.size) return false;
+    if (parseClassIds(setObj.classIds).some((cid) => managed.has(cid))) return true;
+    if (courseMeta && parseClassIds(courseMeta.classIds).some((cid) => managed.has(cid))) return true;
+    const assigned = db.prepare(`
+      SELECT 1 FROM classroom_assignments ca
+      JOIN class_managers cm ON cm.classroom_id = ca.classroom_id
+      WHERE ca.problem_set_id = ? AND cm.user_id = ?
       LIMIT 1
-    `).get(teacherUser.id, cleanOwner);
-    return Boolean(co);
+    `).get(setObj.id, teacherUser.id);
+    return Boolean(assigned);
+  };
+
+  const ownerRoleCache = (username) => {
+    if (!username) return 'admin';
+    const row = db.prepare('SELECT role FROM users WHERE LOWER(username) = ?').get(String(username).trim().toLowerCase());
+    return row?.role || 'admin';
   };
 
   /* ---------- Khối bài ---------- */
@@ -74,20 +102,31 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       const subs = db.prepare('SELECT problem_id, COUNT(*) AS n FROM submissions GROUP BY problem_id').all();
       subMap = new Map(subs.map((s) => [s.problem_id, s.n]));
     }
+    const scope = String(req.query.scope || '').trim().toLowerCase();
+    const metaMap = getCoursesMeta();
     let allSets = rawSets();
     if (req.user?.role === 'teacher') {
-      const metaMap = getCoursesMeta();
+      const managed = teacherManagedSetOf(req.user.id);
+      allSets = allSets.filter((s) => canTeacherManageSet(req.user, s, metaMap, managed));
+    } else if (req.user?.role === 'admin' && (scope === 'system' || scope === 'teacher')) {
       allSets = allSets.filter((s) => {
-        const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
-        return canTeacherManageOwner(req.user, owner);
+        const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'admin';
+        const isTeacher = ownerRoleCache(owner) === 'teacher';
+        return scope === 'teacher' ? isTeacher : !isTeacher;
       });
     }
     res.json(
-      allSets.map((s) => ({
-        ...s,
-        completion: completion.get(s.id) ?? 0,
-        submissions: s.problems.reduce((t, p) => t + (subMap.get(p) || 0), 0),
-      })),
+      allSets.map((s) => {
+        const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'admin';
+        const isTeacherOwned = ownerRoleCache(owner) === 'teacher';
+        return {
+          ...s,
+          ownerUsername: owner,
+          isTeacherOwned,
+          completion: completion.get(s.id) ?? 0,
+          submissions: s.problems.reduce((t, p) => t + (subMap.get(p) || 0), 0),
+        };
+      }),
     );
   });
 
@@ -109,8 +148,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     if (req.user?.role === 'teacher') {
       const metaMap = getCoursesMeta();
       if (!isNew && idx >= 0) {
-        const owner = (sets[idx].group && metaMap[sets[idx].group]?.ownerUsername) || sets[idx].ownerUsername || 'tugle07';
-        if (!canTeacherManageOwner(req.user, owner)) {
+        if (!canTeacherManageSet(req.user, sets[idx], metaMap)) {
           return res.status(403).json({ error: 'Bạn chỉ có quyền chỉnh sửa khối bài tập của mình' });
         }
       }
@@ -121,20 +159,16 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       if (user.role === 'admin') return true;
       if (p.createdBy != null && Number(p.createdBy) === Number(user.id)) return true;
       if (p.status === 'deleted') return false;
-      if (p.createdBy != null && user.role === 'teacher') {
-        const co = db.prepare(`
-          SELECT 1 FROM class_managers cm1
-          JOIN class_managers cm2 ON cm2.classroom_id = cm1.classroom_id
-          WHERE cm1.user_id = ? AND cm2.user_id = ?
-          LIMIT 1
-        `).get(user.id, Number(p.createdBy));
-        if (co) return true;
-      }
+      const vis = p.visibility || (p.status === 'pub' ? 'public' : 'draft');
+      if (p.status !== 'pub' || vis === 'draft') return false;
       const isSysOrAdmin = Boolean(p.isLibrary) || p.origin === 'repo' || Boolean(p.overridesRepo) || p.createdBy == null ||
         db.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'admin'").get(Number(p.createdBy));
-      if (!isSysOrAdmin) return false;
-      const vis = p.visibility || (p.status === 'pub' ? 'public' : 'draft');
-      return p.status === 'pub' && (Boolean(p.isLibrary) || vis === 'public');
+      if (isSysOrAdmin) return Boolean(p.isLibrary) || vis === 'public';
+      if (user.role === 'teacher') {
+        const metaMap = getCoursesMeta();
+        return catalog.sets.filter((st) => st.problems.includes(p.id)).some((st) => canTeacherManageSet(user, st, metaMap));
+      }
+      return false;
     };
     const targetProblems = Array.isArray(b.problems)
       ? [...new Set(b.problems.map(String))].filter((p) => catalog.problemMap.has(p))
@@ -161,6 +195,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
         status: SET_STATUSES.includes(b.status) ? b.status : 'draft',
         visibility: b.visibility,
         allowUsers: b.allowUsers,
+        classIds: b.classIds !== undefined ? parseClassIds(b.classIds) : (idx >= 0 ? sets[idx].classIds || [] : []),
         openAt: b.openAt || null,
         deadline: b.deadline || null,
         hue: Number.isFinite(Number(b.hue)) ? Number(b.hue) : 200,
@@ -180,8 +215,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     if (!s) return res.status(404).json({ error: 'Không tìm thấy khối' });
     if (req.user?.role === 'teacher') {
       const metaMap = getCoursesMeta();
-      const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
-      if (!canTeacherManageOwner(req.user, owner)) {
+      if (!canTeacherManageSet(req.user, s, metaMap)) {
         return res.status(403).json({ error: 'Bạn chỉ có quyền thay đổi trạng thái khối bài tập của mình' });
       }
     }
@@ -219,8 +253,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     if (!s) return res.status(404).json({ error: 'Không tìm thấy khối' });
     if (req.user?.role === 'teacher') {
       const metaMap = getCoursesMeta();
-      const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
-      if (!canTeacherManageOwner(req.user, owner)) {
+      if (!canTeacherManageSet(req.user, s, metaMap)) {
         return res.status(403).json({ error: 'Bạn chỉ có quyền xóa khối bài tập của mình' });
       }
     }
@@ -235,12 +268,10 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     const sets = rawSets();
     const metaMap = getCoursesMeta();
     let updated = 0;
+    const managed = req.user?.role === 'teacher' ? teacherManagedSetOf(req.user.id) : null;
     for (const s of sets) {
       if (ids.includes(s.id)) {
-        if (req.user?.role === 'teacher') {
-          const owner = (s.group && metaMap[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
-          if (!canTeacherManageOwner(req.user, owner)) continue;
-        }
+        if (req.user?.role === 'teacher' && !canTeacherManageSet(req.user, s, metaMap, managed)) continue;
         if (typeof group === 'string') s.group = group.trim().slice(0, 60);
         if (visibility && ['public', 'unlisted', 'restricted', 'draft'].includes(visibility)) {
           s.visibility = visibility;
@@ -274,7 +305,8 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     db.prepare("INSERT INTO settings (key, value) VALUES ('course_meta', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(meta));
   }
 
-  r.get('/courses', (_req, res) => {
+  r.get('/courses', (req, res) => {
+    const scope = String(req.query.scope || '').trim().toLowerCase();
     const sets = rawSets();
     const coursesMap = new Map();
     for (const s of sets) {
@@ -286,24 +318,32 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       coursesMap.get(g).sets.push({ id: s.id, title: s.title, num: s.num, problemCount: s.problems.length, status: s.status });
     }
     const metaMap = getCoursesMeta();
+    for (const [name, m] of Object.entries(metaMap)) {
+      if (name && !coursesMap.has(name) && m) {
+        coursesMap.set(name, { name, sets: [] });
+      }
+    }
     let courses = Array.from(coursesMap.values()).map((c) => {
       const m = metaMap[c.name] || {};
-      // Mặc định các khóa hiện có chuyển giao cho Thầy Tuấn (Tugle07)
       if (!m.ownerUsername) {
         m.ownerUsername = 'tugle07';
       }
+      const isSys = Boolean(m.isTemplate || m.isCommunity) || ownerRoleCache(m.ownerUsername) === 'admin';
       return {
         name: c.name,
         setCount: c.sets.length,
         problemCount: c.sets.reduce((t, s) => t + s.problemCount, 0),
         sets: c.sets,
-        meta: m,
+        meta: { ...m, classIds: parseClassIds(m.classIds) },
+        isTeacherOwned: !isSys,
       };
     });
 
-    // Nếu là Giảng viên: Chỉ quản lý các khóa học của mình hoặc của lớp đồng quản lý
-    if (_req.user?.role === 'teacher') {
-      courses = courses.filter((c) => canTeacherManageOwner(_req.user, c.meta?.ownerUsername || ''));
+    if (req.user?.role === 'teacher') {
+      const managed = teacherManagedSetOf(req.user.id);
+      courses = courses.filter((c) => canTeacherManageCourse(req.user, c.name, c.meta, managed));
+    } else if (req.user?.role === 'admin' && (scope === 'system' || scope === 'teacher')) {
+      courses = courses.filter((c) => (scope === 'teacher' ? c.isTeacherOwned : !c.isTeacherOwned));
     }
 
     res.json(courses);
@@ -448,6 +488,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
         : [],
       isTemplate: req.user?.role === 'admin' ? Boolean(req.body?.isTemplate) : false,
       isCommunity: req.user?.role === 'admin' ? Boolean(req.body?.isCommunity) : false,
+      classIds: parseClassIds(req.body?.classIds),
     };
     saveCoursesMeta(metaMap);
 
@@ -480,8 +521,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     const metaMap = getCoursesMeta();
     const existingMeta = metaMap[oldName] || {};
     if (req.user?.role === 'teacher') {
-      const currentOwner = (existingMeta.ownerUsername || 'tugle07').toLowerCase();
-      if (!canTeacherManageOwner(req.user, currentOwner)) {
+      if (!canTeacherManageCourse(req.user, oldName, existingMeta)) {
         return res.status(403).json({ error: 'Bạn chỉ có quyền quản trị khóa học của mình' });
       }
     }
@@ -526,6 +566,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       isCommunity: req.user?.role === 'admin' && req.body?.isCommunity !== undefined
         ? Boolean(req.body.isCommunity)
         : Boolean(existingMeta.isCommunity),
+      classIds: req.body?.classIds !== undefined ? parseClassIds(req.body.classIds) : parseClassIds(existingMeta.classIds),
     };
     saveCoursesMeta(metaMap);
 
@@ -536,8 +577,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
     const name = decodeURIComponent(req.params.name).trim();
     const metaMap = getCoursesMeta();
     if (req.user?.role === 'teacher') {
-      const currentOwner = (metaMap[name]?.ownerUsername || 'tugle07').toLowerCase();
-      if (!canTeacherManageOwner(req.user, currentOwner)) {
+      if (!canTeacherManageCourse(req.user, name, metaMap[name] || {})) {
         return res.status(403).json({ error: 'Bạn chỉ có quyền xóa khóa học của mình' });
       }
     }
@@ -681,14 +721,25 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       )`;
       params.push(req.user.id);
     }
+    const metaMap = getCoursesMeta();
+    const courseCounts = new Map();
+    for (const m of Object.values(metaMap)) {
+      const owner = String(m?.ownerUsername || '').trim().toLowerCase();
+      if (owner) courseCounts.set(owner, (courseCounts.get(owner) || 0) + 1);
+    }
     const rows = db
       .prepare(
         `SELECT u.id, u.username, u.full_name AS fullName, u.avatar, u.role, u.locked, u.last_seen, u.created_at,
            (SELECT COUNT(DISTINCT problem_id) FROM submissions s WHERE s.user_id = u.id AND s.verdict = 'AC') AS solved,
-           (SELECT COUNT(1) FROM classroom_teachers ct JOIN classrooms c ON c.id = ct.classroom_id WHERE ct.user_id = u.id AND ct.kind = 'ta' AND ct.status = 'active') AS taClasses
+           (SELECT COUNT(1) FROM classroom_teachers ct JOIN classrooms c ON c.id = ct.classroom_id WHERE ct.user_id = u.id AND ct.kind = 'ta' AND ct.status = 'active') AS taClasses,
+           (SELECT COUNT(DISTINCT classroom_id) FROM class_managers cm WHERE cm.user_id = u.id) AS classCount
          FROM users u ${whereClause} ORDER BY u.username COLLATE NOCASE`,
       )
-      .all(...params);
+      .all(...params)
+      .map((u) => ({
+        ...u,
+        courseCount: courseCounts.get(String(u.username || '').toLowerCase()) || 0,
+      }));
     res.json(rows);
   });
 

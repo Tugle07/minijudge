@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, fmtClock, fmtWorkTime, renderAvatar, toast } from '../ui.js?v=b772bd8a';
-import { confirmDialog, fmtDateTime, openDrawer, pill } from './kit.js?v=5474b8e9';
+import { esc, fmtClock, fmtWorkTime, renderAvatar, toast } from '../ui.js?v=2934f81a';
+import { confirmDialog, fmtDateTime, openDrawer, pill } from './kit.js?v=dafb460a';
 
 const PHASE = {
   draft: ['Nháp', 'var(--pd)'],
@@ -112,23 +112,45 @@ export async function render(ctx) {
 
 /* ---------- Danh sách ---------- */
 async function list(ctx) {
-  ctx.setHead({ crumb: 'Cuộc thi', title: 'Cuộc thi', actions: '<button class="btn-dark" data-new>+ Tạo cuộc thi</button>' });
+  const mode = ctx.workspace?.mode || (ctx.me?.role === 'admin' ? 'admin' : 'teacher');
+  const isAdmin = mode === 'admin';
+  ctx.setHead({
+    crumb: isAdmin ? 'Học liệu chuẩn › Kỳ thi trường' : 'Kiểm tra & Contest',
+    title: isAdmin ? 'Kỳ thi & Cuộc thi' : 'Kiểm tra & Contest của lớp',
+    actions: '<button class="btn-dark" data-new>+ Tạo cuộc thi</button>',
+  });
+  let scope = isAdmin ? 'system' : 'all';
   let contests = [];
   let problems = [];
   async function load() {
-    [contests, problems] = await Promise.all([api('/api/admin/contests'), api('/api/admin/problems')]);
+    const contestUrl = isAdmin ? `/api/admin/contests?scope=${scope}` : '/api/admin/contests';
+    const probUrl = isAdmin ? '/api/admin/problems?scope=system' : '/api/admin/problems';
+    [contests, problems] = await Promise.all([api(contestUrl), api(probUrl)]);
     problems = problems.filter((p) => p.status !== 'deleted');
     draw();
   }
   function draw() {
+    const readOnlyAudit = isAdmin && scope === 'teacher';
     ctx.page.innerHTML = `
+      ${
+        isAdmin
+          ? `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+              <div class="seg" role="tablist" aria-label="Phạm vi kỳ thi" data-contest-subtabs>
+                <button type="button" role="tab" class="${scope === 'system' ? 'on' : ''}" data-contest-scope="system">🏛️ Kỳ thi cấp trường (Hệ thống)</button>
+                <button type="button" role="tab" class="${scope === 'teacher' ? 'on' : ''}" data-contest-scope="teacher">👁 Giám sát Contest của Giảng viên (Chỉ đọc)</button>
+              </div>
+              <span class="faint" style="font-size:13px">${readOnlyAudit ? 'Chỉ hiển thị metadata kỳ thi nội bộ do Giảng viên tạo để giám sát tải.' : 'Các kỳ thi công khai cấp trường do Admin tổ chức.'}</span>
+            </div>`
+          : ''
+      }
       <div class="panel">
         <table class="atable">
-          <thead><tr><th>Cuộc thi</th><th>Giai đoạn</th><th>Chế độ</th><th>Bắt đầu</th><th class="num">Thời gian</th><th class="num">Số bài</th><th class="num">Thí sinh</th><th style="width:56px"></th></tr></thead>
+          <thead><tr><th>Cuộc thi</th>${readOnlyAudit ? '<th>Giảng viên</th>' : ''}<th>Giai đoạn</th><th>Chế độ</th><th>Bắt đầu</th><th class="num">Thời gian</th><th class="num">Số bài</th><th class="num">Thí sinh</th><th style="width:56px"></th></tr></thead>
           <tbody>${contests
             .map(
               (c) => `<tr class="click" data-open="${c.id}">
                 <td style="font-weight:500">${esc(c.title)}</td>
+                ${readOnlyAudit ? `<td class="mono faint" style="font-size:12.5px">@${esc(c.creatorUsername || '—')}</td>` : ''}
                 <td>${pill(...PHASE[c.phase])}</td>
                 <td>${contestVisPill(c)}</td>
                 <td class="mono muted">${fmtDateTime(c.startAt)}</td>
@@ -140,8 +162,7 @@ async function list(ctx) {
                   <div class="menu" role="menu" hidden>
                     <button data-open="${c.id}">Giám sát / kết quả</button>
                     <button data-preview="${c.id}">👁️ Xem trước phòng thi</button>
-                    <button data-edit="${c.id}">Sửa</button>
-                    <button class="danger" data-del="${c.id}">Xóa</button>
+                    ${readOnlyAudit ? '' : `<button data-edit="${c.id}">Sửa</button><button class="danger" data-del="${c.id}">Xóa</button>`}
                   </div>
                 </td></tr>`,
             )
@@ -153,14 +174,23 @@ async function list(ctx) {
         <b>Các bước tổ chức một buổi thi</b>
         <ol style="margin:0;padding-left:20px">
           <li>Tạo đề thi ở mục <b>Bài tập</b> và <b>để ở trạng thái Nháp</b> (sinh viên không thấy). Đề đã xuất bản cũng dùng được: trong thời gian cuộc thi chưa kết thúc, bài sẽ tự ẩn khỏi phần luyện tập.</li>
-          <li>Tạo cuộc thi: giờ bắt đầu/kết thúc, mã phòng thi, chọn bài và chia subtask cho từng bài.</li>
-          <li>Chuyển trạng thái sang <b>Xuất bản</b>. Đến giờ, thí sinh vào <b>Cuộc thi</b>, nhập mã phòng do giám thị đọc tại lớp.</li>
+          <li>Tạo cuộc thi: giờ bắt đầu/kết thúc, mã phòng thi, chọn lớp học áp dụng, chọn bài và chia subtask cho từng bài.</li>
+          <li>Chuyển trạng thái sang <b>Xuất bản</b>. Sinh viên trong lớp được chọn (hoặc người có mã phòng) sẽ vào làm bài và hệ thống tự động lưu code &amp; điểm.</li>
           <li>Trong giờ thi theo dõi ở trang <b>Giám sát</b>; sau giờ thi xem <b>Bảng điểm</b>, <b>Code giống nhau</b>, rồi xuất Excel.</li>
         </ol>
       </div>`;
   }
   ctx.page.addEventListener('click', async (e) => {
     const t = e.target;
+    const scopeBtn = t.closest('[data-contest-scope]');
+    if (scopeBtn) {
+      const next = scopeBtn.dataset.contestScope;
+      if (next && next !== scope) {
+        scope = next;
+        await load();
+      }
+      return;
+    }
     const menu = t.closest('[data-menu]');
     if (menu) {
       e.stopPropagation();
@@ -187,10 +217,14 @@ async function list(ctx) {
   });
   ctx.actions().addEventListener('click', (e) => e.target.closest('[data-new]') && editor(ctx, null, problems, load));
   await load();
+  const newForClass = Number(ctx.query?.get('newForClass'));
+  if (Number.isInteger(newForClass) && newForClass > 0) {
+    editor(ctx, null, problems, load, [newForClass]);
+  }
 }
 
 /* ---------- Tạo / sửa cuộc thi (ngăn kéo) ---------- */
-async function editor(ctx, summary, problems, onSaved) {
+async function editor(ctx, summary, problems, onSaved, presetClassIds = []) {
   const [full, myClasses] = await Promise.all([
     summary ? api(`/api/admin/contests/${summary.id}`) : Promise.resolve(null),
     api('/api/classes').catch(() => []),
@@ -199,7 +233,7 @@ async function editor(ctx, summary, problems, onSaved) {
   const start = Date.now() + 3_600_000;
   const f = full
     ? { ...full, visibility: full.visibility || (full.status === 'published' ? 'public' : 'draft'), settings: { classIds: [], ...full.settings }, problems: full.problems.map((p) => ({ problemId: p.problemId, subtasks: p.subtasks.map((s) => ({ ...s })) })) }
-    : { title: '', description: '', startAt: start - (start % 900_000), endAt: start - (start % 900_000) + 90 * 60_000, status: 'draft', visibility: 'public', settings: { code: Math.random().toString(36).slice(2, 8).toUpperCase(), ipPrefixes: [], allowUsers: [], classIds: [], publishResults: false, boardAfterFinish: true, blockMultiScreen: true, beepOnLeave: true, blockPaste: true, desktopOnly: true, showSubtaskNotes: false }, problems: [] };
+    : { title: '', description: '', startAt: start - (start % 900_000), endAt: start - (start % 900_000) + 90 * 60_000, status: 'draft', visibility: 'public', settings: { code: Math.random().toString(36).slice(2, 8).toUpperCase(), ipPrefixes: [], allowUsers: [], classIds: [...presetClassIds], publishResults: false, boardAfterFinish: true, blockMultiScreen: true, beepOnLeave: true, blockPaste: true, desktopOnly: true, showSubtaskNotes: false }, problems: [] };
   f.settings.classIds = Array.isArray(f.settings.classIds) ? f.settings.classIds.map(Number).filter(Boolean) : [];
   let errors = {};
   const pmap = new Map(problems.map((p) => [p.id, p]));

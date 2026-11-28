@@ -38,6 +38,22 @@ export function parseVisibility(vis, fallbackStatus) {
   return 'public';
 }
 
+function normalizeClassIds(val) {
+  if (!Array.isArray(val)) return [];
+  return [...new Set(val.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 100);
+}
+
+function teacherManagesAnyClass(db, user, classIds) {
+  if (!db || !user?.id || !Array.isArray(classIds) || !classIds.length) return false;
+  try {
+    const ph = classIds.map(() => '?').join(',');
+    const row = db.prepare(`SELECT 1 FROM class_managers WHERE user_id = ? AND classroom_id IN (${ph}) LIMIT 1`).get(user.id, ...classIds);
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
+
 export function canAccessCourse(courseMeta, user, db) {
   if (!courseMeta) return true;
   if (user?.role === 'admin') return true;
@@ -46,23 +62,12 @@ export function canAccessCourse(courseMeta, user, db) {
   if (courseMeta.isTemplate) return false;
 
   const owner = (courseMeta.ownerUsername || 'tugle07').toLowerCase();
+  const classIds = normalizeClassIds(courseMeta.classIds);
 
-  // Nếu là Giảng viên: Chỉ xem khóa học của chính mình hoặc của giảng viên cùng đồng quản trị lớp
+  // Nếu là Giảng viên: Chỉ xem khóa học của chính mình hoặc khóa học được gắn với lớp mình đồng quản trị
   if (user?.role === 'teacher') {
-    if (user.username.toLowerCase() === owner) return true;
-    if (db && user.id) {
-      try {
-        const shared = db.prepare(`
-          SELECT 1 FROM class_managers cm1
-          JOIN class_managers cm2 ON cm1.classroom_id = cm2.classroom_id
-          JOIN users u ON u.id = cm2.user_id
-          WHERE cm1.user_id = ? AND LOWER(u.username) = ?
-          LIMIT 1
-        `).get(user.id, owner);
-        if (shared) return true;
-      } catch {}
-    }
-    return false;
+    if (String(user.username || '').toLowerCase() === owner) return true;
+    return teacherManagesAnyClass(db, user, classIds);
   }
 
   // Nếu là Sinh viên / Khách vãng lai:
@@ -73,6 +78,7 @@ export function canAccessCourse(courseMeta, user, db) {
 
   // Kiểm tra xem sinh viên có đang theo học lớp chính quy nào không
   let enrolledInTeacher = false;
+  let enrolledInCourseClass = false;
   let hasRegularClass = false;
 
   if (db && user?.id) {
@@ -89,11 +95,14 @@ export function canAccessCourse(courseMeta, user, db) {
 
       hasRegularClass = regularClasses.length > 0;
       enrolledInTeacher = regularClasses.some((rc) => rc.teacher_username === owner);
+      if (classIds.length > 0) {
+        enrolledInCourseClass = regularClasses.some((rc) => classIds.includes(rc.id));
+      }
     } catch {}
   }
 
-  // 2. Nếu sinh viên thuộc lớp của Giảng viên phụ trách khóa học này: LUÔN CHO PHÉP
-  if (enrolledInTeacher) return true;
+  // 2. Nếu sinh viên thuộc lớp gắn với khóa học hoặc lớp của Giảng viên sở hữu khóa: CHO PHÉP
+  if (enrolledInCourseClass || enrolledInTeacher) return true;
 
   // 3. Nếu đây là Khóa học Cộng đồng (isCommunity = true hoặc owner = admin):
   // - Học sinh vãng lai / chưa có lớp chính quy: CHO PHÉP XEM để tự do luyện tập
@@ -122,42 +131,40 @@ export function canAccessSet(s, user, coursesMeta, db) {
   if (!s) return false;
   if (user?.role === 'admin') return true;
 
-  // Kiểm tra nếu khối bài này được giao trực tiếp cho lớp mà sinh viên đang học (hoặc lớp cộng đồng)
+  // Kiểm tra nếu khối bài này được giao trực tiếp cho lớp mà sinh viên đang học hoặc giảng viên đang phụ trách (hoặc lớp cộng đồng)
   if (db && user?.id) {
     try {
-      const assignedToClass = db.prepare(`
-        SELECT 1 FROM classroom_assignments ca
-        JOIN classrooms c ON c.id = ca.classroom_id
-        LEFT JOIN classroom_students cs ON cs.classroom_id = ca.classroom_id AND cs.user_id = ?
-        WHERE ca.problem_set_id = ?
-          AND ((c.is_community = 1) OR (cs.user_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)))
-        LIMIT 1
-      `).get(user.id, s.id, user.id);
-      if (assignedToClass) return true;
+      if (user.role === 'teacher') {
+        const assignedManaged = db.prepare(`
+          SELECT 1 FROM classroom_assignments ca
+          JOIN class_managers cm ON cm.classroom_id = ca.classroom_id
+          WHERE ca.problem_set_id = ? AND cm.user_id = ?
+          LIMIT 1
+        `).get(s.id, user.id);
+        if (assignedManaged) return true;
+      } else {
+        const assignedToClass = db.prepare(`
+          SELECT 1 FROM classroom_assignments ca
+          JOIN classrooms c ON c.id = ca.classroom_id
+          LEFT JOIN classroom_students cs ON cs.classroom_id = ca.classroom_id AND cs.user_id = ?
+          WHERE ca.problem_set_id = ?
+            AND ((c.is_community = 1) OR (cs.user_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)))
+          LIMIT 1
+        `).get(user.id, s.id, user.id);
+        if (assignedToClass) return true;
+      }
     } catch {}
   }
 
-  if (s.group && coursesMeta && coursesMeta[s.group]) {
+  if (user?.role === 'teacher' && teacherManagesAnyClass(db, user, s.classIds)) {
+    // Co-teacher manages at least one class explicitly linked to this set
+  } else if (s.group && coursesMeta && coursesMeta[s.group]) {
     if (!canAccessCourse(coursesMeta[s.group], user, db)) return false;
   } else {
     // Khối không thuộc khóa nào: mặc định thuộc về tugle07 hoặc ownerUsername
     const owner = (s.ownerUsername || 'tugle07').toLowerCase();
     if (user?.role === 'teacher') {
-      if (user.username.toLowerCase() !== owner) {
-        let shared = false;
-        if (db && user.id) {
-          try {
-            shared = Boolean(db.prepare(`
-              SELECT 1 FROM class_managers cm1
-              JOIN class_managers cm2 ON cm1.classroom_id = cm2.classroom_id
-              JOIN users u ON u.id = cm2.user_id
-              WHERE cm1.user_id = ? AND LOWER(u.username) = ?
-              LIMIT 1
-            `).get(user.id, owner));
-          } catch {}
-        }
-        if (!shared) return false;
-      }
+      if (String(user.username || '').toLowerCase() !== owner) return false;
     } else {
       if (isUserAllowed(s.allowUsers, user)) return true;
       if (owner === 'admin') {
@@ -222,13 +229,27 @@ export function canAccessProblem(p, user, catalog, coursesMeta, db) {
       if (creator && creator.role === 'teacher') {
         if (user?.role === 'teacher') {
           if (Number(user.id) === Number(creator.id)) return true;
-          const shared = db.prepare(`
-            SELECT 1 FROM class_managers cm1
-            JOIN class_managers cm2 ON cm1.classroom_id = cm2.classroom_id
-            WHERE cm1.user_id = ? AND cm2.user_id = ?
-            LIMIT 1
-          `).get(Number(user.id), Number(creator.id));
-          return Boolean(shared);
+          if (catalog && catalog.sets) {
+            const parentSets = catalog.sets.filter((s) => s.problems.includes(p.id));
+            if (parentSets.some((s) => canAccessSet(s, user, coursesMeta, db))) return true;
+          }
+          // Hoặc bài nằm trong contest gắn với lớp mà giảng viên đồng quản trị
+          try {
+            const managedRows = db.prepare('SELECT classroom_id FROM class_managers WHERE user_id = ?').all(Number(user.id));
+            const managedIds = new Set(managedRows.map((r) => Number(r.classroom_id)));
+            if (managedIds.size > 0) {
+              const contestRows = db.prepare(
+                'SELECT c.settings FROM contest_problems cp JOIN contests c ON c.id = cp.contest_id WHERE cp.problem_id = ?',
+              ).all(p.id);
+              for (const cr of contestRows) {
+                try {
+                  const st = JSON.parse(cr.settings || '{}');
+                  if (Array.isArray(st.classIds) && st.classIds.some((cid) => managedIds.has(Number(cid)))) return true;
+                } catch {}
+              }
+            }
+          } catch {}
+          return false;
         }
         // Sinh viên: được truy cập nếu nằm trong allowUsers, hoặc học trong lớp do giảng viên đó (hoặc đồng giảng viên) phụ trách
         if (isUserAllowed(p.allowUsers, user)) return true;
@@ -348,6 +369,7 @@ function normalizeSet(s, i) {
     status: SET_STATUSES.includes(s.status) ? s.status : (visibility === 'draft' ? 'draft' : visibility === 'unlisted' ? 'hidden' : 'open'),
     visibility,
     allowUsers,
+    classIds: normalizeClassIds(s.classIds),
     openAt: s.openAt || null,
     deadline: s.deadline || null,
     hue: Number.isFinite(s.hue) ? s.hue : (i * 70 + 200) % 360,

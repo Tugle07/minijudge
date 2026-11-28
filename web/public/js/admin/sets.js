@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, toast } from '../ui.js?v=b772bd8a';
-import { confirmDialog, hueColor, makeSortable, openDrawer, pill, SET_STATUS, SWATCH_HUES } from './kit.js?v=5474b8e9';
+import { esc, toast } from '../ui.js?v=2934f81a';
+import { confirmDialog, hueColor, makeSortable, openDrawer, pill, SET_STATUS, SWATCH_HUES } from './kit.js?v=dafb460a';
 
 const DIFFS = ['Dễ', 'Trung bình', 'Khó'];
 const VIS = [
@@ -58,6 +58,7 @@ export async function mountSets(ctx, opts = {}) {
   let sets = [];
   let problems = [];
   let selectedIds = new Set();
+  let scope = mode === 'admin' ? 'system' : 'all';
   let query = opts.initialQuery ?? ctx.query?.get('q') ?? '';
   let groupFilter = opts.initialGroup ?? ctx.query?.get('group') ?? 'all';
   let statusFilter = opts.initialStatus ?? ctx.query?.get('status') ?? 'all';
@@ -82,7 +83,9 @@ export async function mountSets(ctx, opts = {}) {
   }
 
   async function load() {
-    [sets, problems] = await Promise.all([api('/api/admin/sets'), api('/api/admin/problems')]);
+    const setsUrl = mode === 'admin' ? `/api/admin/sets?scope=${scope}` : '/api/admin/sets';
+    const probsUrl = mode === 'admin' ? '/api/admin/problems?scope=system' : '/api/admin/problems';
+    [sets, problems] = await Promise.all([api(setsUrl), api(probsUrl)]);
     problems = problems.filter((p) => p.status !== 'deleted');
     // prune selectedIds that no longer exist
     const setIds = new Set(sets.map((s) => s.id));
@@ -94,9 +97,20 @@ export async function mountSets(ctx, opts = {}) {
     const knownCourses = [...new Set(sets.map((s) => (s.group || '').trim()).filter(Boolean))].sort();
     const filtered = filterSetsList();
     const allChecked = filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id));
-    const canDragOrder = allowSystemReorder && !query.trim() && groupFilter === 'all' && statusFilter === 'all';
+    const canDragOrder = allowSystemReorder && scope === 'system' && !query.trim() && groupFilter === 'all' && statusFilter === 'all';
 
     ctx.page.innerHTML = `
+      ${
+        mode === 'admin'
+          ? `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px">
+              <div class="seg" role="tablist" aria-label="Phạm vi khối bài" data-set-subtabs>
+                <button type="button" role="tab" class="${scope === 'system' ? 'on' : ''}" data-set-scope="system">🏛️ Khối bài chuẩn Hệ thống</button>
+                <button type="button" role="tab" class="${scope === 'teacher' ? 'on' : ''}" data-set-scope="teacher">👁 Giám sát khối bài Giảng viên (Chỉ đọc)</button>
+              </div>
+              <span class="faint" style="font-size:13px">${scope === 'teacher' ? 'Khối bài tập nội bộ của các Giảng viên.' : 'Khối bài chuẩn dùng chung trong các khóa học mẫu.'}</span>
+            </div>`
+          : ''
+      }
       <!-- Thanh tìm kiếm & lọc khối bài tập -->
       <div class="filters" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
         <input class="ctl" data-q placeholder="Tìm khối (tên, mã, tag)…" value="${esc(query)}" style="flex:1 1 200px;max-width:280px" />
@@ -458,6 +472,16 @@ export async function mountSets(ctx, opts = {}) {
 
   const onClick = async (e) => {
     const t = e.target;
+    const scopeBtn = t.closest('[data-set-scope]');
+    if (scopeBtn) {
+      const next = scopeBtn.dataset.setScope;
+      if (next && next !== scope) {
+        scope = next;
+        selectedIds.clear();
+        await load();
+      }
+      return;
+    }
     if (t.closest('[data-bulk-clear]')) {
       selectedIds.clear();
       draw();

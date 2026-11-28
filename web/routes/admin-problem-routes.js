@@ -27,19 +27,12 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
   );
   const deleteMeta = db.prepare('DELETE FROM problem_meta WHERE id = ?');
 
-  const userRoleStmt = db.prepare('SELECT role FROM users WHERE id = ?');
-  const isSharedClassTeacher = db.prepare(`
-    SELECT 1
-    FROM class_managers cm1
-    JOIN class_managers cm2 ON cm1.classroom_id = cm2.classroom_id
-    WHERE cm1.user_id = ? AND cm2.user_id = ?
-    LIMIT 1
-  `);
+  const userInfoStmt = db.prepare('SELECT id, username, role FROM users WHERE id = ?');
 
   const isSystemOrAdminProblem = (p) => {
     if (!p) return false;
     if (Boolean(p.isLibrary) || p.origin === 'repo' || p.createdBy == null) return true;
-    const creator = userRoleStmt.get(Number(p.createdBy));
+    const creator = userInfoStmt.get(Number(p.createdBy));
     return !creator || creator.role === 'admin';
   };
 
@@ -54,7 +47,7 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
   };
 
   /** True when user can list/read this problem in the management workspace.
-   *  Teachers are isolated from other teachers' custom problems unless they co-manage a class together. */
+   *  Teachers are isolated from other teachers' custom problems unless explicitly used in a co-managed class's set/assignment/contest. */
   const canViewProblem = (user, p) => {
     if (!user || !p) return false;
     if (user.role === 'admin') return true;
@@ -65,9 +58,24 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
     if (isSystemOrAdminProblem(p)) {
       return Boolean(p.isLibrary) || vis === 'public';
     }
-    // Custom problem created by another teacher: only visible if co-managing a class with that teacher
     if (user.role === 'teacher' && p.createdBy != null) {
-      return Boolean(isSharedClassTeacher.get(Number(user.id), Number(p.createdBy)));
+      let coursesMeta = {};
+      try {
+        const row = db.prepare("SELECT value FROM settings WHERE key = 'course_meta'").get();
+        if (row?.value) coursesMeta = JSON.parse(row.value);
+      } catch {}
+      const parentSets = catalog.sets.filter((s) => s.problems.includes(p.id));
+      if (parentSets.some((s) => catalog.canAccessSet(s, user, coursesMeta))) return true;
+      const managedIds = new Set(db.prepare('SELECT classroom_id FROM class_managers WHERE user_id = ?').all(Number(user.id)).map((r) => Number(r.classroom_id)));
+      if (managedIds.size > 0) {
+        const contestRows = db.prepare('SELECT c.settings FROM contest_problems cp JOIN contests c ON c.id = cp.contest_id WHERE cp.problem_id = ?').all(p.id);
+        for (const cr of contestRows) {
+          try {
+            const st = JSON.parse(cr.settings || '{}');
+            if (Array.isArray(st.classIds) && st.classIds.some((cid) => managedIds.has(Number(cid)))) return true;
+          } catch {}
+        }
+      }
     }
     return false;
   };
@@ -117,8 +125,14 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
     }
     return p;
   };
+  const canSeeProblemSecrets = (viewer, p) => {
+    if (!viewer) return true;
+    if (viewer.role === 'admin') return isSystemOrAdminProblem(p);
+    return canEditProblem(viewer, p);
+  };
+
   const detail = (p, viewer = null) => {
-    const canSeeSecrets = !viewer || canEditProblem(viewer, p);
+    const canSeeSecrets = canSeeProblemSecrets(viewer, p);
     const allTests = store.listTests(p.id, p.root);
     const visibleTests = canSeeSecrets
       ? allTests
@@ -127,15 +141,18 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
             ? t
             : {
                 ...t,
-                input: '(Test ẩn — chỉ chủ sở hữu đề mới xem được)',
-                output: '(Test ẩn — chỉ chủ sở hữu đề mới xem được)',
+                input: '(Test ẩn — bảo vệ quyền riêng tư của giảng viên soạn đề)',
+                output: '(Test ẩn — bảo vệ quyền riêng tư của giảng viên soạn đề)',
               },
         );
+    const creator = p.createdBy != null ? userInfoStmt.get(Number(p.createdBy)) : null;
     return {
       id: p.id,
       origin: p.origin,
       overridesRepo: Boolean(p.overridesRepo),
       createdBy: p.createdBy ?? null,
+      ownerUsername: creator?.username || '',
+      isTeacherPrivate: !isSystemOrAdminProblem(p),
       isLibrary: Boolean(p.isLibrary),
       title: p.title,
       timeMs: p.timeMs,
@@ -159,6 +176,7 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
 
   r.get('/problems', (req, res) => {
     const stats = adminStats.problemStats(req.user);
+    const scope = String(req.query.scope || '').trim().toLowerCase();
     let subs;
     if (req.user?.role === 'teacher') {
       const rows = db.prepare(`
@@ -176,18 +194,28 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
     res.json(
       catalog.problems
         .filter((p) => canViewProblem(req.user, p))
+        .filter((p) => {
+          if (req.user?.role !== 'admin') return true;
+          if (scope === 'system') return isSystemOrAdminProblem(p);
+          if (scope === 'teacher') return !isSystemOrAdminProblem(p);
+          return true;
+        })
         .map((p) => {
           const s = stats.get(p.id);
+          const creator = p.createdBy != null ? userInfoStmt.get(Number(p.createdBy)) : null;
+          const isTeacherPriv = !isSystemOrAdminProblem(p);
           return {
             id: p.id,
             title: p.title,
             origin: p.origin,
             overridesRepo: Boolean(p.overridesRepo),
             createdBy: p.createdBy ?? null,
+            ownerUsername: creator?.username || '',
+            isTeacherPrivate: isTeacherPriv,
             difficulty: p.difficulty,
             status: p.status,
             visibility: p.visibility || (p.status === 'pub' ? 'public' : 'draft'),
-            allowUsers: p.allowUsers || [],
+            allowUsers: req.user?.role === 'admin' && isTeacherPriv ? [] : (p.allowUsers || []),
             tests: p.tests,
             subtasks: p.subtasks,
             submissions: subs.get(p.id) || 0,
@@ -450,13 +478,13 @@ export function adminProblemRoutes({ db, catalog, auth, judge, store, adminStats
     res.json({ added, tests: store.listTests(p.id) });
   });
 
-  /* Đọc một test (toàn bộ nội dung, không bị cắt) để Admin hoặc chủ sở hữu đề chỉnh sửa. */
+  /* Đọc một test (toàn bộ nội dung, không bị cắt) để Admin (trên đề hệ thống) hoặc chủ sở hữu đề chỉnh sửa. */
   r.get('/problems/:id/tests/:n', (req, res) => {
     const p = requireViewable(req, res);
     if (!p) return;
     const testNum = Number(req.params.n);
-    if (!canEditProblem(req.user, p) && !(Array.isArray(p.sampleTests) && p.sampleTests.includes(testNum))) {
-      return res.status(403).json({ error: 'Bạn chỉ xem được nội dung test ẩn của bài tập do chính mình biên soạn' });
+    if (!canSeeProblemSecrets(req.user, p) && !(Array.isArray(p.sampleTests) && p.sampleTests.includes(testNum))) {
+      return res.status(403).json({ error: 'Nội dung test ẩn được bảo vệ riêng tư cho giảng viên soạn đề' });
     }
     try {
       res.json(store.readTest(p.id, testNum, p.root));

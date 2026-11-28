@@ -313,15 +313,15 @@ describe('Workspaces Router (P1b Task 2): resolveWorkspace & navMarkupForWorkspa
     assert.equal(navHtml.includes('aria-current="page"'), true);
   });
 
-  test('2. Teacher resolves to mode "teacher", 4 nav items, redirects #/courses|#/sets|#/probs to #/materials?tab=..., and blocks #/users & #/settings -> #/dash', () => {
+  test('2. Teacher resolves to mode "teacher", 5 nav items, redirects #/courses|#/sets|#/probs to #/materials?tab=..., and blocks #/users & #/settings -> #/dash', () => {
     const ws = resolveWorkspace({ role: 'teacher', username: 'tch_a', taClasses: 1 }, '#/dash');
     assert.equal(ws.mode, 'teacher');
     assert.equal(ws.roleLabel, '🎓 Không gian Giảng dạy');
     assert.equal(ws.defaultRoute, '#/dash');
-    assert.equal(ws.navItems.length, 4);
+    assert.equal(ws.navItems.length, 5);
     assert.deepEqual(
       ws.navItems.map((it) => it.key),
-      ['dash', 'materials', 'contests', 'subs'],
+      ['dash', 'classes', 'materials', 'contests', 'subs'],
     );
 
     const rCourses = resolveWorkspace({ role: 'teacher' }, '#/courses');
@@ -645,6 +645,7 @@ describe('Classrooms 2-Column Workspace, TA Helpdesk, Subs Filter & Users Role T
     assert.equal(classesMod.normalizeClassTab('', { myRole: 'ta', perms: taPerms }), 'support');
     assert.equal(classesMod.normalizeClassTab('support-queue', { myRole: 'ta', perms: taPerms }), 'support');
     assert.equal(classesMod.normalizeClassTab('grades', { myRole: 'ta', perms: taPerms }), 'support', 'TA blocked from grades tab');
+    assert.equal(classesMod.normalizeClassTab('contests', { myRole: 'ta', perms: taPerms }), 'support', 'TA blocked from contests tab');
     assert.equal(classesMod.normalizeClassTab('google', { myRole: 'ta', perms: taPerms }), 'support', 'TA blocked from google tab');
     assert.equal(classesMod.normalizeClassTab('grades', { myRole: 'owner', perms: ownerPerms }), 'grades');
     assert.equal(classesMod.normalizeClassTab('requests', { myRole: 'owner', perms: ownerPerms }), 'students');

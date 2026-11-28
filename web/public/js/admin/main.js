@@ -1,17 +1,17 @@
 import { api } from '../api.js?v=548eb69b';
-import { currentTheme, esc, renderAvatar } from '../ui.js?v=b772bd8a';
-import { SKELETON } from './kit.js?v=5474b8e9';
-import { mobileNavMarkupForWorkspace, navMarkupForWorkspace, resolveWorkspace } from './workspaces.js?v=0c60d3be';
-import * as classesPage from './classes.js?v=5538f34f';
-import * as contestsPage from './contests.js?v=03141d31';
-import * as coursesPage from './courses.js?v=79555fe0';
-import * as dashPage from './dash.js?v=8753327a';
-import * as materialsPage from './materials.js?v=83a1829d';
-import * as probsPage from './probs.js?v=acf653a4';
-import * as setsPage from './sets.js?v=eddde779';
-import * as settingsPage from './settings.js?v=95cc28d4';
-import * as subsPage from './subs.js?v=1a987d6b';
-import * as usersPage from './users.js?v=cb53e1e0';
+import { currentTheme, esc, renderAvatar } from '../ui.js?v=2934f81a';
+import { SKELETON } from './kit.js?v=dafb460a';
+import { mobileNavMarkupForWorkspace, navMarkupForWorkspace, resolveWorkspace } from './workspaces.js?v=f1afb40c';
+import * as classesPage from './classes.js?v=500e21cf';
+import * as contestsPage from './contests.js?v=f84ccd33';
+import * as coursesPage from './courses.js?v=3fb83a65';
+import * as dashPage from './dash.js?v=597a2217';
+import * as materialsPage from './materials.js?v=67b34860';
+import * as probsPage from './probs.js?v=e702f742';
+import * as setsPage from './sets.js?v=79a59695';
+import * as settingsPage from './settings.js?v=c275a4b9';
+import * as subsPage from './subs.js?v=b1a09721';
+import * as usersPage from './users.js?v=cb5116ef';
 
 const root = document.getElementById('admin');
 const state = { me: null, cleanup: null, judgeDown: false };
@@ -84,8 +84,6 @@ function shell(ws) {
     return;
   }
 
-  const showTeacherHubSwitch = ws.mode === 'teacher' && (ws.routeKey === 'dash' || (ws.routeKey === 'classes' && ws.params.length === 0));
-
   root.innerHTML = `
     <aside class="side" data-wide-only>
       <div class="side-brand">
@@ -135,14 +133,6 @@ function shell(ws) {
       </header>
       <div data-alert></div>
       <main class="admin-main">
-        ${
-          showTeacherHubSwitch
-            ? `<div class="teacher-hub-switch" role="navigation" aria-label="Chuyển nhanh Việc cần làm và Lớp học">
-                <a class="hub-switch-pill ${ws.routeKey === 'dash' ? 'on' : ''}" href="#/dash">🏠 Việc cần làm hôm nay</a>
-                <a class="hub-switch-pill ${ws.routeKey === 'classes' ? 'on' : ''}" href="#/classes">🏫 Danh sách Lớp của tôi</a>
-              </div>`
-            : ''
-        }
         <div class="admin-head">
           <div style="display:flex;flex-direction:column;gap:4px">
             <div class="crumb" data-crumb></div>

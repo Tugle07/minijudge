@@ -1,8 +1,8 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, toast } from '../ui.js?v=b772bd8a';
-import { confirmDialog } from './kit.js?v=5474b8e9';
-import { openCourseEditor } from './course-editor.js?v=2d108f15';
-import { openCourseShareModal } from './course-share-modal.js?v=d166e6d9';
+import { esc, toast } from '../ui.js?v=2934f81a';
+import { confirmDialog } from './kit.js?v=dafb460a';
+import { openCourseEditor } from './course-editor.js?v=500e9804';
+import { openCourseShareModal } from './course-share-modal.js?v=4290e841';
 
 export const THEMES = [
   { id: 'blue', label: 'Xanh Đại dương (Blue Ocean)', gradient: 'linear-gradient(135deg, #090d16 0%, #1e3a8a 50%, #0284c7 100%)', border: '#0284c7', avatar: '👨‍💻' },
@@ -180,13 +180,13 @@ export async function mountCourses(ctx, opts = {}) {
 
   let courses = [];
   let allSets = [];
+  let scope = mode === 'admin' ? 'system' : 'all';
   let query = opts.initialQuery ?? ctx.query?.get('q') ?? '';
 
   async function load() {
-    [courses, allSets] = await Promise.all([
-      api('/api/admin/courses'),
-      api('/api/admin/sets'),
-    ]);
+    const courseUrl = mode === 'admin' ? `/api/admin/courses?scope=${scope}` : '/api/admin/courses';
+    const setsUrl = mode === 'admin' ? `/api/admin/sets?scope=${scope}` : '/api/admin/sets';
+    [courses, allSets] = await Promise.all([api(courseUrl), api(setsUrl)]);
     draw();
   }
 
@@ -194,8 +194,20 @@ export async function mountCourses(ctx, opts = {}) {
     const filtered = courses.filter((c) =>
       !query || c.name.toLowerCase().includes(query.toLowerCase())
     );
+    const readOnlyTeacherAudit = mode === 'admin' && scope === 'teacher';
 
     ctx.page.innerHTML = `
+      ${
+        mode === 'admin'
+          ? `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+              <div class="seg" role="tablist" aria-label="Phạm vi khóa học" data-course-subtabs>
+                <button type="button" role="tab" class="${scope === 'system' ? 'on' : ''}" data-course-scope="system">🏛️ Khóa học mẫu &amp; Hệ thống</button>
+                <button type="button" role="tab" class="${scope === 'teacher' ? 'on' : ''}" data-course-scope="teacher">👁 Khóa học của Giảng viên (Chỉ đọc)</button>
+              </div>
+              <span class="faint" style="font-size:13px">${readOnlyTeacherAudit ? 'Chế độ tra cứu tên khóa học và chủ sở hữu — giữ nguyên quyền quản trị của từng Giảng viên.' : 'Các khóa học mẫu &amp; khóa cộng đồng toàn hệ thống.'}</span>
+            </div>`
+          : ''
+      }
       <div class="filters" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <input class="ctl" data-q placeholder="Tìm khóa học…" value="${esc(query)}" style="flex:1 1 220px;max-width:320px" />
         <span class="count" style="margin-left:auto">${courses.length} khóa học</span>
@@ -324,6 +336,15 @@ export async function mountCourses(ctx, opts = {}) {
 
   ctx.page.addEventListener('click', async (e) => {
     const t = e.target;
+    const scopeBtn = t.closest('[data-course-scope]');
+    if (scopeBtn) {
+      const next = scopeBtn.dataset.courseScope;
+      if (next && next !== scope) {
+        scope = next;
+        await load();
+      }
+      return;
+    }
 
     // Toggle menu
     const menuBtn = t.closest('[data-menu]');

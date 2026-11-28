@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, renderAvatar } from '../ui.js?v=b772bd8a';
-import { fmtDateTime, pad } from './kit.js?v=5474b8e9';
+import { esc, renderAvatar } from '../ui.js?v=2934f81a';
+import { fmtDateTime, pad } from './kit.js?v=dafb460a';
 
 const RANGES = [
   ['today', 'Hôm nay'],
@@ -444,7 +444,8 @@ export function renderTeacherHubHtml(d = {}, classes = [], range = 'today', sele
       ${kpiCard('Đang hoạt động', fmtNum(k.active), ['trong 15 phút qua', 'var(--fg3)'])}
     </div>
 
-    <!-- HÀNG 4: TOP SINH VIÊN & BÀI TẬP KHÓ TRONG LỚP -->
+    <!-- HÀNG 4: BIỂU ĐỒ MẬT ĐỘ NỘP BÀI + TOP SINH VIÊN + BÀI TẬP KHÓ TRONG LỚP -->
+    ${chartHtml(d.series)}
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 500px), 1fr));gap:16px;align-items:stretch;">
       ${topStudentsHtml(d.topStudents, true)}
       ${hardestHtml(d.hardest)}

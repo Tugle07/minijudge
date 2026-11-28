@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
-import { highlightCode } from '../highlight.js?v=d1a94a9c';
-import { badge, esc, toast, verdictLabel, verdictVar } from '../ui.js?v=b772bd8a';
-import { confirmDialog, fmtAgo, fmtDateTime, openDrawer } from './kit.js?v=5474b8e9';
+import { highlightCode } from '../highlight.js?v=15b39b9d';
+import { badge, esc, toast, verdictLabel, verdictVar } from '../ui.js?v=2934f81a';
+import { confirmDialog, fmtAgo, fmtDateTime, openDrawer } from './kit.js?v=dafb460a';
 
 const vText = (v) => `<span class="vtext" style="--v:${verdictVar(v)}">${badge(v)}<span style="white-space:nowrap">${esc(verdictLabel(v))}</span></span>`;
 
@@ -22,6 +22,8 @@ export function normalizeClassTab(rawTab = '', { myRole = 'owner', perms = {} } 
     tab = 'students';
   } else if (raw === 'assignments') {
     tab = 'assignments';
+  } else if (raw === 'contests') {
+    tab = 'contests';
   } else if (raw === 'submissions' || raw === 'subs') {
     tab = 'submissions';
   } else if (raw === 'grades' || raw === 'gradebook') {
@@ -38,7 +40,7 @@ export function normalizeClassTab(rawTab = '', { myRole = 'owner', perms = {} } 
 
   const canGrades = perms.grades !== undefined ? Boolean(perms.grades) : !isTa;
   const canManage = perms.manage !== undefined ? Boolean(perms.manage) : myRole === 'owner' || myRole === 'co';
-  if (tab === 'grades' && !canGrades) return isTa ? 'support' : 'submissions';
+  if ((tab === 'grades' || tab === 'contests') && !canGrades) return isTa ? 'support' : 'submissions';
   if (tab === 'google' && !canManage) return isTa ? 'support' : 'dashboard';
   if (tab === 'staff' && isTa) return 'support';
   return tab;
@@ -373,6 +375,7 @@ export function renderClassDetailViewHtml({
   classDashboard = null,
   supportQueue = [],
   classSubs = null,
+  classContests = null,
   subFilter = { student: '', problem: '', verdict: '' },
   gradeSearch = '',
   activeTab = 'dashboard',
@@ -434,6 +437,11 @@ export function renderClassDetailViewHtml({
     },
   ];
   if (perms.grades) {
+    railItems.push({
+      key: 'contests',
+      label: '🏆 Kỳ thi lớp',
+      badge: Array.isArray(classContests) ? `<span class="mono faint" style="font-size:11.5px">${classContests.length}</span>` : '',
+    });
     railItems.push({
       key: 'grades',
       label: '📊 Bảng điểm',
@@ -949,9 +957,13 @@ export function renderClassDetailViewHtml({
             <a class="btn-dark" href="/api/classes/${c.id}/export-gradebook" target="_blank" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none">
               📊 Xuất Bảng Điểm (.xlsx/.csv)
             </a>
-            <a class="btn-line" href="/api/classes/${c.id}/export-dossier" target="_blank" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:600">
-              📦 Tải Hồ Sơ Minh Chứng (ZIP)
-            </a>
+            ${
+              perms.manage
+                ? `<a class="btn-line" href="/api/classes/${c.id}/export-dossier" target="_blank" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:600">
+                    📦 Tải Hồ Sơ Minh Chứng (ZIP)
+                  </a>`
+                : ''
+            }
           </div>
         </div>
 
@@ -1009,6 +1021,65 @@ export function renderClassDetailViewHtml({
             </tbody>
           </table>
         </div>
+      </div>`;
+  }
+
+  // ==========================================
+  // SECTION: KỲ THI / CONTEST GẮN VỚI LỚP
+  // ==========================================
+  else if (resolvedTab === 'contests' && perms.grades) {
+    const contestList = Array.isArray(classContests) ? classContests : null;
+    const phaseText = { draft: 'Nháp', upcoming: 'Sắp diễn ra', running: 'Đang thi', ended: 'Đã kết thúc' };
+    tabContent = `
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+          <div>
+            <h3 style="margin:0;font-size:16.5px;font-weight:700">Kỳ thi &amp; Kiểm tra gắn với lớp (${contestList ? contestList.length : '…'})</h3>
+            <div class="faint" style="font-size:13px">Sinh viên đã duyệt trong lớp tự động có quyền thi; mọi lần nộp code và điểm subtask được lưu tự động.</div>
+          </div>
+          ${
+            perms.manage
+              ? `<a class="btn-primary" href="#/contests?newForClass=${c.id}" style="height:36px;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;text-decoration:none">
+                  ➕ Tạo Contest cho lớp này
+                </a>`
+              : ''
+          }
+        </div>
+        ${
+          contestList === null
+            ? '<div class="panel pad"><div class="faint" style="text-align:center;padding:24px">Đang tải danh sách kỳ thi của lớp…</div></div>'
+            : contestList.length
+              ? `<div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(310px, 1fr));gap:16px">
+                  ${contestList
+                    .map(
+                      (ct) => `
+                    <div class="panel pad" style="gap:12px">
+                      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+                        <div style="font-weight:700;font-size:15.5px;color:var(--fg)">${esc(ct.title)}</div>
+                        <span class="pill" style="padding:2px 8px;border-radius:var(--r-xs);background:${ct.phase === 'running' ? 'color-mix(in oklch, var(--ac) 15%, transparent)' : 'var(--bg3)'};color:${ct.phase === 'running' ? 'var(--ac)' : 'var(--fg2)'};font-size:12px;font-weight:700">${esc(phaseText[ct.phase] || ct.phase)}</span>
+                      </div>
+                      <div class="faint mono" style="font-size:12.5px">
+                        <div>Bắt đầu: ${fmtDateTime(ct.startAt)}</div>
+                        <div>Kết thúc: ${fmtDateTime(ct.endAt)}</div>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:12px;font-size:13px;color:var(--fg2)">
+                        <span>📝 <b>${ct.problemCount}</b> bài</span>
+                        <span>👥 <b>${ct.participants}</b> thí sinh</span>
+                        <span>📥 <b>${ct.submissions}</b> bài nộp</span>
+                      </div>
+                      <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px">
+                        <a class="btn-dark" href="#/contests/${ct.id}/monitor" style="flex:1;height:32px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Giám sát</a>
+                        <a class="btn-line" href="#/contests/${ct.id}/board" style="flex:1;height:32px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Bảng điểm</a>
+                        <a class="btn-line" href="/api/admin/contests/${ct.id}/export.csv" target="_blank" style="height:32px;padding:0 10px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none">CSV</a>
+                      </div>
+                    </div>`,
+                    )
+                    .join('')}
+                </div>`
+              : `<div class="panel pad" style="padding:36px;text-align:center;color:var(--fg3)">
+                  Lớp này chưa gắn kỳ thi (Contest) nào.${perms.manage ? ' Bấm <b>"Tạo Contest cho lớp này"</b> để mở phòng thi trực tuyến tự động lưu kết quả.' : ''}
+                </div>`
+        }
       </div>`;
   }
 
@@ -1161,6 +1232,7 @@ export async function render(ctx) {
   let classDashboard = null;
   let supportQueue = [];
   let classSubs = null;
+  let classContests = null;
   let subFilter = { student: '', problem: '', verdict: '' };
   let invites = [];
   let activeTab = '';
@@ -1211,7 +1283,10 @@ export async function render(ctx) {
           api(`/api/classes/${detailId}/support-queue`).catch(() => ({ items: [] })),
           mode === 'ta' ? api('/api/classes').catch(() => []) : Promise.resolve(classes),
         ]);
-        if (currentClass?.classroom?.id !== clsData?.classroom?.id) classSubs = null;
+        if (currentClass?.classroom?.id !== clsData?.classroom?.id) {
+          classSubs = null;
+          classContests = null;
+        }
         currentClass = clsData;
         classDashboard = dashData;
         supportQueue = Array.isArray(queueData?.items) ? queueData.items : [];
@@ -1243,6 +1318,7 @@ export async function render(ctx) {
       classDashboard = null;
       supportQueue = [];
       classSubs = null;
+      classContests = null;
       try {
         classes = await api('/api/classes');
       } catch {
@@ -1311,6 +1387,7 @@ export async function render(ctx) {
     activeTab = normalizeClassTab(activeTab, { myRole, perms });
 
     if (activeTab === 'submissions' && classSubs === null) queueMicrotask(loadClassSubs);
+    if (activeTab === 'contests' && classContests === null && perms.grades) queueMicrotask(loadClassContests);
 
     if (ctx.setHead) {
       const rootLabel = mode === 'admin' ? 'Giám sát lớp học' : mode === 'ta' ? 'Lớp trợ giảng' : 'Lớp của tôi';
@@ -1325,10 +1402,13 @@ export async function render(ctx) {
             perms.grades
               ? `<a class="btn-line" href="/api/classes/${c.id}/export-gradebook" target="_blank" style="height:36px;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;text-decoration:none">
                   📊 Bảng Điểm
-                </a>
-                <a class="btn-line" href="/api/classes/${c.id}/export-dossier" target="_blank" style="height:36px;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;text-decoration:none">
-                  📦 Hồ Sơ ZIP
-                </a>`
+                </a>${
+                  perms.manage
+                    ? `<a class="btn-line" href="/api/classes/${c.id}/export-dossier" target="_blank" style="height:36px;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;text-decoration:none">
+                        📦 Hồ Sơ ZIP
+                      </a>`
+                    : ''
+                }`
               : ''
           }
           <a class="btn-line" href="#/classes" style="height:36px;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;text-decoration:none">
@@ -1343,6 +1423,7 @@ export async function render(ctx) {
       classDashboard,
       supportQueue,
       classSubs,
+      classContests,
       subFilter,
       gradeSearch,
       activeTab,
@@ -1412,6 +1493,7 @@ export async function render(ctx) {
       }
       draw();
       if (activeTab === 'submissions' && classSubs === null) loadClassSubs();
+      if (activeTab === 'contests' && classContests === null) loadClassContests();
       return;
     }
 
@@ -1766,6 +1848,19 @@ export async function render(ctx) {
     }
     subsLoading = false;
     if (activeTab === 'submissions') draw();
+  }
+
+  let contestsLoading = false;
+  async function loadClassContests() {
+    if (contestsLoading || !currentClass?.classroom?.id) return;
+    contestsLoading = true;
+    try {
+      classContests = await api(`/api/classes/${currentClass.classroom.id}/contests`);
+    } catch {
+      classContests = [];
+    }
+    contestsLoading = false;
+    if (activeTab === 'contests') draw();
   }
 
   // Mở Drawer kiểm tra mã nguồn và bộ test của bài nộp (dùng chung cho Hàng đợi hỗ trợ & Bài nộp lớp)

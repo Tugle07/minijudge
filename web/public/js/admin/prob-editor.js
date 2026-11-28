@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, go, renderMarkdown, SPINNER, toast, verdictLabel, verdictVar } from '../ui.js?v=b772bd8a';
-import { confirmDialog, makeSortable, pill } from './kit.js?v=5474b8e9';
+import { esc, go, renderMarkdown, SPINNER, toast, verdictLabel, verdictVar } from '../ui.js?v=2934f81a';
+import { confirmDialog, makeSortable, pill } from './kit.js?v=dafb460a';
 
 const TABS = [
   ['info', 'Thông tin'],
@@ -38,7 +38,12 @@ export function resolveEditorState(me, p) {
   }
 
   let noteHtml = '';
-  if (readOnlyPreview) {
+  if (me?.role === 'admin' && p?.isTeacherPrivate) {
+    noteHtml = `<div class="notice" data-readonly-banner style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+      <span style="flex:1;min-width:240px">🔒 <b>Đề riêng của Giảng viên (${esc(p.ownerUsername || 'GV')}):</b> Test ẩn và lời giải mẫu được ẩn để bảo vệ quyền riêng tư chuyên môn của giảng viên.</span>
+      <a class="btn-line" href="#/probs" style="height:30px;display:inline-flex;align-items:center;text-decoration:none">‹ Về Thư viện đề</a>
+    </div>`;
+  } else if (readOnlyPreview) {
     noteHtml = `<div class="notice" data-readonly-banner style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
       <span style="flex:1;min-width:240px">📖 <b>Chế độ xem trước (Chỉ đọc):</b> Bài tập này thuộc <b>Thư viện đề dùng chung</b>. Bạn có thể xem chi tiết đề, bộ test mẫu và gắn bài vào Khối bài tập của mình, nhưng không thể chỉnh sửa hoặc xóa đề gốc.</span>
       <a class="btn-line" href="#/materials?tab=probs&scope=library" style="height:30px;display:inline-flex;align-items:center;text-decoration:none">‹ Về Thư viện đề dùng chung</a>

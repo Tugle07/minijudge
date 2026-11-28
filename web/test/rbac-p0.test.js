@@ -493,5 +493,77 @@ describe('RBAC P0: Login taClasses sync & Teacher student-profile visibility', (
     assert.equal(dashClassB.data.classId, classBId);
     assert.equal(dashClassB.data.kpis.users, 0, 'Class B has 0 approved students (only 1 pending)');
     assert.equal(dashClassB.data.pendingRequests, 1, 'Class B has 1 pending request');
+
+    // 4. Role Portal Boundaries: Admin privacy on TCH_A1, Class Contests endpoint, TA zero-trust timed/contest block
+    assert.equal(
+      (await teacherA('/api/admin/problems/TCH_A1/tests/new', { method: 'POST', body: { input: '9\n', output: '9\n' } })).status,
+      200,
+    );
+    assert.equal(
+      (await teacherA('/api/admin/problems/TCH_A1', {
+        method: 'PUT',
+        body: { title: 'Still Owned By Teacher A', status: 'pub', visibility: 'public', solution: 'int main(){return 9;}' },
+      })).status,
+      200,
+    );
+
+    // Admin system scope hides TCH_A1, audit metadata hides teacher private solution/tests
+    const sysProbs = await admin('/api/admin/problems?scope=system');
+    assert.equal(sysProbs.status, 200);
+    assert.equal(sysProbs.data.some((p) => p.id === 'TCH_A1'), false, 'System catalog scope must hide teacher custom problem');
+    const admInspectTch = await admin('/api/admin/problems/TCH_A1');
+    assert.equal(admInspectTch.status, 200);
+    assert.equal(admInspectTch.data.solution, '', 'Admin must not see teacher reference solution');
+    assert.equal((await admin('/api/admin/problems/TCH_A1/tests/1')).status, 403, 'Admin must not read teacher hidden test content');
+
+    // Admin cannot export private student code ZIP dossier, while gradebook CSV remains readable
+    assert.equal((await admin.raw(`/api/classes/${classAId}/export-dossier`)).status, 403, 'Admin must not download class code dossier ZIP');
+    assert.equal((await admin.raw(`/api/classes/${classAId}/export-gradebook`)).status, 200, 'Admin can read class gradebook CSV');
+
+    // GET /api/classes/:id/contests works for Owner/Co/Admin, 403 for TA
+    const clsAContests = await teacherA(`/api/classes/${classAId}/contests`);
+    assert.equal(clsAContests.status, 200);
+    assert.equal(clsAContests.data.some((c) => c.id === contestAId), true);
+    assert.equal((await teacherB(`/api/classes/${classAId}/contests`)).status, 200);
+    assert.equal((await admin(`/api/classes/${classAId}/contests`)).status, 200);
+    assert.equal((await studentTa(`/api/classes/${classAId}/contests`)).status, 403, 'TA must get 403 on class contests');
+
+    // Class-scoped course sharing for Co-Teacher
+    const privCourse = await teacherA('/api/admin/courses', { method: 'POST', body: { name: 'Khoa Rieng A', visibility: 'public' } });
+    assert.equal(privCourse.status, 200);
+    const sharedCourse = await teacherA('/api/admin/courses', { method: 'POST', body: { name: 'Khoa Lop A', visibility: 'public', classIds: [classAId] } });
+    assert.equal(sharedCourse.status, 200);
+    const tchBCourses = await teacherB('/api/admin/courses');
+    assert.equal(tchBCourses.data.some((c) => c.name === 'Khoa Lop A'), true, 'Co-teacher sees course attached to shared Class A');
+    assert.equal(tchBCourses.data.some((c) => c.name === 'Khoa Rieng A'), false, 'Co-teacher must NOT see unrelated private course of Teacher A');
+
+    // TA receives notification from TA assignment and is blocked from contest submissions in class
+    const taNotifs = await studentTa('/api/notifications');
+    assert.equal(taNotifs.status, 200);
+    assert.equal(taNotifs.data.items.some((n) => n.type === 'class_ta_assign'), true, 'TA must receive class assignment notification');
+
+    const db2 = new DatabaseSync(path.join(dataDir, 'minijudge.db'));
+    let contestSubId = 0;
+    try {
+      const svAId = (await admin('/api/admin/users')).data.find((u) => u.username === 'sv_a').id;
+      const ins = db2.prepare(
+        `INSERT INTO submissions (user_id, problem_id, source, verdict, time_ms, memory_kb, tests_passed, test_count, lang, created_at, contest_id)
+         VALUES (?, 'ADM_PUB', 'int main(){return 0;}', 'AC', 5, 1024, 1, 1, 'c', ?, ?)`,
+      ).run(svAId, Date.now(), contestAId);
+      contestSubId = Number(ins.lastInsertRowid);
+    } finally {
+      db2.close();
+    }
+    const taSubs = await studentTa(`/api/classes/${classAId}/submissions`);
+    assert.equal(taSubs.status, 200);
+    assert.equal(taSubs.data.some((s) => s.id === contestSubId), false, 'TA must not see contest submission in class submissions list');
+    assert.equal((await studentTa(`/api/classes/${classAId}/submissions/${contestSubId}`)).status, 403, 'TA must get 403 reading contest submission detail');
+
+    // Admin users endpoint exposes classCount and courseCount metadata for teachers
+    const usersMeta = (await admin('/api/admin/users')).data;
+    const tchAMeta = usersMeta.find((u) => u.username === 'tch_a');
+    assert.ok(tchAMeta);
+    assert.equal(Number(tchAMeta.classCount) >= 1, true);
+    assert.equal(Number(tchAMeta.courseCount) >= 2, true);
   });
 });

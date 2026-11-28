@@ -425,6 +425,24 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     const status = kind === 'co' ? (existing?.kind === 'co' && existing.status === 'active' ? 'active' : 'pending') : 'active';
     db.prepare(`INSERT INTO classroom_teachers (classroom_id, user_id, added_at, kind, status) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(classroom_id, user_id) DO UPDATE SET kind = excluded.kind, status = excluded.status`).run(cls.id, user.id, Date.now(), kind, status);
+
+    if (user.id !== req.user.id) {
+      const now = Date.now();
+      const actorName = req.user.fullName || req.user.username;
+      const notifTitle =
+        kind === 'co'
+          ? `${actorName} mời bạn đồng quản lý lớp ${cls.name}`
+          : `${actorName} đã giao bạn làm Trợ giảng lớp ${cls.name}`;
+      const notifBody =
+        kind === 'co'
+          ? `Vào Quản trị → Lớp học của tôi để chấp nhận hoặc từ chối lời mời (${cls.class_code}).`
+          : `Mở Quản trị → Lớp trợ giảng để hỗ trợ Hàng đợi code và duyệt sinh viên (${cls.class_code}).`;
+      db.prepare(`
+        INSERT INTO notifications (user_id, type, actor_id, ref_id, title, body, link_hash, read_at, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, '#/classes', NULL, ?)
+      `).run(user.id, kind === 'co' ? 'class_co_invite' : 'class_ta_assign', req.user.id, String(cls.id), notifTitle, notifBody, now);
+    }
+
     res.json({ ok: true, invited: status === 'pending', managers: listManagers(cls) });
   });
 
@@ -459,16 +477,15 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   const classSubmissionCols = `s.id, s.user_id, u.username, u.full_name, s.problem_id, s.verdict, s.time_ms, s.memory_kb,
     s.tests_passed, s.test_count, COALESCE(s.lang, 'c') AS lang, s.created_at`;
   const inClass = `s.user_id IN (SELECT user_id FROM classroom_students WHERE classroom_id = ? AND (status = 'approved' OR status IS NULL))`;
-  function activeTimedProblemIds(classId) {
-    const now = Date.now();
-    const rows = db.prepare(`
+  function hiddenProblemIdsForTa(classId) {
+    const pids = new Set();
+    const timedRows = db.prepare(`
       SELECT problem_set_id FROM classroom_assignments
       WHERE classroom_id = ? AND is_timed = 1
-        AND (start_at IS NULL OR start_at <= ?)
-        AND (end_at IS NULL OR end_at > ?)
-    `).all(classId, now, now);
-    const pids = new Set();
-    for (const r of rows) {
+    `).all(classId);
+    for (const r of timedRows) {
+      if (!r.problem_set_id) continue;
+      if (catalog?.problemMap?.has(r.problem_set_id)) pids.add(r.problem_set_id);
       try {
         const pset = db.prepare('SELECT data FROM problem_sets WHERE id = ?').get(r.problem_set_id);
         if (pset) {
@@ -477,6 +494,17 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
         }
       } catch {}
     }
+    try {
+      const contestRows = db.prepare('SELECT id, settings FROM contests').all();
+      for (const c of contestRows) {
+        const st = JSON.parse(c.settings || '{}');
+        if (Array.isArray(st.classIds) && st.classIds.some((id) => Number(id) === Number(classId))) {
+          for (const cp of db.prepare('SELECT problem_id FROM contest_problems WHERE contest_id = ?').all(c.id)) {
+            pids.add(cp.problem_id);
+          }
+        }
+      }
+    } catch {}
     return pids;
   }
 
@@ -507,7 +535,7 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   function computeSupportQueue(classId, viewerRole = 'owner') {
     const activePids = activeAssignmentProblemIds(classId);
     if (!activePids.size) return [];
-    const lockedPids = viewerRole === 'ta' ? activeTimedProblemIds(classId) : new Set();
+    const lockedPids = viewerRole === 'ta' ? hiddenProblemIdsForTa(classId) : new Set();
     const allowedPids = [...activePids].filter((p) => !lockedPids.has(p));
     if (!allowedPids.length) return [];
 
@@ -521,6 +549,7 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
       WHERE (cs.status = 'approved' OR cs.status IS NULL)
         AND s.problem_id IN (${placeholders})
         AND s.verdict NOT IN ('PENDING', 'IE')
+        ${viewerRole === 'ta' ? 'AND s.contest_id IS NULL' : ''}
         AND NOT EXISTS (
           SELECT 1 FROM submissions s2
           WHERE s2.user_id = s.user_id AND s2.problem_id = s.problem_id AND s2.verdict = 'AC'
@@ -579,19 +608,21 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   router.get('/classes/:id/submissions', requireUser, (req, res) => {
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(Number(req.params.id));
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
-    if (!can('view', cls, req.user)) return res.status(403).json({ error: 'Bạn không phụ trách lớp này' });
+    const role = classRole(cls, req.user);
+    if (!role || !CAN.view.includes(role)) return res.status(403).json({ error: 'Bạn không phụ trách lớp này' });
     const where = [inClass];
     const args = [cls.id];
+    if (role === 'ta') where.push('s.contest_id IS NULL');
     const student = String(req.query.student ?? '').trim().slice(0, 40);
     const problem = String(req.query.problem ?? '').trim().slice(0, 40);
     if (student) where.push('(u.username LIKE ? OR u.full_name LIKE ?)') && args.push(`%${student}%`, `%${student}%`);
     if (problem) where.push('s.problem_id LIKE ?') && args.push(`%${problem}%`);
     if (['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'IE'].includes(req.query.verdict)) where.push('s.verdict = ?') && args.push(req.query.verdict);
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 300);
-    let subs = db.prepare(`SELECT ${classSubmissionCols} FROM submissions s JOIN users u ON u.id = s.user_id
+    let subs = db.prepare(`SELECT ${classSubmissionCols}, s.contest_id FROM submissions s JOIN users u ON u.id = s.user_id
       WHERE ${where.join(' AND ')} ORDER BY s.id DESC LIMIT ${limit}`).all(...args);
-    if (classRole(cls, req.user) === 'ta') {
-      const lockedPids = activeTimedProblemIds(cls.id);
+    if (role === 'ta') {
+      const lockedPids = hiddenProblemIdsForTa(cls.id);
       if (lockedPids.size) subs = subs.filter((s) => !lockedPids.has(s.problem_id));
     }
     res.json(subs);
@@ -600,14 +631,15 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
   router.get('/classes/:id/submissions/:subId', requireUser, (req, res) => {
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(Number(req.params.id));
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
-    if (!can('view', cls, req.user)) return res.status(403).json({ error: 'Bạn không phụ trách lớp này' });
-    const sub = db.prepare(`SELECT ${classSubmissionCols}, s.source, s.compile_log, s.tests_json, s.fail_output
+    const role = classRole(cls, req.user);
+    if (!role || !CAN.view.includes(role)) return res.status(403).json({ error: 'Bạn không phụ trách lớp này' });
+    const sub = db.prepare(`SELECT ${classSubmissionCols}, s.contest_id, s.source, s.compile_log, s.tests_json, s.fail_output
       FROM submissions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND ${inClass}`).get(Number(req.params.subId), cls.id);
     if (!sub) return res.status(404).json({ error: 'Không tìm thấy bài nộp của sinh viên lớp này' });
-    if (classRole(cls, req.user) === 'ta') {
-      const lockedPids = activeTimedProblemIds(cls.id);
-      if (lockedPids.has(sub.problem_id)) {
-        return res.status(403).json({ error: 'Bài kiểm tra đang diễn ra, trợ giảng chưa xem được bài nộp' });
+    if (role === 'ta') {
+      const lockedPids = hiddenProblemIdsForTa(cls.id);
+      if (sub.contest_id != null || lockedPids.has(sub.problem_id)) {
+        return res.status(403).json({ error: 'Bài kiểm tra / kỳ thi được bảo mật, trợ giảng không có quyền xem bài nộp này' });
       }
     }
     let tests = [];
@@ -616,8 +648,39 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     res.json({ ...sub, tests });
   });
 
-  /* Khối bài để giao cho lớp: khối của giảng viên chính (Admin thấy tất cả). Dùng chung cho đồng quản trị
-   * và trợ giảng — họ không vào được /api/admin/sets. */
+  router.get('/classes/:id/contests', requireUser, (req, res) => {
+    const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(Number(req.params.id));
+    if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
+    if (!can('grades', cls, req.user)) return res.status(403).json({ error: 'Bạn không có quyền xem kỳ thi của lớp này' });
+    const now = Date.now();
+    const rows = db.prepare('SELECT * FROM contests ORDER BY start_at DESC, id DESC').all();
+    const matched = [];
+    for (const row of rows) {
+      let st = {};
+      try { st = JSON.parse(row.settings || '{}'); } catch {}
+      const cids = Array.isArray(st.classIds) ? st.classIds.map(Number) : [];
+      if (!cids.includes(cls.id)) continue;
+      const phase = row.status !== 'published' ? 'draft' : now < row.start_at ? 'upcoming' : now < row.end_at ? 'running' : 'ended';
+      const problemCount = db.prepare('SELECT COUNT(*) AS n FROM contest_problems WHERE contest_id = ?').get(row.id).n;
+      const participants = db.prepare('SELECT COUNT(*) AS n FROM contest_participants WHERE contest_id = ?').get(row.id).n;
+      const subsCount = db.prepare('SELECT COUNT(*) AS n FROM submissions WHERE contest_id = ?').get(row.id).n;
+      matched.push({
+        id: row.id,
+        title: row.title,
+        startAt: row.start_at,
+        endAt: row.end_at,
+        status: row.status,
+        visibility: row.visibility || (row.status === 'published' ? 'public' : 'draft'),
+        phase,
+        problemCount,
+        participants,
+        submissions: subsCount,
+      });
+    }
+    res.json(matched);
+  });
+
+  /* Khối bài để giao cho lớp: khối của giảng viên chính, hoặc khối/khóa đã gắn vào lớp này. */
   router.get('/classes/:id/assignable-sets', requireUser, (req, res) => {
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(Number(req.params.id));
     if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
@@ -630,6 +693,9 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     const sets = db.prepare('SELECT data FROM problem_sets ORDER BY position, id').all().map((r) => JSON.parse(r.data));
     const mine = (s) => {
       if (req.user.role === 'admin' || owner?.role === 'admin') return true;
+      if (Array.isArray(s.classIds) && s.classIds.map(Number).includes(cls.id)) return true;
+      const courseCids = s.group && meta[s.group]?.classIds;
+      if (Array.isArray(courseCids) && courseCids.map(Number).includes(cls.id)) return true;
       const by = (s.group && meta[s.group]?.ownerUsername) || s.ownerUsername || 'tugle07';
       return by.toLowerCase() === String(owner?.username || '').toLowerCase();
     };
@@ -1537,8 +1603,8 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     const classId = Number(req.params.id);
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
     if (!cls) return res.status(404).send('Không tìm thấy lớp học');
-    if (!can('grades', cls, req.user)) {
-      return res.status(403).send('Bạn không có quyền tải hồ sơ lớp này');
+    if (!can('manage', cls, req.user)) {
+      return res.status(403).send('Chỉ giảng viên phụ trách lớp mới có quyền tải hồ sơ mã nguồn của sinh viên lớp này');
     }
 
     const students = db.prepare(`

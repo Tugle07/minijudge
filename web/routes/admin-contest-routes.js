@@ -64,18 +64,32 @@ export function adminContestRoutes({ db, catalog, contests, auth }) {
     return { fields, title: title.slice(0, 120), startAt, endAt };
   }
 
-  const summary = (c) => ({
-    ...c,
-    phase: contests.phase(c),
-    visibility: c.visibility || (c.status === 'published' ? 'public' : 'draft'),
-    problemCount: contests.problemsOf(c.id).length,
-    participants: db.prepare('SELECT COUNT(*) AS n FROM contest_participants WHERE contest_id = ?').get(c.id).n,
-  });
+  const creatorInfo = db.prepare('SELECT id, username, role FROM users WHERE id = ?');
+  const summary = (c) => {
+    const creator = c.createdBy != null ? creatorInfo.get(Number(c.createdBy)) : null;
+    return {
+      ...c,
+      creatorUsername: creator?.username || '',
+      creatorRole: creator?.role || 'admin',
+      isTeacherOwned: Boolean(creator && creator.role === 'teacher'),
+      phase: contests.phase(c),
+      visibility: c.visibility || (c.status === 'published' ? 'public' : 'draft'),
+      problemCount: contests.problemsOf(c.id).length,
+      participants: db.prepare('SELECT COUNT(*) AS n FROM contest_participants WHERE contest_id = ?').get(c.id).n,
+    };
+  };
 
   r.get('/contests', (req, res) => {
+    const scope = String(req.query.scope || '').trim().toLowerCase();
     let list = contests.list();
     if (req.user?.role === 'teacher') {
       list = list.filter((c) => contests.canManageContest(c, req.user));
+    } else if (req.user?.role === 'admin' && (scope === 'system' || scope === 'teacher')) {
+      list = list.filter((c) => {
+        const creator = c.createdBy != null ? creatorInfo.get(Number(c.createdBy)) : null;
+        const isTeacher = Boolean(creator && creator.role === 'teacher');
+        return scope === 'teacher' ? isTeacher : !isTeacher;
+      });
     }
     res.json(list.map(summary));
   });
