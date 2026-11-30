@@ -96,23 +96,30 @@ export async function mountSets(ctx, opts = {}) {
   function draw() {
     const knownCourses = [...new Set(sets.map((s) => (s.group || '').trim()).filter(Boolean))].sort();
     const filtered = filterSetsList();
-    const allChecked = filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id));
+    const readOnlyAudit = mode === 'admin' && scope === 'teacher';
+    const allChecked = !readOnlyAudit && filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id));
     const canDragOrder = allowSystemReorder && scope === 'system' && !query.trim() && groupFilter === 'all' && statusFilter === 'all';
+
+    ctx.setHead({
+      crumb: opts.crumb || heading.crumb,
+      title: opts.title || heading.title,
+      actions: readOnlyAudit ? '' : `<button class="btn-dark" data-new>${esc(heading.ctaLabel)}</button>`,
+    });
 
     ctx.page.innerHTML = `
       ${
         mode === 'admin'
-          ? `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px">
+          ? `<div class="ws-scope-bar ${readOnlyAudit ? 'is-audit' : ''}">
               <div class="seg" role="tablist" aria-label="Phạm vi khối bài" data-set-subtabs>
                 <button type="button" role="tab" class="${scope === 'system' ? 'on' : ''}" data-set-scope="system">🏛️ Khối bài chuẩn Hệ thống</button>
                 <button type="button" role="tab" class="${scope === 'teacher' ? 'on' : ''}" data-set-scope="teacher">👁 Giám sát khối bài Giảng viên (Chỉ đọc)</button>
               </div>
-              <span class="faint" style="font-size:13px">${scope === 'teacher' ? 'Khối bài tập nội bộ của các Giảng viên.' : 'Khối bài chuẩn dùng chung trong các khóa học mẫu.'}</span>
+              <span class="ws-scope-note">${readOnlyAudit ? '🔒 Khối bài tập nội bộ của các Giảng viên (Chế độ chỉ đọc).' : '🏛️ Khối bài chuẩn dùng chung trong các khóa học mẫu.'}</span>
             </div>`
           : ''
       }
       <!-- Thanh tìm kiếm & lọc khối bài tập -->
-      <div class="filters" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <div class="filters" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <input class="ctl" data-q placeholder="Tìm khối (tên, mã, tag)…" value="${esc(query)}" style="flex:1 1 200px;max-width:280px" />
         <select class="ctl" data-group-filter style="max-width:230px">
           <option value="all" ${groupFilter === 'all' ? 'selected' : ''}>Tất cả khóa học</option>
@@ -131,17 +138,17 @@ export async function mountSets(ctx, opts = {}) {
 
       <!-- Thanh thao tác nhanh khi chọn nhiều (Bulk Action Bar) -->
       ${
-        selectedIds.size > 0
+        !readOnlyAudit && selectedIds.size > 0
           ? `
-        <div class="bulk-bar" style="display:flex;align-items:center;gap:12px;padding:9px 16px;background:color-mix(in oklch, var(--accent) 12%, var(--bg3));border:1.5px solid var(--accent);border-radius:var(--r-md);margin-bottom:12px;flex-wrap:wrap">
+        <div class="bulk-bar" style="display:flex;align-items:center;gap:12px;padding:9px 16px;background:color-mix(in oklch, var(--accent) 12%, var(--bg3));border:1.5px solid var(--accent);border-radius:var(--r-md);flex-wrap:wrap">
           <span style="font-weight:600;font-size:13.5px;color:var(--fg)">Đã chọn <b>${selectedIds.size}</b> khối bài tập</span>
           <div style="display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap">
-            <select class="ctl" data-bulk-course style="font-size:13px;padding:4px 10px;border-radius:6px;background:var(--bg)">
+            <select class="ctl" data-bulk-course style="font-size:13px;padding:4px 10px;border-radius:var(--r-sm);background:var(--bg)">
               <option value="">⚡ Gán nhanh vào khóa học…</option>
               ${knownCourses.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
               <option value="__unassigned__">— Gỡ khỏi khóa (Khối tự do) —</option>
             </select>
-            <select class="ctl" data-bulk-status style="font-size:13px;padding:4px 10px;border-radius:6px;background:var(--bg)">
+            <select class="ctl" data-bulk-status style="font-size:13px;padding:4px 10px;border-radius:var(--r-sm);background:var(--bg)">
               <option value="">⚡ Đổi chế độ hiển thị…</option>
               <option value="public">🌐 Công khai</option>
               <option value="unlisted">🔗 Chỉ xem khi có link</option>
@@ -159,37 +166,51 @@ export async function mountSets(ctx, opts = {}) {
           <thead>
             <tr>
               ${canDragOrder ? '<th style="width:32px"></th>' : ''}
-              <th style="width:38px;text-align:center">
-                <input type="checkbox" data-check-all ${allChecked ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer" title="Chọn tất cả khối đang hiển thị" />
-              </th>
+              ${
+                readOnlyAudit
+                  ? ''
+                  : `<th style="width:38px;text-align:center">
+                      <input type="checkbox" data-check-all ${allChecked ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer" title="Chọn tất cả khối đang hiển thị" />
+                    </th>`
+              }
               <th>Tên khối</th>
+              ${readOnlyAudit ? '<th>Giảng viên</th>' : ''}
               <th>Khóa học</th>
               <th class="num">Số bài</th>
               <th>Trạng thái</th>
               <th>Hạn nộp</th>
               <th style="width:180px">Lớp hoàn thành</th>
-              <th style="width:56px"></th>
+              <th style="width:68px"></th>
             </tr>
           </thead>
           <tbody data-sets-tbody>
             ${filtered
               .map((s, idx) => {
-                const isChecked = selectedIds.has(s.id);
+                const isChecked = !readOnlyAudit && selectedIds.has(s.id);
                 return `
               <tr ${canDragOrder ? `draggable="true" data-idx="${idx}"` : ''} style="${isChecked ? 'background:color-mix(in oklch, var(--accent) 8%, transparent)' : ''}">
                 ${canDragOrder ? '<td><button type="button" class="grip" data-set-grip aria-label="Kéo để sắp thứ tự khối hệ thống">⋮⋮</button></td>' : ''}
-                <td style="text-align:center">
-                  <input type="checkbox" data-set-check="${esc(s.id)}" ${isChecked ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer" />
-                </td>
+                ${
+                  readOnlyAudit
+                    ? ''
+                    : `<td style="text-align:center">
+                        <input type="checkbox" data-set-check="${esc(s.id)}" ${isChecked ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer" />
+                      </td>`
+                }
                 <td>
-                  <button class="link-btn" data-edit="${esc(s.id)}" style="display:flex;align-items:center;gap:10px;color:var(--fg);font-weight:500;text-align:left">
-                    <span class="swatch-dot" style="background:${hueColor(s.hue)}"></span>${esc(s.title)}
-                  </button>
+                  ${
+                    readOnlyAudit
+                      ? `<span style="display:flex;align-items:center;gap:10px;color:var(--fg);font-weight:600"><span class="swatch-dot" style="background:${hueColor(s.hue)}"></span>${esc(s.title)}</span>`
+                      : `<button class="link-btn" data-edit="${esc(s.id)}" style="display:flex;align-items:center;gap:10px;color:var(--fg);font-weight:600;text-align:left">
+                          <span class="swatch-dot" style="background:${hueColor(s.hue)}"></span>${esc(s.title)}
+                        </button>`
+                  }
                 </td>
+                ${readOnlyAudit ? `<td class="mono faint" style="font-size:12.5px">@${esc(s.ownerUsername || '—')}</td>` : ''}
                 <td>
                   ${
                     s.group
-                      ? `<span class="chip-sm" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:var(--bg3);font-size:12px;color:var(--fg2);border:1px solid var(--line2)">${esc(s.group)}</span>`
+                      ? `<span class="vis-chip">${esc(s.group)}</span>`
                       : '<span class="faint" style="font-size:12px;color:var(--wa)">Tự do (chưa gán)</span>'
                   }
                 </td>
@@ -202,21 +223,25 @@ export async function mountSets(ctx, opts = {}) {
                     <span class="mono muted" style="width:38px;text-align:right">${s.completion}%</span>
                   </div>
                 </td>
-                <td class="row-menu">
-                  <button class="dots-btn" data-menu aria-haspopup="menu" aria-label="Thao tác">⋯</button>
-                  <div class="menu" role="menu" hidden>
-                    <button data-edit="${esc(s.id)}">Sửa</button>
-                    <button data-dup="${esc(s.id)}">Nhân bản</button>
-                    <button data-hide="${esc(s.id)}">${s.status === 'hidden' ? 'Hiện lại' : 'Ẩn'}</button>
-                    <button class="danger" data-del="${esc(s.id)}">Xóa</button>
-                  </div>
-                </td>
+                ${
+                  readOnlyAudit
+                    ? `<td style="text-align:right"><a class="btn-ghost" href="/#/set/${encodeURIComponent(s.id)}" target="_blank" style="font-size:12px;text-decoration:none">Xem ↗</a></td>`
+                    : `<td class="row-menu">
+                        <button class="dots-btn" data-menu aria-haspopup="menu" aria-label="Thao tác">⋯</button>
+                        <div class="menu" role="menu" hidden>
+                          <button data-edit="${esc(s.id)}">Sửa</button>
+                          <button data-dup="${esc(s.id)}">Nhân bản</button>
+                          <button data-hide="${esc(s.id)}">${s.status === 'hidden' ? 'Hiện lại' : 'Ẩn'}</button>
+                          <button class="danger" data-del="${esc(s.id)}">Xóa</button>
+                        </div>
+                      </td>`
+                }
               </tr>`;
               })
               .join('')}
           </tbody>
         </table>
-        ${sets.length ? '' : '<div class="empty">Chưa có khối nào. Bấm <b style="color:var(--fg)">Tạo khối mới</b> để bắt đầu.</div>'}
+        ${sets.length ? '' : `<div class="empty">${readOnlyAudit ? 'Chưa có khối bài riêng nào do Giảng viên tạo.' : 'Chưa có khối nào. Bấm <b style="color:var(--fg)">Tạo khối mới</b> để bắt đầu.'}</div>`}
       </div>`;
 
     if (canDragOrder && filtered.length > 1) {

@@ -1,8 +1,8 @@
 import { go } from '../ui.js?v=2934f81a';
 import { SKELETON } from './kit.js?v=dafb460a';
-import { mountCourses } from './courses.js?v=3fb83a65';
-import { mountProblems } from './probs.js?v=e702f742';
-import { mountSets } from './sets.js?v=79a59695';
+import { mountCourses } from './courses.js?v=3694d60d';
+import { mountProblems } from './probs.js?v=b3f8ca1e';
+import { mountSets } from './sets.js?v=520c362c';
 
 export const MATERIALS_TABS = [
   { key: 'courses', label: '📘 Khóa học của tôi', title: 'Khóa học của tôi', crumb: 'Học liệu giảng dạy › Khóa học của tôi' },
@@ -53,10 +53,18 @@ export function materialsTabsMarkup(activeTab = 'courses') {
 export async function render(ctx) {
   const tab = resolveMaterialsTab(ctx.query);
   const tabMeta = MATERIALS_TABS.find((t) => t.key === tab) || MATERIALS_TABS[0];
+  const hintMap = {
+    courses: 'Gom nhiều khối bài tập thành lộ trình học tập riêng và gắn trực tiếp vào các lớp của bạn.',
+    sets: 'Chia bài tập theo chương hoặc tuần, cài thời gian mở và hạn nộp cho sinh viên.',
+    probs: 'Soạn đề riêng (ẩn test & lời giải với giảng viên khác) hoặc lấy đề có sẵn từ Thư viện chung.',
+  };
 
   ctx.page.innerHTML = `
-    ${materialsTabsMarkup(tab)}
-    <div data-materials-body style="display:flex;flex-direction:column;gap:22px">${SKELETON}</div>`;
+    <div class="materials-deck">
+      ${materialsTabsMarkup(tab)}
+      <span class="materials-deck-hint">${hintMap[tab] || ''}</span>
+    </div>
+    <div data-materials-body style="display:flex;flex-direction:column;gap:20px">${SKELETON}</div>`;
 
   ctx.page.querySelector('[data-materials-tabs]')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-mat-tab]');

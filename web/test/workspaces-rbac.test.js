@@ -873,6 +873,23 @@ describe('Design Token Harmonization & Dead Code Cleanup (P1b Task 5)', () => {
       '[data-filter-student-subs] handler must sync history.replaceState with ?tab=submissions',
     );
   });
+
+  test('4. Multi-role workspace UI exposes ws-identity-card, ws-hero, ws-scope-bar, admin notification bell, and inline co-invite actions', () => {
+    const adminCss = fs.readFileSync(path.join(WEB, 'public', 'css', 'admin.css'), 'utf8');
+    const adminMain = fs.readFileSync(path.join(WEB, 'public', 'js', 'admin', 'main.js'), 'utf8');
+    const notifSrc = fs.readFileSync(path.join(WEB, 'public', 'js', 'notifications.js'), 'utf8');
+    const coursesSrc = fs.readFileSync(path.join(WEB, 'public', 'js', 'admin', 'courses.js'), 'utf8');
+    const setsSrc = fs.readFileSync(path.join(WEB, 'public', 'js', 'admin', 'sets.js'), 'utf8');
+
+    for (const tokenClass of ['.ws-identity-card', '.ws-hero', '.ws-scope-bar', '.hub-action-card', '.class-grid', '.class-rail-card', '.vis-chip']) {
+      assert.equal(adminCss.includes(tokenClass), true, `admin.css must define ${tokenClass}`);
+    }
+    assert.equal(adminCss.includes('#111422'), false, 'Legacy mismatched dark hex #111422 must be removed from admin.css');
+    assert.equal(adminMain.includes('mountNotificationBell'), true, 'admin/main.js must mount notification bell in workspace shells');
+    assert.equal(notifSrc.includes('data-notif-class-invite'), true, 'notifications.js must render inline accept/decline buttons for class_co_invite');
+    assert.equal(coursesSrc.includes('readOnlyTeacherAudit'), true, 'courses.js must guard teacher audit scope as read-only');
+    assert.equal(setsSrc.includes('readOnlyAudit'), true, 'sets.js must guard teacher audit scope as read-only');
+  });
 });
 
 

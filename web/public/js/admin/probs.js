@@ -160,11 +160,18 @@ export async function mountProblems(ctx, opts = {}) {
     const split = isTeacher ? splitTeacherProblems(problems, ctx.me) : null;
     const mineActiveCount = split ? split.mine.filter((p) => p.status !== 'deleted').length : 0;
     const libCount = split ? split.library.length : 0;
+    const isAdminAudit = isAdmin && scope === 'teacher';
+
+    ctx.setHead({
+      crumb: opts.crumb || heading.crumb,
+      title: opts.title || heading.title,
+      actions: isAdminAudit ? '' : `<button class="btn-dark" data-new>${esc(heading.ctaLabel)}</button>`,
+    });
 
     ctx.page.innerHTML = `
       ${
         isTeacher
-          ? `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+          ? `<div class="ws-scope-bar">
               <div class="seg" role="tablist" aria-label="Phân loại ngân hàng bài tập" data-prob-subtabs>
                 <button type="button" role="tab" class="${scope === 'mine' ? 'on' : ''}" data-prob-scope="mine" aria-selected="${scope === 'mine'}">
                   ✏️ Bài tôi soạn (${mineActiveCount})
@@ -173,15 +180,15 @@ export async function mountProblems(ctx, opts = {}) {
                   🏛️ Thư viện đề dùng chung (${libCount})
                 </button>
               </div>
-              <span class="faint" style="font-size:13px">
+              <span class="ws-scope-note">
                 ${
                   scope === 'library'
                     ? '📖 Chế độ xem trước (Chỉ đọc) · Chọn bài để gắn vào Khối bài tập của bạn'
-                    : '✏️ Các bài tập do bạn tự biên soạn · Toàn quyền chỉnh sửa đề, bộ test & xuất bản'
+                    : '✏️ Đề do bạn tự biên soạn · Bộ test ẩn &amp; lời giải được bảo mật riêng'
                 }
               </span>
             </div>`
-          : `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+          : `<div class="ws-scope-bar ${isAdminAudit ? 'is-audit' : ''}">
               <div class="seg" role="tablist" aria-label="Phạm vi đề bài" data-prob-subtabs>
                 <button type="button" role="tab" class="${scope === 'system' ? 'on' : ''}" data-prob-scope="system" aria-selected="${scope === 'system'}">
                   🏛️ Thư viện đề chuẩn Hệ thống
@@ -190,9 +197,9 @@ export async function mountProblems(ctx, opts = {}) {
                   🔍 Tra cứu kỹ thuật đề GV (Bảo mật test ẩn &amp; lời giải)
                 </button>
               </div>
-              <span class="faint" style="font-size:13px">
+              <span class="ws-scope-note">
                 ${
-                  scope === 'teacher'
+                  isAdminAudit
                     ? '🔒 Chỉ xem metadata đề do Giảng viên tự soạn; bộ test ẩn và code lời giải được bảo vệ.'
                     : '🏛️ Đề trong repo &amp; Thư viện đề dùng chung toàn hệ thống.'
                 }
@@ -223,11 +230,11 @@ export async function mountProblems(ctx, opts = {}) {
       </div>
       <div class="panel" style="overflow:auto"><table class="atable" style="width:100%;min-width:920px">
         <thead><tr>
-          <th style="width:40px;text-align:center"><input type="checkbox" data-select-all title="Chọn tất cả bài hiển thị" style="cursor:pointer;width:16px;height:16px;accent-color:var(--accent);" /></th>
+          ${isAdminAudit ? '' : '<th style="width:40px;text-align:center"><input type="checkbox" data-select-all title="Chọn tất cả bài hiển thị" style="cursor:pointer;width:16px;height:16px;accent-color:var(--accent);" /></th>'}
           <th style="width:70px;white-space:nowrap;text-align:center">Mã</th>
           <th style="min-width:180px">Tên bài</th>
           <th style="min-width:180px;max-width:320px;white-space:nowrap">Khối</th>
-          <th style="width:115px;white-space:nowrap">Nguồn</th>
+          <th style="width:130px;white-space:nowrap">${isAdminAudit ? 'Giảng viên tạo' : 'Nguồn'}</th>
           <th style="width:85px;white-space:nowrap;text-align:center">Độ khó</th>
           <th style="width:60px;white-space:nowrap;text-align:center">Test</th>
           <th style="width:75px;white-space:nowrap;text-align:center">Bài nộp</th>
@@ -236,7 +243,7 @@ export async function mountProblems(ctx, opts = {}) {
         </tr></thead>
         <tbody data-rows></tbody></table><div data-empty></div></div>
       
-      <div data-batch-bar hidden style="position:sticky;bottom:16px;z-index:90;background:var(--bg3);border:1.5px solid var(--accent);border-radius:var(--r-md);padding:10px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,0.4);margin-top:14px;"></div>`;
+      <div data-batch-bar hidden class="batch-float-bar"></div>`;
   }
 
   function updateBatchBar(visibleRows) {
@@ -244,7 +251,8 @@ export async function mountProblems(ctx, opts = {}) {
     const selectAll = ctx.page.querySelector('[data-select-all]');
     if (!bar) return;
 
-    const n = selected.size;
+    const isAdminAudit = isAdmin && scope === 'teacher';
+    const n = isAdminAudit ? 0 : selected.size;
     bar.hidden = n === 0;
     bar.innerHTML = probsBatchBarMarkup({
       mode,
@@ -263,6 +271,7 @@ export async function mountProblems(ctx, opts = {}) {
 
   function draw() {
     const pool = getActivePool();
+    const isAdminAudit = isAdmin && scope === 'teacher';
     const rows = pool.filter((p) => matchProblemFilter(p, isTeacher && scope === 'library' ? { ...f, status: 'all' } : f));
     const countEl = ctx.page.querySelector('[data-count]');
     if (countEl) countEl.textContent = `${rows.length} bài`;
@@ -274,16 +283,17 @@ export async function mountProblems(ctx, opts = {}) {
           const setsList = p.sets.map((s) => s.short);
           const setsTooltip = setsList.join(', ') || '—';
           const setsDisplay = setsList.length > 1
-            ? `${esc(setsList[0])} <span class="pill" style="font-size:11px;padding:1px 5px;background:var(--bg3);color:var(--fg2);vertical-align:middle;font-weight:600;">+${setsList.length - 1}</span>`
+            ? `${esc(setsList[0])} <span class="vis-chip">+${setsList.length - 1}</span>`
             : esc(setsList[0] || '—');
+          const srcCol = isAdminAudit ? `<span class="mono">@${esc(p.creatorUsername || '—')}</span>` : sourceText(p);
 
           return `<tr class="click ${selected.has(p.id) ? 'selected-row' : ''}" data-open="${esc(p.id)}" style="${selected.has(p.id) ? 'background:color-mix(in oklch, var(--accent) 10%, transparent);' : ''}">
-            <td style="text-align:center" data-stop-click><input type="checkbox" data-chk="${esc(p.id)}" ${selected.has(p.id) ? 'checked' : ''} style="cursor:pointer;width:16px;height:16px;accent-color:var(--accent);" /></td>
-            <td class="mono muted" style="white-space:nowrap;text-align:center">${esc(p.id)}</td>
-            <td style="min-width:180px;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500" title="${esc(p.title)}">${esc(p.title)}${p.isLibrary ? ' <span class="pill" style="font-size:11px;padding:1px 6px;background:#8b5cf618;color:#8b5cf6;font-weight:600;margin-left:6px" title="Đề thuộc Thư viện chung của Admin">🏛️ Thư viện</span>' : ''}</td>
+            ${isAdminAudit ? '' : `<td style="text-align:center" data-stop-click><input type="checkbox" data-chk="${esc(p.id)}" ${selected.has(p.id) ? 'checked' : ''} style="cursor:pointer;width:16px;height:16px;accent-color:var(--accent);" /></td>`}
+            <td class="mono muted" style="white-space:nowrap;text-align:center;font-weight:600">${esc(p.id)}</td>
+            <td style="min-width:180px;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600" title="${esc(p.title)}">${esc(p.title)}${p.isLibrary ? ' <span class="vis-chip vis-chip--library" style="margin-left:6px" title="Đề thuộc Thư viện chung của Admin">🏛️ Thư viện</span>' : ''}</td>
             <td class="muted" style="min-width:180px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(setsTooltip)}">${setsDisplay}</td>
-            <td class="muted" style="font-size:13px;white-space:nowrap">${sourceText(p)}</td>
-            <td style="color:${diffColor(p.difficulty)};white-space:nowrap;text-align:center">${esc(p.difficulty)}</td>
+            <td class="muted" style="font-size:13px;white-space:nowrap">${srcCol}</td>
+            <td style="color:${diffColor(p.difficulty)};white-space:nowrap;text-align:center;font-weight:600">${esc(p.difficulty)}</td>
             <td class="mono" style="white-space:nowrap;text-align:center">${p.tests}</td>
             <td class="mono" style="white-space:nowrap;text-align:center">${p.submissions}</td>
             <td class="mono" style="white-space:nowrap;text-align:center">${p.acRate}%</td>

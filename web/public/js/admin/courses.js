@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
 import { esc, toast } from '../ui.js?v=2934f81a';
 import { confirmDialog } from './kit.js?v=dafb460a';
-import { openCourseEditor } from './course-editor.js?v=500e9804';
+import { openCourseEditor } from './course-editor.js?v=3a48e47f';
 import { openCourseShareModal } from './course-share-modal.js?v=4290e841';
 
 export const THEMES = [
@@ -39,25 +39,34 @@ function formatLang(meta = {}) {
   return 'Tất cả';
 }
 
-function getVisPill(meta = {}, courseName = '') {
+function getVisPill(meta = {}, courseName = '', readOnly = false) {
   const v = meta.visibility || 'public';
+  if (readOnly) {
+    if (v === 'public') return '<span class="vis-chip vis-chip--public">🌐 Public</span>';
+    if (v === 'unlisted') return '<span class="vis-chip vis-chip--unlisted">🔗 Nội bộ</span>';
+    if (v === 'restricted') {
+      const n = Array.isArray(meta.allowUsers) ? meta.allowUsers.length : 0;
+      return `<span class="vis-chip vis-chip--restricted">👥 Team (${n})</span>`;
+    }
+    return '<span class="vis-chip">📝 Nháp</span>';
+  }
   if (v === 'public') {
-    return `<button type="button" class="chip-sm link-btn" data-share="${esc(courseName)}" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:4px;background:#16a34a18;color:#16a34a;border:1px solid #16a34a33;cursor:pointer" title="Quyền: Public (Bấm để thay đổi)">
+    return `<button type="button" class="vis-chip vis-chip--public" data-share="${esc(courseName)}" title="Quyền: Public (Bấm để thay đổi)">
       🌐 Public
     </button>`;
   }
   if (v === 'unlisted') {
-    return `<button type="button" class="chip-sm link-btn" data-share="${esc(courseName)}" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:4px;background:#0284c718;color:#0284c7;border:1px solid #0284c733;cursor:pointer" title="Quyền: Nội bộ - chỉ có link (Bấm để thay đổi)">
+    return `<button type="button" class="vis-chip vis-chip--unlisted" data-share="${esc(courseName)}" title="Quyền: Nội bộ - chỉ có link (Bấm để thay đổi)">
       🔗 Nội bộ
     </button>`;
   }
   if (v === 'restricted') {
     const n = Array.isArray(meta.allowUsers) ? meta.allowUsers.length : 0;
-    return `<button type="button" class="chip-sm link-btn" data-share="${esc(courseName)}" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:4px;background:#ea580c18;color:#ea580c;border:1px solid #ea580c33;cursor:pointer" title="Quyền: Team - username cụ thể (${n}) (Bấm để thay đổi)">
+    return `<button type="button" class="vis-chip vis-chip--restricted" data-share="${esc(courseName)}" title="Quyền: Team - username cụ thể (${n}) (Bấm để thay đổi)">
       👥 Team (${n})
     </button>`;
   }
-  return `<button type="button" class="chip-sm link-btn" data-share="${esc(courseName)}" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:4px;background:var(--bg3);color:var(--fg3);border:1px solid var(--line2);cursor:pointer" title="Quyền: Nháp - chỉ Admin (Bấm để thay đổi)">
+  return `<button type="button" class="vis-chip" data-share="${esc(courseName)}" title="Quyền: Nháp - chỉ người tạo (Bấm để thay đổi)">
     📝 Nháp
   </button>`;
 }
@@ -195,22 +204,27 @@ export async function mountCourses(ctx, opts = {}) {
       !query || c.name.toLowerCase().includes(query.toLowerCase())
     );
     const readOnlyTeacherAudit = mode === 'admin' && scope === 'teacher';
+    ctx.setHead({
+      crumb: opts.crumb || heading.crumb,
+      title: opts.title || heading.title,
+      actions: readOnlyTeacherAudit ? '' : `<button class="btn-dark" data-new>${esc(heading.ctaLabel)}</button>`,
+    });
 
     ctx.page.innerHTML = `
       ${
         mode === 'admin'
-          ? `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+          ? `<div class="ws-scope-bar ${readOnlyTeacherAudit ? 'is-audit' : ''}">
               <div class="seg" role="tablist" aria-label="Phạm vi khóa học" data-course-subtabs>
                 <button type="button" role="tab" class="${scope === 'system' ? 'on' : ''}" data-course-scope="system">🏛️ Khóa học mẫu &amp; Hệ thống</button>
                 <button type="button" role="tab" class="${scope === 'teacher' ? 'on' : ''}" data-course-scope="teacher">👁 Khóa học của Giảng viên (Chỉ đọc)</button>
               </div>
-              <span class="faint" style="font-size:13px">${readOnlyTeacherAudit ? 'Chế độ tra cứu tên khóa học và chủ sở hữu — giữ nguyên quyền quản trị của từng Giảng viên.' : 'Các khóa học mẫu &amp; khóa cộng đồng toàn hệ thống.'}</span>
+              <span class="ws-scope-note">${readOnlyTeacherAudit ? '🔒 Chế độ chỉ đọc metadata — không chỉnh sửa khóa bài tập riêng của Giảng viên.' : '🏛️ Các khóa học mẫu &amp; khóa cộng đồng toàn hệ thống.'}</span>
             </div>`
           : ''
       }
       <div class="filters" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <input class="ctl" data-q placeholder="Tìm khóa học…" value="${esc(query)}" style="flex:1 1 220px;max-width:320px" />
-        <span class="count" style="margin-left:auto">${courses.length} khóa học</span>
+        <span class="count" style="margin-left:auto">${filtered.length} khóa học</span>
       </div>
 
       <div class="panel">
@@ -218,6 +232,7 @@ export async function mountCourses(ctx, opts = {}) {
           <thead>
             <tr>
               <th style="min-width:260px">Khóa học</th>
+              ${readOnlyTeacherAudit ? '<th style="width:150px">Giảng viên</th>' : ''}
               <th class="num" style="width:110px;text-align:center">Số khối</th>
               <th class="num" style="width:110px;text-align:center">Tổng bài</th>
               <th style="width:145px;text-align:center">Quyền truy cập</th>
@@ -230,6 +245,7 @@ export async function mountCourses(ctx, opts = {}) {
               .map((c) => {
                 const meta = c.meta || {};
                 const theme = getTheme(meta.theme, meta.customColor);
+                const clsCount = Array.isArray(meta.classIds) ? meta.classIds.length : 0;
                 return `
               <tr>
                 <td>
@@ -237,30 +253,38 @@ export async function mountCourses(ctx, opts = {}) {
                     <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${theme.border};box-shadow:0 0 6px ${theme.border};flex-shrink:0" title="Tông màu: ${esc(theme.label)}"></span>
                     <div style="min-width:0">
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                        <button class="link-btn" data-edit="${esc(c.name)}" style="color:var(--fg);font-weight:700;font-size:14.5px;text-align:left;line-height:1.3">
-                          ${esc(c.name)}
-                        </button>
+                        ${
+                          readOnlyTeacherAudit
+                            ? `<span style="color:var(--fg);font-weight:700;font-size:14.5px;line-height:1.3">${esc(c.name)}</span>`
+                            : `<button class="link-btn" data-edit="${esc(c.name)}" style="color:var(--fg);font-weight:700;font-size:14.5px;text-align:left;line-height:1.3">${esc(c.name)}</button>`
+                        }
                         ${
                           meta.isTemplate
-                            ? `<span class="chip-sm" style="font-size:10.5px;padding:1px 6px;border-radius:var(--r-xs);background:#8b5cf618;color:#8b5cf6;border:1px solid #8b5cf633;font-weight:700">🌟 Mẫu Admin</span>`
+                            ? `<span class="vis-chip vis-chip--library">🌟 Mẫu Admin</span>`
+                            : ''
+                        }
+                        ${
+                          clsCount > 0
+                            ? `<span class="vis-chip vis-chip--unlisted">🏫 ${clsCount} lớp</span>`
                             : ''
                         }
                         ${
                           meta.badge
-                            ? `<span class="chip-sm" style="font-size:10.5px;padding:1px 6px;border-radius:var(--r-xs);background:var(--bg3);color:var(--accent-text);border:1px solid var(--line2)">${esc(meta.badge)}</span>`
+                            ? `<span class="vis-chip">${esc(meta.badge)}</span>`
                             : ''
                         }
                       </div>
                       ${
                         meta.dept
-                          ? `<div class="faint" style="font-size:12px;margin-top:2px;line-height:1.2" class="ellipsis">${esc(meta.dept)}</div>`
+                          ? `<div class="faint ellipsis" style="font-size:12px;margin-top:2px;line-height:1.2">${esc(meta.dept)}</div>`
                           : ''
                       }
                     </div>
                   </div>
                 </td>
+                ${readOnlyTeacherAudit ? `<td class="mono faint" style="font-size:12.5px">@${esc(c.ownerUsername || meta.ownerUsername || '—')}</td>` : ''}
                 <td style="text-align:center">
-                  <button type="button" class="chip-sm link-btn" data-view-sets="${esc(c.name)}" style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:var(--r-xs);background:var(--bg3);border:1px solid var(--line2);cursor:pointer;color:var(--fg)" title="Xem danh sách ${c.setCount} khối bài trực thuộc">
+                  <button type="button" class="vis-chip" data-view-sets="${esc(c.name)}" title="Xem danh sách ${c.setCount} khối bài trực thuộc">
                     <span>${c.setCount} khối</span>
                     <span style="font-size:10px;color:var(--fg3)">↗</span>
                   </button>
@@ -269,12 +293,10 @@ export async function mountCourses(ctx, opts = {}) {
                   <span class="num font-mono" style="font-weight:600;font-size:13px;color:var(--fg)">${c.problemCount} bài</span>
                 </td>
                 <td style="text-align:center">
-                  ${getVisPill(meta, c.name)}
+                  ${getVisPill(meta, c.name, readOnlyTeacherAudit)}
                 </td>
                 <td style="text-align:center">
-                  <span class="chip-sm mono" style="font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:var(--r-xs);background:var(--bg2);color:var(--fg2);border:1px solid var(--line2)">
-                    ${formatLang(meta)}
-                  </span>
+                  <span class="vis-chip mono">${formatLang(meta)}</span>
                 </td>
                 <td style="text-align:right;white-space:nowrap">
                   <div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap">
@@ -282,36 +304,40 @@ export async function mountCourses(ctx, opts = {}) {
                       <span>Xem</span>
                       <span style="font-size:10px">↗</span>
                     </a>
-                    <div class="row-menu" style="display:inline-block">
-                      <button class="dots-btn" data-menu aria-haspopup="menu" aria-label="Thao tác" style="width:30px;height:30px;border-radius:var(--r-sm);border:1px solid var(--line2);background:var(--bg2);color:var(--fg2);display:grid;place-items:center;font-size:16px;cursor:pointer">⋯</button>
-                      <div class="menu" role="menu" hidden style="min-width:220px;box-shadow:var(--shadow)">
-                        <button data-share="${esc(c.name)}">
-                          <span style="font-size:15px">🔗</span>
-                          <span>Phân quyền & Chia sẻ</span>
-                        </button>
-                        <button data-edit="${esc(c.name)}">
-                          <span style="font-size:15px">✏️</span>
-                          <span>Chỉnh sửa thông tin</span>
-                        </button>
-                        <button data-edit-branding="${esc(c.name)}">
-                          <span style="font-size:15px">🎨</span>
-                          <span>Tùy biến Thẻ & Banner</span>
-                        </button>
-                        <button data-view-sets="${esc(c.name)}">
-                          <span style="font-size:15px">📚</span>
-                          <span>Danh sách khối bài (${c.setCount})</span>
-                        </button>
-                        <button type="button" data-preview-course="${esc(c.name)}">
-                          <span style="font-size:15px">↗️</span>
-                          <span>Xem giao diện học viên</span>
-                        </button>
-                        <div style="height:1px;background:var(--line);margin:4px 0"></div>
-                        <button class="danger" data-del="${esc(c.name)}">
-                          <span style="font-size:15px">🗑️</span>
-                          <span>Xóa khóa học</span>
-                        </button>
-                      </div>
-                    </div>
+                    ${
+                      readOnlyTeacherAudit
+                        ? ''
+                        : `<div class="row-menu" style="display:inline-block">
+                            <button class="dots-btn" data-menu aria-haspopup="menu" aria-label="Thao tác" style="width:30px;height:30px;border-radius:var(--r-sm);border:1px solid var(--line2);background:var(--bg2);color:var(--fg2);display:grid;place-items:center;font-size:16px;cursor:pointer">⋯</button>
+                            <div class="menu" role="menu" hidden style="min-width:220px;box-shadow:var(--shadow)">
+                              <button data-share="${esc(c.name)}">
+                                <span style="font-size:15px">🔗</span>
+                                <span>Phân quyền & Chia sẻ</span>
+                              </button>
+                              <button data-edit="${esc(c.name)}">
+                                <span style="font-size:15px">✏️</span>
+                                <span>Chỉnh sửa thông tin</span>
+                              </button>
+                              <button data-edit-branding="${esc(c.name)}">
+                                <span style="font-size:15px">🎨</span>
+                                <span>Tùy biến Thẻ & Banner</span>
+                              </button>
+                              <button data-view-sets="${esc(c.name)}">
+                                <span style="font-size:15px">📚</span>
+                                <span>Danh sách khối bài (${c.setCount})</span>
+                              </button>
+                              <button type="button" data-preview-course="${esc(c.name)}">
+                                <span style="font-size:15px">↗️</span>
+                                <span>Xem giao diện học viên</span>
+                              </button>
+                              <div style="height:1px;background:var(--line);margin:4px 0"></div>
+                              <button class="danger" data-del="${esc(c.name)}">
+                                <span style="font-size:15px">🗑️</span>
+                                <span>Xóa khóa học</span>
+                              </button>
+                            </div>
+                          </div>`
+                    }
                   </div>
                 </td>
               </tr>`;
@@ -322,7 +348,7 @@ export async function mountCourses(ctx, opts = {}) {
         ${
           courses.length
             ? ''
-            : '<div class="empty">Chưa có khóa học nào. Bấm <b style="color:var(--fg)">+ Tạo khóa học mới</b> để tạo khóa học hoặc lộ trình học cho sinh viên.</div>'
+            : `<div class="empty">${readOnlyTeacherAudit ? 'Chưa có khóa học riêng nào do Giảng viên tạo.' : 'Chưa có khóa học nào. Bấm <b style="color:var(--fg)">+ Tạo khóa học mới</b> để tạo khóa học hoặc lộ trình học cho sinh viên.'}</div>`
         }
       </div>`;
   }
@@ -364,18 +390,21 @@ export async function mountCourses(ctx, opts = {}) {
       const name = t.closest('[data-view-sets]').dataset.viewSets;
       const c = courses.find((x) => x.name === name);
       if (c) {
+        const isReadOnly = mode === 'admin' && scope === 'teacher';
         openCourseSetsModal({
           course: c,
           allSets,
           setsHref: mode === 'teacher' ? '#/materials?tab=sets' : '#/sets',
-          onEditSets: (targetCourse) => {
-            openCourseEditor({
-              course: targetCourse,
-              allSets,
-              initialTab: 'sets',
-              onSaved: () => load(),
-            });
-          },
+          onEditSets: isReadOnly
+            ? null
+            : (targetCourse) => {
+                openCourseEditor({
+                  course: targetCourse,
+                  allSets,
+                  initialTab: 'sets',
+                  onSaved: () => load(),
+                });
+              },
         });
       }
       return;

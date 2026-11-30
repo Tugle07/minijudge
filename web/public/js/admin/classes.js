@@ -102,41 +102,41 @@ export function renderClassListViewHtml({
 
   if (mode === 'admin') {
     const cardsHtml = filtered.length
-      ? `<div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(340px, 1fr));gap:18px">
+      ? `<div class="class-grid">
           ${filtered
             .map((c) => {
               const pend = Number(c.pendingRequests ?? c.pending_count ?? 0);
               const stuck = Number(c.stuckCount || 0);
               const tName = c.teacherName || c.teacher_name || c.teacher_username || '—';
               return `
-            <div class="panel pad class-card" data-class-card="${c.id}" data-my-role="admin_readonly" style="gap:14px">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+            <div class="class-card" data-class-card="${c.id}" data-my-role="admin_readonly">
+              <div class="class-card-head">
                 <div style="flex:1;min-width:0">
-                  <span style="font-size:11.5px;font-weight:700;letter-spacing:0.04em;color:var(--accent-text);text-transform:uppercase;display:block;margin-bottom:3px" class="ellipsis">${esc(c.semester || 'Học kỳ')} · ${esc(c.subject || 'Lập trình')}</span>
-                  <h3 style="margin:0;font-size:17px;font-weight:700;color:var(--fg);line-height:1.35">${esc(c.name)}</h3>
+                  <span class="class-card-kicker ellipsis">${esc(c.semester || 'Học kỳ')} · ${esc(c.subject || 'Lập trình')}</span>
+                  <h3 class="class-card-title">${esc(c.name)}</h3>
                   <div class="faint" style="font-size:12.5px;margin-top:3px">Giảng viên: <b style="color:var(--fg2)">${esc(tName)}</b></div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0">
                   ${classRoleBadgeHtml('admin_readonly')}
-                  <span class="mono" style="padding:2px 8px;border-radius:var(--r-xs);background:var(--bg3);font-size:11.5px;font-weight:700;color:var(--fg2);border:1px solid var(--line2)">${esc(c.class_code)}</span>
+                  <span class="class-code-ticket">${esc(c.class_code)}</span>
                 </div>
               </div>
 
-              <div style="display:flex;align-items:center;gap:12px;font-size:13px;color:var(--fg2);flex-wrap:wrap">
+              <div class="class-card-stats">
                 <span>👥 <b>${c.student_count || 0}</b> sinh viên</span>
                 <span>📚 <b>${c.assignment_count || 0}</b> bài giao</span>
-                ${pend > 0 ? `<span class="pill class-stat-pill class-stat-pill--warn">⏳ ${pend} chờ duyệt</span>` : ''}
-                ${stuck > 0 ? `<span class="pill class-stat-pill class-stat-pill--danger">🆘 ${stuck} cần hỗ trợ</span>` : ''}
+                ${pend > 0 ? `<span class="class-stat-pill class-stat-pill--warn">⏳ ${pend} chờ duyệt</span>` : ''}
+                ${stuck > 0 ? `<span class="class-stat-pill class-stat-pill--danger">🆘 ${stuck} cần hỗ trợ</span>` : ''}
               </div>
 
-              <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
-                <a class="btn-dark" href="#/classes/${c.id}" data-admin-inspect-cta="${c.id}" style="width:100%;height:36px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:13.5px;font-weight:600">
+              <div style="margin-top:auto;padding-top:10px;border-top:1px dashed var(--line2);display:flex;flex-direction:column;gap:8px">
+                <a class="btn-dark" href="#/classes/${c.id}" data-admin-inspect-cta="${c.id}" style="width:100%">
                   👁 Xem giám sát (Chỉ đọc) →
                 </a>
                 <div style="display:flex;align-items:center;gap:6px">
-                  <a class="btn-line" href="#/classes/${c.id}?tab=grades" style="flex:1;height:32px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none">📊 Bảng điểm</a>
-                  <a class="btn-line" href="#/classes/${c.id}?tab=submissions" style="flex:1;height:32px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none">📝 Bài nộp</a>
-                  <a class="btn-line" href="/#/class/${c.id}" target="_blank" style="height:32px;padding:0 10px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none" title="Xem trang lớp sinh viên">🏫 ↗</a>
+                  <a class="btn-line" href="#/classes/${c.id}?tab=grades" style="flex:1;height:32px;font-size:12.5px">📊 Bảng điểm</a>
+                  <a class="btn-line" href="#/classes/${c.id}?tab=submissions" style="flex:1;height:32px;font-size:12.5px">📝 Bài nộp</a>
+                  <a class="btn-line" href="/#/class/${c.id}" target="_blank" style="height:32px;padding:0 10px;font-size:12.5px" title="Xem trang lớp sinh viên">🏫 ↗</a>
                 </div>
               </div>
             </div>`;
@@ -151,13 +151,14 @@ export function renderClassListViewHtml({
 
     return `
       <div style="display:flex;flex-direction:column;gap:18px">
-        <div class="notice" data-admin-readonly-banner style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-left:3px solid var(--accent)">
-          <div>
-            <b style="color:var(--fg)">👁 Giám sát lớp học (Chỉ đọc)</b>
-            <div style="font-size:13px;color:var(--fg2);margin-top:2px">Quản trị viên xem toàn bộ lớp học, thống kê, bài nộp và bảng điểm trên hệ thống. Khóa tài khoản hoặc đặt lại mật khẩu thực hiện tại mục <a href="#/users" style="color:var(--accent);font-weight:600">Người dùng &amp; Vai trò</a>.</div>
+        <section class="ws-hero ws-hero--admin" data-admin-readonly-banner>
+          <div class="ws-hero-main">
+            <span class="ws-hero-kicker">👁 Chế độ Giám sát Hệ thống · Bảo vệ riêng tư Giảng viên</span>
+            <h2 class="ws-hero-title">Giám sát lớp học (Chỉ đọc)</h2>
+            <p class="ws-hero-desc">Xem quy mô lớp, thống kê tiến độ và bảng điểm học phần mà không can thiệp nội bộ lớp hay tải hồ sơ code riêng tư. Đổi vai trò hoặc khóa tài khoản tại <a href="#/users" style="color:var(--accent-text);font-weight:700">Người dùng &amp; Vai trò</a>.</p>
           </div>
-          <span class="pill mono" style="padding:3px 9px;background:var(--bg3);border:1px solid var(--line2);font-size:12px">${filtered.length} / ${list.length} lớp</span>
-        </div>
+          <span class="vis-chip mono" style="font-size:12.5px;padding:5px 11px">${filtered.length} / ${list.length} lớp</span>
+        </section>
 
         <div class="filters">
           <select class="ctl" data-teacher-filter aria-label="Lọc theo giảng viên">
@@ -176,47 +177,47 @@ export function renderClassListViewHtml({
 
   if (mode === 'ta') {
     const cardsHtml = filtered.length
-      ? `<div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(340px, 1fr));gap:18px">
+      ? `<div class="class-grid">
           ${filtered
             .map((c) => {
               const pend = Number(c.pendingRequests ?? c.pending_count ?? 0);
               const stuck = Number(c.stuckCount || 0);
               const tName = c.teacherName || c.teacher_name || c.teacher_username || 'Giảng viên';
               return `
-            <div class="panel pad class-card" data-class-card="${c.id}" data-my-role="ta" style="gap:14px">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+            <div class="class-card" data-class-card="${c.id}" data-my-role="ta">
+              <div class="class-card-head">
                 <div style="flex:1;min-width:0">
-                  <span style="font-size:11.5px;font-weight:700;letter-spacing:0.04em;color:var(--ac);text-transform:uppercase;display:block;margin-bottom:3px" class="ellipsis">${esc(c.semester || 'Học kỳ')} · ${esc(c.subject || 'Lập trình')}</span>
-                  <h3 style="margin:0;font-size:17.5px;font-weight:700;color:var(--fg);line-height:1.35">${esc(c.name)}</h3>
+                  <span class="class-card-kicker ellipsis">${esc(c.semester || 'Học kỳ')} · ${esc(c.subject || 'Lập trình')}</span>
+                  <h3 class="class-card-title">${esc(c.name)}</h3>
                   <div class="faint" style="font-size:12.5px;margin-top:3px">Giảng viên phụ trách: <b style="color:var(--fg)">${esc(tName)}</b></div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0">
                   ${classRoleBadgeHtml('ta')}
-                  <span class="mono" style="padding:2px 8px;border-radius:var(--r-xs);background:var(--bg3);font-size:11.5px;font-weight:700;color:var(--fg2);border:1px solid var(--line2)">${esc(c.class_code)}</span>
+                  <span class="class-code-ticket">${esc(c.class_code)}</span>
                 </div>
               </div>
 
               <div style="display:flex;flex-wrap:wrap;gap:6px" aria-label="Quyền trợ giảng được cấp">
-                <span class="pill" style="padding:2px 8px;border-radius:var(--r-xs);background:color-mix(in oklch, var(--ac) 14%, transparent);color:var(--ac);font-size:11.5px;font-weight:600">✓ Duyệt SV</span>
-                <span class="pill" style="padding:2px 8px;border-radius:var(--r-xs);background:color-mix(in oklch, var(--ac) 14%, transparent);color:var(--ac);font-size:11.5px;font-weight:600">✓ Giao bài</span>
-                <span class="pill" style="padding:2px 8px;border-radius:var(--r-xs);background:var(--bg3);color:var(--fg3);font-size:11.5px;font-weight:600">👁 Bảng điểm: Ẩn</span>
+                <span class="vis-chip vis-chip--public">✓ Duyệt SV</span>
+                <span class="vis-chip vis-chip--public">✓ Giao bài</span>
+                <span class="vis-chip">👁 Bảng điểm: Ẩn</span>
               </div>
 
-              <div style="display:flex;align-items:center;gap:12px;font-size:13px;color:var(--fg2);flex-wrap:wrap">
+              <div class="class-card-stats">
                 <span>👥 <b>${c.student_count || 0}</b> sinh viên</span>
                 <span>📚 <b>${c.assignment_count || 0}</b> bài tập</span>
-                ${pend > 0 ? `<span class="pill class-stat-pill class-stat-pill--warn">🔔 ${pend} chờ duyệt</span>` : ''}
-                <span class="pill class-stat-pill ${stuck > 0 ? 'class-stat-pill--danger' : 'class-stat-pill--muted'}">🆘 ${stuck} cần hỗ trợ</span>
+                ${pend > 0 ? `<span class="class-stat-pill class-stat-pill--warn">🔔 ${pend} chờ duyệt</span>` : ''}
+                <span class="class-stat-pill ${stuck > 0 ? 'class-stat-pill--danger' : 'class-stat-pill--muted'}">🆘 ${stuck} cần hỗ trợ</span>
               </div>
 
-              <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
-                <a class="btn-dark" href="#/classes/${c.id}?tab=support" style="width:100%;height:38px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:13.5px;font-weight:600">
+              <div style="margin-top:auto;padding-top:10px;border-top:1px dashed var(--line2);display:flex;flex-direction:column;gap:8px">
+                <a class="btn-dark" href="#/classes/${c.id}?tab=support" style="width:100%;height:38px">
                   🆘 Mở Hàng đợi hỗ trợ (${stuck}) →
                 </a>
                 <div style="display:flex;align-items:center;gap:6px">
-                  <a class="btn-line" href="#/classes/${c.id}?tab=students" style="flex:1;height:32px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none">👥 Sinh viên${pend > 0 ? ` (${pend})` : ''}</a>
-                  <a class="btn-line" href="#/classes/${c.id}?tab=assignments" style="flex:1;height:32px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none">📚 Giao bài</a>
-                  <a class="btn-line" href="/#/class/${c.id}" target="_blank" style="height:32px;padding:0 10px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none" title="Xem giao diện lớp học">🏫 ↗</a>
+                  <a class="btn-line" href="#/classes/${c.id}?tab=students" style="flex:1;height:32px;font-size:12.5px">👥 Sinh viên${pend > 0 ? ` (${pend})` : ''}</a>
+                  <a class="btn-line" href="#/classes/${c.id}?tab=assignments" style="flex:1;height:32px;font-size:12.5px">📚 Giao bài</a>
+                  <a class="btn-line" href="/#/class/${c.id}" target="_blank" style="height:32px;padding:0 10px;font-size:12.5px" title="Xem giao diện lớp học">🏫 ↗</a>
                 </div>
               </div>
             </div>`;
@@ -231,13 +232,14 @@ export function renderClassListViewHtml({
 
     return `
       <div style="display:flex;flex-direction:column;gap:18px">
-        <div class="notice" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-left:3px solid var(--tle)">
-          <div>
-            <b style="color:var(--fg)">🤝 Không gian Trợ giảng (TA Helpdesk)</b>
-            <div style="font-size:13px;color:var(--fg2);margin-top:2px">Ưu tiên xử lý <b>Hàng đợi hỗ trợ</b> cho sinh viên nộp sai nhiều lần, duyệt sinh viên vào lớp và kiểm tra tiến độ bài tập tuần.</div>
+        <section class="ws-hero ws-hero--ta">
+          <div class="ws-hero-main">
+            <span class="ws-hero-kicker">🤝 Không gian Trợ giảng · Hỗ trợ kỹ thuật lớp học</span>
+            <h2 class="ws-hero-title">TA Helpdesk — Hỗ trợ code &amp; Duyệt sinh viên</h2>
+            <p class="ws-hero-desc">Ưu tiên kiểm tra <b>Hàng đợi hỗ trợ</b> cho sinh viên nộp sai liên tiếp ở bài luyện tập, duyệt yêu cầu vào lớp và giao bài tuần. Bảng điểm và đề thi được ẩn tự động.</p>
           </div>
-          <span class="pill mono" style="padding:3px 9px;background:var(--bg3);border:1px solid var(--line2);font-size:12px">${filtered.length} lớp phụ trách</span>
-        </div>
+          <span class="vis-chip mono" style="font-size:12.5px;padding:5px 11px">${filtered.length} lớp phụ trách</span>
+        </section>
         ${cardsHtml}
       </div>`;
   }
@@ -249,8 +251,8 @@ export function renderClassListViewHtml({
         <div style="display:flex;align-items:center;gap:14px">
           <span style="font-size:26px">🔗</span>
           <div>
-            <div style="font-weight:700;font-size:15px;color:var(--fg)">Kết nối Google Classroom</div>
-            <div class="faint" style="font-size:13px">Liên kết các lớp học để sinh viên làm bài xong hệ thống tự động đánh dấu <b>ĐÃ NỘP</b> và đẩy code minh chứng</div>
+            <div style="font-weight:800;font-size:15px;color:var(--fg)">Kết nối Google Classroom</div>
+            <div class="faint" style="font-size:13px">Đồng bộ danh sách sinh viên từ Classroom và tự động đánh dấu <b>ĐÃ NỘP</b> kèm code minh chứng khi sinh viên AC</div>
           </div>
         </div>
         <button class="btn-dark" data-connect-google type="button" style="font-size:13px;white-space:nowrap">
@@ -261,7 +263,7 @@ export function renderClassListViewHtml({
 
   const classCards = filtered.length
     ? `
-      <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(350px, 1fr));gap:20px">
+      <div class="class-grid">
         ${filtered
           .map((c) => {
             const myKind = c.myKind || c.my_role || 'owner';
@@ -271,52 +273,53 @@ export function renderClassListViewHtml({
             const stuck = Number(c.stuckCount || 0);
             const tName = c.teacherName || c.teacher_name || c.teacher_username || '';
             return `
-          <div class="panel pad class-card" data-class-card="${c.id}" data-my-role="${esc(myKind)}" style="gap:14px">
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+          <div class="class-card" data-class-card="${c.id}" data-my-role="${esc(myKind)}">
+            <div class="class-card-head">
               <div style="flex:1;min-width:0">
-                <span style="font-size:11.5px;font-weight:700;letter-spacing:0.04em;color:var(--ac);text-transform:uppercase;display:block;margin-bottom:4px" class="ellipsis">${esc(c.semester || 'Học kỳ')} · ${esc(c.subject || 'Lập trình')}</span>
-                <h3 style="margin:0;font-size:17.5px;font-weight:700;color:var(--fg);line-height:1.35;word-break:break-word">${esc(c.name)}</h3>
+                <span class="class-card-kicker ellipsis">${esc(c.semester || 'Học kỳ')} · ${esc(c.subject || 'Lập trình')}</span>
+                <h3 class="class-card-title">${esc(c.name)}</h3>
                 ${!isOwner && tName ? `<div class="faint" style="font-size:12px;margin-top:2px">GV chính: <b>${esc(tName)}</b></div>` : ''}
               </div>
               <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0">
                 ${classRoleBadgeHtml(myKind)}
-                <span class="mono" style="padding:3px 8px;border-radius:var(--r-xs);background:var(--bg3);font-size:12px;font-weight:700;color:var(--fg2);border:1px solid var(--line2)">${esc(c.class_code)}</span>
+                <span class="class-code-ticket">${esc(c.class_code)}</span>
               </div>
             </div>
 
-            <div style="display:flex;align-items:center;gap:12px;font-size:13px;color:var(--fg2);flex-wrap:wrap">
-              ${c.is_community ? '<span class="pill class-stat-pill class-stat-pill--info">🌐 Lớp Cộng Đồng</span>' : ''}
+            <div class="class-card-stats">
+              ${c.is_community ? '<span class="class-stat-pill class-stat-pill--info">🌐 Lớp Cộng Đồng</span>' : ''}
               <span>👥 <b>${c.student_count || 0}</b> sinh viên</span>
               <span>📚 <b>${c.assignment_count || 0}</b> bài tập</span>
-              ${pend > 0 ? `<a href="#/classes/${c.id}?tab=students" class="pill class-stat-pill class-stat-pill--warn">🔔 ${pend} chờ duyệt</a>` : ''}
-              ${stuck > 0 ? `<a href="#/classes/${c.id}?tab=support" class="pill class-stat-pill class-stat-pill--danger">🆘 ${stuck} cần hỗ trợ</a>` : ''}
-              ${c.google_course_id ? '<span style="color:var(--ac);font-weight:600;font-size:12px" title="Đã liên kết Google Classroom">🔗 Classroom</span>' : ''}
+              ${pend > 0 ? `<a href="#/classes/${c.id}?tab=students" class="class-stat-pill class-stat-pill--warn">🔔 ${pend} chờ duyệt</a>` : ''}
+              ${stuck > 0 ? `<a href="#/classes/${c.id}?tab=support" class="class-stat-pill class-stat-pill--danger">🆘 ${stuck} cần hỗ trợ</a>` : ''}
+              ${c.google_course_id ? '<span style="color:var(--ac);font-weight:700;font-size:12px" title="Đã liên kết Google Classroom">🔗 Classroom</span>' : ''}
             </div>
 
-            <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px dashed var(--line)">
-              <a class="btn-line" href="#/classes/${c.id}?tab=students" style="flex:1;height:32px;padding:0 10px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:4px;text-decoration:none">👥 Sinh viên</a>
-              <a class="btn-line" href="#/classes/${c.id}?tab=assignments" style="flex:1;height:32px;padding:0 10px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:4px;text-decoration:none">📋 Giao bài</a>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              <a class="btn-line" href="#/classes/${c.id}?tab=students" style="flex:1;height:32px;padding:0 8px;font-size:12px">👥 Sinh viên</a>
+              <a class="btn-line" href="#/classes/${c.id}?tab=assignments" style="flex:1;height:32px;padding:0 8px;font-size:12px">📋 Giao bài</a>
               ${
                 isOwnerOrCo
-                  ? `<a class="btn-line" href="#/classes/${c.id}?tab=grades" style="flex:1;height:32px;padding:0 10px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:4px;text-decoration:none">📊 Bảng điểm</a>`
-                  : `<a class="btn-line" href="#/classes/${c.id}?tab=support" style="flex:1;height:32px;padding:0 10px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:4px;text-decoration:none">🆘 Hỗ trợ (${stuck})</a>`
+                  ? `<a class="btn-line" href="#/classes/${c.id}?tab=contests" style="flex:1;height:32px;padding:0 8px;font-size:12px">🏆 Kỳ thi</a>
+                     <a class="btn-line" href="#/classes/${c.id}?tab=grades" style="flex:1;height:32px;padding:0 8px;font-size:12px">📊 Điểm</a>`
+                  : `<a class="btn-line" href="#/classes/${c.id}?tab=support" style="flex:1;height:32px;padding:0 8px;font-size:12px">🆘 Hỗ trợ (${stuck})</a>`
               }
             </div>
 
-            <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
+            <div style="margin-top:auto;padding-top:10px;border-top:1px dashed var(--line2);display:flex;flex-direction:column;gap:8px">
               ${
                 pend > 0
-                  ? `<a class="btn-primary" href="#/classes/${c.id}?tab=students" style="background:var(--tle);color:var(--on-accent);text-align:center;text-decoration:none;font-size:13px;font-weight:700;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:6px">
+                  ? `<a class="btn-primary" href="#/classes/${c.id}?tab=students" style="background:var(--tle);color:var(--on-accent);text-align:center;text-decoration:none;font-size:13px;font-weight:700;height:36px">
                       🔔 Duyệt ${pend} sinh viên vào lớp →
                     </a>`
                   : ''
               }
-              <a class="btn-primary" href="#/classes/${c.id}${myKind === 'ta' ? '?tab=support' : ''}" style="width:100%;height:38px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:13.5px;font-weight:600">
+              <a class="btn-primary" href="#/classes/${c.id}${myKind === 'ta' ? '?tab=support' : ''}" style="width:100%;height:38px;text-decoration:none;font-size:13.5px;font-weight:700">
                 ${myKind === 'ta' ? 'Vào trợ giảng lớp →' : 'Vào quản lý lớp →'}
               </a>
               <div style="display:flex;align-items:center;gap:8px">
                 <a class="btn-ghost" href="/#/class/${c.id}" target="_blank" title="Vào lớp học sinh viên" style="flex:1;height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:600;text-decoration:none">
-                  🏫 Vào lớp
+                  🏫 Giao diện SV ↗
                 </a>
                 ${
                   isOwnerOrCo
@@ -338,8 +341,8 @@ export function renderClassListViewHtml({
     : `
       <div class="panel pad" style="padding:40px;text-align:center;align-items:center;gap:14px">
         <span style="font-size:48px">🏫</span>
-        <div style="font-weight:700;font-size:17px">Chưa có lớp học nào</div>
-        <div class="faint" style="font-size:14px;max-width:460px">Tạo lớp học đầu tiên của bạn để nhập danh sách sinh viên, giao bài tập tự luyện và liên kết với Google Classroom.</div>
+        <div style="font-weight:800;font-size:17.5px">Chưa có lớp học nào</div>
+        <div class="faint" style="font-size:14px;max-width:460px">Tạo lớp học đầu tiên của bạn để nhập danh sách sinh viên, giao khóa bài tập tự luyện, tổ chức kỳ thi và liên kết Google Classroom.</div>
         <button class="btn-primary" type="button" data-new-class style="margin-top:8px">Tạo Lớp Học Ngay</button>
       </div>`;
 
@@ -348,18 +351,23 @@ export function renderClassListViewHtml({
       ${(Array.isArray(invites) ? invites : [])
         .map(
           (v) => `
-        <div class="panel pad" style="background:color-mix(in oklch, var(--ac) 8%, var(--bg2));border-color:color-mix(in oklch, var(--ac) 35%, transparent);flex-direction:row;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+        <div class="class-invite-banner">
           <div style="font-size:14px">📨 <b>${esc(v.owner_name || v.owner_username)}</b> mời bạn làm <b>đồng quản lý</b> lớp <b>${esc(v.name)}</b> <span class="mono faint">(${esc(v.class_code)})</span></div>
           <div style="display:flex;gap:8px">
-            <button class="btn-ghost" type="button" data-invite-decline="${v.id}" style="height:34px;padding:0 14px">Từ chối</button>
-            <button class="btn-primary" type="button" data-invite-accept="${v.id}" style="height:34px;padding:0 16px">Đồng ý</button>
+            <button class="btn-line" type="button" data-invite-decline="${v.id}" style="height:34px;padding:0 14px">Từ chối</button>
+            <button class="btn-dark" type="button" data-invite-accept="${v.id}" style="height:34px;padding:0 16px">Chấp nhận đồng dạy</button>
           </div>
         </div>`,
         )
         .join('')}
       ${googleCard}
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
-        <h2 style="margin:0;font-size:19px;font-weight:700">Danh sách Lớp học (${filtered.length})</h2>
+      <div class="filters">
+        <h2 style="margin:0;font-family:var(--font-display,var(--font-ui));font-size:19px;font-weight:800">Danh sách Lớp học (${filtered.length})</h2>
+        ${
+          list.length > 2
+            ? `<input class="ctl" data-class-search value="${esc(searchQuery)}" placeholder="Tìm lớp, mã lớp, học kỳ…" aria-label="Tìm kiếm lớp của tôi" style="margin-left:auto;max-width:280px" />`
+            : ''
+        }
       </div>
       ${classCards}
     </div>`;
@@ -468,12 +476,12 @@ export function renderClassDetailViewHtml({
 
   const leftRailHtml = `
     <aside class="class-2col-rail" aria-label="Điều hướng lớp học">
-      <div class="panel pad" style="gap:10px;padding:14px">
+      <div class="class-rail-card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
-          <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--ac)">${esc(c.semester || 'Học kỳ')} · ${esc(c.subject || 'Lập trình')}</span>
+          <span class="class-card-kicker" style="margin:0">${esc(c.semester || 'Học kỳ')} · ${esc(c.subject || 'Lập trình')}</span>
           ${classRoleBadgeHtml(myKind)}
         </div>
-        <div style="font-weight:700;font-size:15px;color:var(--fg);line-height:1.35;word-break:break-word">${esc(c.name || '')}</div>
+        <div style="font-family:var(--font-display,var(--font-ui));font-weight:800;font-size:16.5px;color:var(--fg);line-height:1.3;word-break:break-word">${esc(c.name || '')}</div>
         ${teacherDisplay ? `<div class="faint" style="font-size:12px">GV chính: <b style="color:var(--fg2)">${esc(teacherDisplay)}</b></div>` : ''}
 
         ${
@@ -487,27 +495,27 @@ export function renderClassDetailViewHtml({
             : ''
         }
 
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:var(--r-sm);background:var(--bg3);border:1px solid var(--line)">
+        <div class="class-rail-codebox">
           <div style="min-width:0">
-            <div class="faint" style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em">Mã mời vào lớp</div>
-            <code class="mono" style="font-weight:700;font-size:13px;color:var(--ac)">${esc(c.class_code || '—')}</code>
+            <div class="faint" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em">Mã mời vào lớp</div>
+            <code class="mono" style="font-weight:800;font-size:13.5px;color:var(--ac)">${esc(c.class_code || '—')}</code>
           </div>
           <button type="button" class="btn-line" data-copy-class-code="${esc(c.class_code || '')}" style="height:28px;padding:0 8px;font-size:11.5px;white-space:nowrap" title="Sao chép mã lớp">
             📋 Sao chép
           </button>
         </div>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--fg2);padding-top:4px;border-top:1px dashed var(--line)">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--fg2);padding-top:4px;border-top:1px dashed var(--line2)">
           <span>Google Sync</span>
-          <span style="font-weight:600;color:${c.google_course_id ? 'var(--ac)' : 'var(--fg3)'}">${c.google_course_id ? '🟢 Đã liên kết' : '⚪ Chưa liên kết'}</span>
+          <span style="font-weight:700;color:${c.google_course_id ? 'var(--ac)' : 'var(--fg3)'}">${c.google_course_id ? '🟢 Đã liên kết' : '⚪ Chưa liên kết'}</span>
         </div>
 
         ${
           isTa
-            ? `<div style="display:flex;flex-wrap:wrap;gap:4px;padding-top:4px;border-top:1px dashed var(--line)">
-                <span class="pill" style="font-size:10.5px;padding:1px 6px;background:color-mix(in oklch, var(--ac) 14%, transparent);color:var(--ac)">✓ Duyệt SV</span>
-                <span class="pill" style="font-size:10.5px;padding:1px 6px;background:color-mix(in oklch, var(--ac) 14%, transparent);color:var(--ac)">✓ Giao bài</span>
-                <span class="pill" style="font-size:10.5px;padding:1px 6px;background:var(--bg3);color:var(--fg3)">👁 Bảng điểm: Ẩn</span>
+            ? `<div style="display:flex;flex-wrap:wrap;gap:4px;padding-top:4px;border-top:1px dashed var(--line2)">
+                <span class="vis-chip vis-chip--public">✓ Duyệt SV</span>
+                <span class="vis-chip vis-chip--public">✓ Giao bài</span>
+                <span class="vis-chip">👁 Bảng điểm: Ẩn</span>
               </div>`
             : ''
         }
@@ -1034,8 +1042,8 @@ export function renderClassDetailViewHtml({
       <div style="display:flex;flex-direction:column;gap:16px">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
           <div>
-            <h3 style="margin:0;font-size:16.5px;font-weight:700">Kỳ thi &amp; Kiểm tra gắn với lớp (${contestList ? contestList.length : '…'})</h3>
-            <div class="faint" style="font-size:13px">Sinh viên đã duyệt trong lớp tự động có quyền thi; mọi lần nộp code và điểm subtask được lưu tự động.</div>
+            <h3 style="margin:0;font-family:var(--font-display,var(--font-ui));font-size:17.5px;font-weight:800">🏆 Kỳ thi &amp; Kiểm tra gắn với lớp (${contestList ? contestList.length : '…'})</h3>
+            <div class="faint" style="font-size:13px">Sinh viên đã duyệt trong lớp tự động được vào thi; toàn bộ code nộp và điểm subtask được lưu vĩnh viễn.</div>
           </div>
           ${
             perms.manage
@@ -1049,28 +1057,28 @@ export function renderClassDetailViewHtml({
           contestList === null
             ? '<div class="panel pad"><div class="faint" style="text-align:center;padding:24px">Đang tải danh sách kỳ thi của lớp…</div></div>'
             : contestList.length
-              ? `<div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(310px, 1fr));gap:16px">
+              ? `<div class="class-grid">
                   ${contestList
                     .map(
                       (ct) => `
-                    <div class="panel pad" style="gap:12px">
-                      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
-                        <div style="font-weight:700;font-size:15.5px;color:var(--fg)">${esc(ct.title)}</div>
-                        <span class="pill" style="padding:2px 8px;border-radius:var(--r-xs);background:${ct.phase === 'running' ? 'color-mix(in oklch, var(--ac) 15%, transparent)' : 'var(--bg3)'};color:${ct.phase === 'running' ? 'var(--ac)' : 'var(--fg2)'};font-size:12px;font-weight:700">${esc(phaseText[ct.phase] || ct.phase)}</span>
+                    <div class="class-card">
+                      <div class="class-card-head">
+                        <div class="class-card-title" style="font-size:16.5px">${esc(ct.title)}</div>
+                        <span class="vis-chip ${ct.phase === 'running' ? 'vis-chip--public' : ct.phase === 'upcoming' ? 'vis-chip--unlisted' : ''}">${esc(phaseText[ct.phase] || ct.phase)}</span>
                       </div>
                       <div class="faint mono" style="font-size:12.5px">
                         <div>Bắt đầu: ${fmtDateTime(ct.startAt)}</div>
                         <div>Kết thúc: ${fmtDateTime(ct.endAt)}</div>
                       </div>
-                      <div style="display:flex;align-items:center;gap:12px;font-size:13px;color:var(--fg2)">
+                      <div class="class-card-stats">
                         <span>📝 <b>${ct.problemCount}</b> bài</span>
                         <span>👥 <b>${ct.participants}</b> thí sinh</span>
-                        <span>📥 <b>${ct.submissions}</b> bài nộp</span>
+                        <span>📥 <b>${ct.submissions}</b> bài nộp lưu trữ</span>
                       </div>
-                      <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px">
-                        <a class="btn-dark" href="#/contests/${ct.id}/monitor" style="flex:1;height:32px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Giám sát</a>
-                        <a class="btn-line" href="#/contests/${ct.id}/board" style="flex:1;height:32px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Bảng điểm</a>
-                        <a class="btn-line" href="/api/admin/contests/${ct.id}/export.csv" target="_blank" style="height:32px;padding:0 10px;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none">CSV</a>
+                      <div style="margin-top:auto;padding-top:10px;border-top:1px dashed var(--line2);display:flex;flex-wrap:wrap;gap:6px">
+                        <a class="btn-dark" href="#/contests/${ct.id}/monitor" style="flex:1;height:32px;font-size:12.5px">Giám sát</a>
+                        <a class="btn-line" href="#/contests/${ct.id}/board" style="flex:1;height:32px;font-size:12.5px">Bảng điểm</a>
+                        <a class="btn-line" href="/api/admin/contests/${ct.id}/export.csv" target="_blank" style="height:32px;padding:0 10px;font-size:12.5px">CSV</a>
                       </div>
                     </div>`,
                     )

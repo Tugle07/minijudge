@@ -131,15 +131,20 @@ async function list(ctx) {
   }
   function draw() {
     const readOnlyAudit = isAdmin && scope === 'teacher';
+    ctx.setHead({
+      crumb: isAdmin ? 'Học liệu chuẩn › Kỳ thi trường' : 'Kiểm tra & Contest',
+      title: isAdmin ? 'Kỳ thi & Cuộc thi' : 'Kiểm tra & Contest của lớp',
+      actions: readOnlyAudit ? '' : '<button class="btn-dark" data-new>+ Tạo cuộc thi</button>',
+    });
     ctx.page.innerHTML = `
       ${
         isAdmin
-          ? `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+          ? `<div class="ws-scope-bar ${readOnlyAudit ? 'is-audit' : ''}">
               <div class="seg" role="tablist" aria-label="Phạm vi kỳ thi" data-contest-subtabs>
                 <button type="button" role="tab" class="${scope === 'system' ? 'on' : ''}" data-contest-scope="system">🏛️ Kỳ thi cấp trường (Hệ thống)</button>
                 <button type="button" role="tab" class="${scope === 'teacher' ? 'on' : ''}" data-contest-scope="teacher">👁 Giám sát Contest của Giảng viên (Chỉ đọc)</button>
               </div>
-              <span class="faint" style="font-size:13px">${readOnlyAudit ? 'Chỉ hiển thị metadata kỳ thi nội bộ do Giảng viên tạo để giám sát tải.' : 'Các kỳ thi công khai cấp trường do Admin tổ chức.'}</span>
+              <span class="ws-scope-note">${readOnlyAudit ? '🔒 Chỉ hiển thị metadata kỳ thi nội bộ do Giảng viên tạo để giám sát tải.' : '🏛️ Các kỳ thi công khai cấp trường do Admin tổ chức.'}</span>
             </div>`
           : ''
       }

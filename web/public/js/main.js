@@ -12,7 +12,7 @@ import * as courseView from './views/course.js?v=aaa64134';
 import * as setView from './views/set.js?v=214649b7';
 import * as classView from './views/class.js?v=74c6f719';
 import * as playgroundView from './views/playground.js?v=885b6b0b';
-import { mountNotificationBell } from './notifications.js?v=2c9fc5c0';
+import { mountNotificationBell } from './notifications.js?v=21f9e40c';
 
 try { sessionStorage.removeItem('mj_dismiss_gclass_prompt'); } catch {}
 
@@ -216,7 +216,9 @@ document.addEventListener('click', async (e) => {
     menu.hidden = !menu.hidden;
     target.setAttribute('aria-expanded', String(!menu.hidden));
   }
-  if (act === 'admin') location.href = app.user?.role === 'admin' ? '/admin.html' : '/admin.html#/classes';
+  if (act === 'admin') {
+    location.href = app.user?.role === 'admin' || app.user?.role === 'teacher' ? '/admin.html#/dash' : '/admin.html#/classes';
+  }
   if (act === 'classes') {
     closeMenu();
     go('#/classes');

@@ -54,7 +54,7 @@ export async function render(ctx) {
   let sortDir = 'asc';
 
   ctx.page.innerHTML = `
-    <div data-role-tabs-wrap style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <div class="ws-scope-bar" data-role-tabs-wrap>
       ${userRoleTabsMarkup(users, roleFilter)}
     </div>
     <div class="filters" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -156,17 +156,17 @@ export async function render(ctx) {
             <a href="/#/profile/${encodeURIComponent(u.username)}" target="_blank" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit" title="Xem hồ sơ ${esc(u.fullName || u.username)}">
               ${renderAvatar(u.username, u.avatar, 30, u.fullName)}
               <span style="display:flex;flex-direction:column">
-                <span style="font-weight:600;font-size:13.5px;color:var(--accent,#2563eb)">${esc(u.fullName || u.username)}</span>
+                <span style="font-weight:700;font-size:13.5px;color:var(--accent-text)">${esc(u.fullName || u.username)}</span>
                 <span class="mono faint" style="font-size:11.5px">MSSV: ${esc(u.username)}</span>
               </span>
               ${me ? '<span class="me-tag">Bạn</span>' : ''}
             </a>
           </td>
           <td style="text-align:center">
-            <div style="display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px">
-              <span style="display:inline-block;padding:2px 9px;border-radius:6px;border:1px solid ${admin ? 'color-mix(in oklch, var(--re) 45%, transparent)' : u.role === 'teacher' ? 'color-mix(in oklch, var(--wa) 50%, transparent)' : 'var(--line2)'};color:${admin ? 'var(--re)' : u.role === 'teacher' ? 'var(--wa)' : 'var(--fg2)'};font-size:12.5px;font-weight:600">${admin ? 'Quản trị' : u.role === 'teacher' ? 'Giảng viên' : 'Sinh viên'}</span>
-              ${u.role === 'teacher' ? `<span style="display:inline-block;padding:2px 8px;border-radius:6px;border:1px solid var(--line2);background:var(--bg3);color:var(--fg2);font-size:11.5px;font-weight:600" title="Số lớp và khóa học giảng viên đang quản lý">🏫 ${Number(u.classCount || 0)} lớp · 📚 ${Number(u.courseCount || 0)} khóa</span>` : ''}
-              ${taCount > 0 ? `<span style="display:inline-block;padding:2px 8px;border-radius:6px;border:1px solid color-mix(in oklch, var(--tle) 45%, transparent);background:color-mix(in oklch, var(--tle) 12%, transparent);color:var(--tle);font-size:11.5px;font-weight:600" title="Đang được gán trợ giảng ${taCount} lớp">🤝 TA (${taCount})</span>` : ''}
+            <div style="display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px">
+              <span class="vis-chip ${admin ? 'vis-chip--library' : u.role === 'teacher' ? 'vis-chip--public' : ''}">${admin ? '⚙ Quản trị' : u.role === 'teacher' ? '🎓 Giảng viên' : 'Sinh viên'}</span>
+              ${u.role === 'teacher' ? `<span class="vis-chip" title="Số lớp và khóa học giảng viên đang quản lý">🏫 ${Number(u.classCount || 0)} lớp · 📚 ${Number(u.courseCount || 0)} khóa</span>` : ''}
+              ${taCount > 0 ? `<span class="vis-chip vis-chip--restricted" title="Đang được gán trợ giảng ${taCount} lớp">🤝 TA (${taCount})</span>` : ''}
             </div>
           </td>
           <td style="text-align:center">

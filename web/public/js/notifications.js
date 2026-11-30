@@ -63,6 +63,7 @@ export function mountNotificationBell(hostEl, options = {}) {
   function renderItem(item) {
     const isUnread = !item.readAt;
     const showFriendActions = item.type === 'friend_request' && item.refId && !item.readAt && !item._resolved;
+    const showCoInviteActions = item.type === 'class_co_invite' && item.refId && !item.readAt && !item._resolved;
     const busy = pendingActions.has(item.id);
     const actorDisplay = item.actorName || item.actorUsername;
     const avatarHtml = actorDisplay
@@ -71,9 +72,9 @@ export function mountNotificationBell(hostEl, options = {}) {
 
     const resolvedHtml =
       item._resolved === 'accepted'
-        ? '<div class="notif-resolved">✓ Đã đồng ý kết bạn</div>'
+        ? `<div class="notif-resolved">✓ ${item.type === 'class_co_invite' ? 'Đã nhận lời đồng quản lý lớp' : 'Đã đồng ý kết bạn'}</div>`
         : item._resolved === 'rejected'
-          ? '<div class="notif-resolved rejected">✕ Đã từ chối lời mời</div>'
+          ? `<div class="notif-resolved rejected">✕ ${item.type === 'class_co_invite' ? 'Đã từ chối lời mời lớp' : 'Đã từ chối lời mời'}</div>`
           : '';
 
     const actionsHtml = showFriendActions
@@ -81,7 +82,12 @@ export function mountNotificationBell(hostEl, options = {}) {
           <button type="button" class="notif-act-btn accept" data-notif-action="accept" data-notif-id="${esc(item.id)}" data-ref-id="${esc(item.refId)}"${busy ? ' disabled' : ''}>Đồng ý</button>
           <button type="button" class="notif-act-btn reject" data-notif-action="reject" data-notif-id="${esc(item.id)}" data-ref-id="${esc(item.refId)}"${busy ? ' disabled' : ''}>Từ chối</button>
         </div>`
-      : resolvedHtml;
+      : showCoInviteActions
+        ? `<div class="notif-actions">
+            <button type="button" class="notif-act-btn accept" data-notif-class-invite="accept" data-notif-id="${esc(item.id)}" data-ref-id="${esc(item.refId)}"${busy ? ' disabled' : ''}>Chấp nhận</button>
+            <button type="button" class="notif-act-btn reject" data-notif-class-invite="decline" data-notif-id="${esc(item.id)}" data-ref-id="${esc(item.refId)}"${busy ? ' disabled' : ''}>Từ chối</button>
+          </div>`
+        : resolvedHtml;
 
     return `
       <div class="notif-item${isUnread ? ' unread' : ''}" data-notif-id="${esc(item.id)}" tabindex="0">
@@ -255,6 +261,43 @@ export function mountNotificationBell(hostEl, options = {}) {
     }
   }
 
+  async function handleClassInviteAction(item, answer) {
+    if (destroyed || !item?.refId || pendingActions.has(item.id)) return;
+    if (answer !== 'accept' && answer !== 'decline') return;
+    pendingActions.add(item.id);
+    if (isOpen) renderBody();
+
+    try {
+      await api(`/api/classes/${encodeURIComponent(item.refId)}/invite/${answer}`, { method: 'POST' });
+      if (destroyed) return;
+      const wasUnread = !item.readAt;
+      item.readAt = item.readAt || Date.now();
+      item._resolved = answer === 'accept' ? 'accepted' : 'rejected';
+      api(`/api/notifications/${encodeURIComponent(item.id)}/read`, { method: 'POST' }).catch(() => {});
+      syncBadge(wasUnread ? Math.max(0, unreadCount - 1) : unreadCount);
+      toast(answer === 'accept' ? 'Đã chấp nhận đồng quản lý lớp học' : 'Đã từ chối lời mời đồng quản lý');
+      if (isOpen) renderBody();
+      onChanged?.();
+    } catch (err) {
+      if (destroyed) return;
+      if (err?.status === 404 || err?.status === 409) {
+        if (!item.readAt) {
+          item.readAt = Date.now();
+          syncBadge(Math.max(0, unreadCount - 1));
+          api(`/api/notifications/${encodeURIComponent(item.id)}/read`, { method: 'POST' }).catch(() => {});
+        }
+        toast(err.message || 'Lời mời lớp học đã được xử lý');
+        if (isOpen) renderBody();
+        onChanged?.();
+      } else {
+        toast(err?.message || 'Không thể xử lý lời mời lớp học');
+      }
+    } finally {
+      pendingActions.delete(item.id);
+      if (!destroyed && isOpen) renderBody();
+    }
+  }
+
   function handleItemActivate(item) {
     if (!item || destroyed) return;
     if (!item.readAt) {
@@ -267,9 +310,25 @@ export function mountNotificationBell(hostEl, options = {}) {
         })
         .catch(() => {});
     }
+    const isAdminNotif = item.type === 'class_co_invite' || item.type === 'class_ta_assign';
+    const onAdminPortal = typeof location !== 'undefined' && String(location?.pathname || '').endsWith('/admin.html');
+    if (isAdminNotif) {
+      setOpen(false);
+      const targetHash = typeof item.linkHash === 'string' && item.linkHash.startsWith('#/') ? item.linkHash : '#/classes';
+      if (onAdminPortal) {
+        go(targetHash);
+      } else {
+        location.href = `/admin.html${targetHash}`;
+      }
+      return;
+    }
     if (typeof item.linkHash === 'string' && item.linkHash.startsWith('#/')) {
       setOpen(false);
-      go(item.linkHash);
+      if (onAdminPortal) {
+        location.href = `/${item.linkHash}`;
+      } else {
+        go(item.linkHash);
+      }
     }
   }
 
@@ -293,6 +352,12 @@ export function mountNotificationBell(hostEl, options = {}) {
     if (actBtn) {
       const item = items.find((x) => String(x.id) === String(actBtn.dataset.notifId));
       if (item) handleFriendAction(item, actBtn.dataset.notifAction);
+      return;
+    }
+    const clsBtn = e.target.closest('[data-notif-class-invite]');
+    if (clsBtn) {
+      const item = items.find((x) => String(x.id) === String(clsBtn.dataset.notifId));
+      if (item) handleClassInviteAction(item, clsBtn.dataset.notifClassInvite);
       return;
     }
     const rowEl = e.target.closest('[data-notif-id]');

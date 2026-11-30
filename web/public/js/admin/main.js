@@ -1,20 +1,21 @@
 import { api } from '../api.js?v=548eb69b';
+import { mountNotificationBell } from '../notifications.js?v=21f9e40c';
 import { currentTheme, esc, renderAvatar } from '../ui.js?v=2934f81a';
 import { SKELETON } from './kit.js?v=dafb460a';
 import { mobileNavMarkupForWorkspace, navMarkupForWorkspace, resolveWorkspace } from './workspaces.js?v=f1afb40c';
-import * as classesPage from './classes.js?v=500e21cf';
-import * as contestsPage from './contests.js?v=f84ccd33';
-import * as coursesPage from './courses.js?v=3fb83a65';
-import * as dashPage from './dash.js?v=597a2217';
-import * as materialsPage from './materials.js?v=67b34860';
-import * as probsPage from './probs.js?v=e702f742';
-import * as setsPage from './sets.js?v=79a59695';
-import * as settingsPage from './settings.js?v=c275a4b9';
+import * as classesPage from './classes.js?v=acde3f96';
+import * as contestsPage from './contests.js?v=a4560f85';
+import * as coursesPage from './courses.js?v=3694d60d';
+import * as dashPage from './dash.js?v=22463ac1';
+import * as materialsPage from './materials.js?v=a128832d';
+import * as probsPage from './probs.js?v=b3f8ca1e';
+import * as setsPage from './sets.js?v=520c362c';
+import * as settingsPage from './settings.js?v=5281e386';
 import * as subsPage from './subs.js?v=b1a09721';
-import * as usersPage from './users.js?v=cb5116ef';
+import * as usersPage from './users.js?v=19102fbd';
 
 const root = document.getElementById('admin');
-const state = { me: null, cleanup: null, judgeDown: false };
+const state = { me: null, cleanup: null, judgeDown: false, notifCtl: null };
 const isWide = () => window.matchMedia('(min-width: 900px)').matches;
 
 function themeBtnContent() {
@@ -37,13 +38,33 @@ const PAGE_HANDLERS = {
   settings: settingsPage,
 };
 
+function workspaceSubtitle(mode) {
+  if (mode === 'admin') return 'Vận hành Server, Học liệu chuẩn & Giám sát chỉ đọc';
+  if (mode === 'teacher') return 'Quản lý lớp, khóa bài tập & kỳ thi độc lập';
+  return 'Hàng đợi hỗ trợ code & duyệt sinh viên';
+}
+
+function mountShellNotifBell() {
+  state.notifCtl?.destroy();
+  state.notifCtl = null;
+  const host = root.querySelector('[data-admin-notif-host]');
+  if (!host) return;
+  state.notifCtl = mountNotificationBell(host, {
+    initialUnread: Number(state.me?.unreadNotifications || 0),
+    onChanged: () => route(),
+    onUnreadChange: (count) => {
+      if (state.me) state.me.unreadNotifications = count;
+    },
+  });
+}
+
 function shell(ws) {
   const me = state.me.username;
   const rawFullName = state.me?.fullName || '';
   const displayName = rawFullName
     ? rawFullName.replace(new RegExp(`\\s*\\(${me}\\)$`, 'i'), '').trim() || rawFullName
     : me;
-  const handle = state.me?.email || `${me.toLowerCase()}@tuxstudy.site`;
+  const handle = state.me?.email || `@${me}`;
 
   root.classList.toggle('ta-shell', ws.mode === 'ta');
   root.dataset.workspace = ws.mode;
@@ -54,16 +75,19 @@ function shell(ws) {
       <div class="admin-body">
         <header class="ta-topbar">
           <div class="ta-topbar-left">
-            <span class="logo-mark" aria-hidden="true"></span>
-            <b class="ta-brand-title">MiniJudge</b>
+            <a href="/#/home" class="side-brand" style="padding:0" title="Về trang chủ MiniJudge">
+              <span class="logo-mark" aria-hidden="true"></span>
+              <span class="ta-brand-title">MiniJudge</span>
+            </a>
             <span class="ws-badge ws-badge--ta" data-ws-badge>${esc(ws.roleLabel)}</span>
             <a class="ta-nav-pill ${ws.routeKey === 'classes' ? 'on' : ''}" href="#/classes">🏫 Lớp trợ giảng (${taCount})</a>
           </div>
           <div class="ta-topbar-right">
-            <a class="btn-line ta-back-btn" href="/#/home" title="Quay về trang học tập">← Về trang học tập</a>
+            <a class="btn-line ta-back-btn" href="/#/home" title="Quay về trang học tập">← Trang học tập</a>
+            <div class="notif-host" data-admin-notif-host></div>
             <button class="btn-line ta-theme-btn" data-theme-toggle title="Đổi giao diện">${themeBtnContent()}</button>
             <div class="ta-user-chip" title="${esc(displayName)} (${esc(handle)})">
-              ${renderAvatar(me, state.me?.avatar, 28, displayName)}
+              ${renderAvatar(me, state.me?.avatar, 26, displayName)}
               <span class="ta-user-name">${esc(displayName)}</span>
             </div>
             <button class="btn-ghost ta-logout-btn" data-act="logout" title="Đăng xuất">Đăng xuất</button>
@@ -72,32 +96,38 @@ function shell(ws) {
         <div data-alert></div>
         <main class="admin-main">
           <div class="admin-head">
-            <div style="display:flex;flex-direction:column;gap:4px">
+            <div class="admin-head-titles">
               <div class="crumb" data-crumb></div>
               <h1 data-title></h1>
             </div>
-            <div data-actions style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"></div>
+            <div class="admin-head-right">
+              <div data-actions style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"></div>
+            </div>
           </div>
-          <div data-page style="display:flex;flex-direction:column;gap:22px">${SKELETON}</div>
+          <div data-page style="display:flex;flex-direction:column;gap:20px">${SKELETON}</div>
         </main>
       </div>`;
+    mountShellNotifBell();
     return;
   }
 
   root.innerHTML = `
     <aside class="side" data-wide-only>
-      <div class="side-brand">
+      <a class="side-brand" href="/#/home" title="Về trang học tập MiniJudge">
         <span class="logo-mark" aria-hidden="true"></span>
-        <span style="font-weight:600;font-size:16px">MiniJudge</span>
+        <span class="side-brand-title">MiniJudge</span>
+      </a>
+      <div class="ws-identity-card">
+        <div class="ws-badge ws-badge--${esc(ws.mode)}" data-ws-badge>${esc(ws.roleLabel)}</div>
+        <div class="ws-identity-sub">${esc(workspaceSubtitle(ws.mode))}</div>
       </div>
-      <div class="ws-badge ws-badge--${esc(ws.mode)}" data-ws-badge>${esc(ws.roleLabel)}</div>
       <div class="side-nav-scroll">
         ${navMarkupForWorkspace(ws, { activeRoute: ws.routeKey, judgeDown: state.judgeDown })}
       </div>
       <div style="flex:1"></div>
       <div class="side-card">
         <div class="side-card-user side-user">
-          ${renderAvatar(me, state.me?.avatar, 38, displayName)}
+          ${renderAvatar(me, state.me?.avatar, 36, displayName)}
           <div class="side-card-meta">
             <span class="side-card-name" title="${esc(displayName)}">${esc(displayName)}</span>
             <span class="side-card-sub" title="${esc(handle)}">${esc(handle)}</span>
@@ -105,15 +135,16 @@ function shell(ws) {
         </div>
         <div class="side-card-actions">
           <a class="side-card-btn" href="/#/home" title="Quay về trang học tập">
-            <span>← Về trang học tập</span>
+            <span>← Trang học tập</span>
           </a>
-          <button class="side-card-btn" data-theme-toggle title="Đổi giao diện">
+          <button class="side-card-btn" data-theme-toggle title="Đổi giao diện Sáng / Tối">
             ${themeBtnContent()}
           </button>
         </div>
-        <div>
+        <div class="side-card-foot">
+          <a href="/#/profile/${encodeURIComponent(me)}" target="_blank" class="faint" style="font-size:12px;font-weight:600;text-decoration:none">Hồ sơ ↗</a>
           <button class="side-card-logout" data-act="logout" title="Đăng xuất">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
             <span>Đăng xuất</span>
           </button>
         </div>
@@ -123,29 +154,33 @@ function shell(ws) {
       <header class="admin-mobile-head" data-narrow-only>
         <div class="admin-mobile-top">
           <span class="logo-mark" aria-hidden="true"></span>
-          <b style="font-weight:600">MiniJudge</b>
+          <b class="side-brand-title" style="font-size:16px">MiniJudge</b>
           <span class="ws-badge ws-badge--${esc(ws.mode)}">${esc(ws.roleLabel)}</span>
-          <a class="btn-ghost" href="/#/home" style="margin-left:auto;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">← Về trang học tập</a>
+          <a class="btn-ghost" href="/#/home" style="margin-left:auto;font-size:12.5px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">← Học tập</a>
           <button class="btn-ghost" data-theme-toggle style="display:inline-flex;align-items:center;gap:4px">${themeBtnContent()}</button>
-          <button class="btn-ghost" data-act="logout" style="color:var(--wa)">Đăng xuất</button>
+          <button class="btn-ghost" data-act="logout" style="color:var(--wa);font-weight:700">Đăng xuất</button>
         </div>
         ${mobileNavMarkupForWorkspace(ws, { activeRoute: ws.routeKey })}
       </header>
       <div data-alert></div>
       <main class="admin-main">
         <div class="admin-head">
-          <div style="display:flex;flex-direction:column;gap:4px">
+          <div class="admin-head-titles">
             <div class="crumb" data-crumb></div>
             <h1 data-title></h1>
           </div>
-          <div data-actions style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"></div>
+          <div class="admin-head-right">
+            <div data-actions style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"></div>
+            <div class="notif-host" data-admin-notif-host></div>
+          </div>
         </div>
-        <div data-page style="display:flex;flex-direction:column;gap:22px">${SKELETON}</div>
+        <div data-page style="display:flex;flex-direction:column;gap:20px">${SKELETON}</div>
       </main>
     </div>`;
 
   root.querySelectorAll('[data-wide-only]').forEach((el) => (el.hidden = !isWide()));
   root.querySelectorAll('[data-narrow-only]').forEach((el) => (el.hidden = isWide()));
+  mountShellNotifBell();
 }
 
 function setJudgeDown(down, queued = 0) {
