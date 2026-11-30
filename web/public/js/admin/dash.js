@@ -87,13 +87,10 @@ function punchCardHtml(punch) {
 
   return `
     <div class="panel pad" style="gap:14px;min-width:0;display:flex;flex-direction:column;justify-content:space-between;">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
-        <div style="display:flex;flex-direction:column;gap:2px;">
-          <b style="font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:6px;">
-            <span>🔥 Bản đồ nhiệt "Cày code" 24/7 (Theo tuần)</span>
-          </b>
-          <span class="faint" style="font-size:12.5px">Mật độ nộp bài theo từng khung giờ trong tuần</span>
-        </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <b style="font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:6px;">
+          <span>🔥 Bản đồ nhiệt "Cày code" 24/7 (Theo tuần)</span>
+        </b>
         <div style="display:flex;align-items:center;gap:6px;font-size:12px;background:var(--bg3);padding:4px 10px;border-radius:var(--r-md);border:1px solid var(--line2);">
           <span style="color:var(--accent);">★ Đỉnh điểm:</span>
           <b>${peakDay} lúc ${peakHour}</b>
@@ -109,8 +106,7 @@ function punchCardHtml(punch) {
         </svg>
       </div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--fg3);padding-top:4px;border-top:1px dashed var(--line);">
-        <span>Chấm to &amp; sáng hơn = nộp bài nhiều hơn trong khung giờ</span>
+      <div style="display:flex;justify-content:flex-end;align-items:center;font-size:12px;color:var(--fg3);padding-top:6px;border-top:1px dashed var(--line);">
         <span>Tổng cộng: <b class="num" style="color:var(--fg);">${punch.total || 0} bài nộp</b></span>
       </div>
     </div>`;
@@ -127,13 +123,10 @@ function chartHtml(series) {
 
   return `
     <div class="panel pad" style="gap:14px;min-width:0;display:flex;flex-direction:column;justify-content:space-between;">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
-        <div style="display:flex;flex-direction:column;gap:2px;">
-          <b style="font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:6px;">
-            <span>📈 Số bài nộp theo ${series.unit}</span>
-          </b>
-          <span class="faint" style="font-size:12.5px">Nhận diện biến động theo khung giờ và số lượng</span>
-        </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <b style="font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:6px;">
+          <span>📈 Số bài nộp theo ${series.unit}</span>
+        </b>
         <div style="display:flex;align-items:center;gap:6px;font-size:12px;background:var(--bg3);padding:4px 10px;border-radius:var(--r-md);border:1px solid var(--line2);">
           <span style="color:var(--accent);">★ Cao nhất:</span>
           <b>${max} bài / ${series.unit}</b>
@@ -156,8 +149,7 @@ function chartHtml(series) {
       </div>
       <div class="axis" style="padding:0 4px;">${(series.labels || []).map((l) => `<span>${esc(l)}</span>`).join('')}</div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--fg3);padding-top:4px;border-top:1px dashed var(--line);">
-        <span>Tổng số lượt nộp trong khoảng thời gian đã chọn</span>
+      <div style="display:flex;justify-content:flex-end;align-items:center;font-size:12px;color:var(--fg3);padding-top:6px;border-top:1px dashed var(--line);">
         <span>Tổng cộng: <b class="num" style="color:var(--fg);">${fmtNum(total)} bài nộp</b></span>
       </div>
     </div>`;
@@ -205,10 +197,9 @@ function hardestHtml(hardest) {
   return `
     <div class="panel" style="overflow:hidden;min-width:0;">
       <div class="panel-head" style="padding:12px 18px;">
-        <b style="font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:6px;">
+        <b style="font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:6px;">
           <span>⚠️ Bài tập rớt nhiều nhất (Tỷ lệ AC thấp)</span>
         </b>
-        <span class="faint" style="font-size:12.5px;">Cần lưu ý giảng lại hoặc hỗ trợ sinh viên</span>
       </div>
       <div style="overflow-x:auto;">
         <table class="atable" style="font-size:13.5px;min-width:440px;">
@@ -477,23 +468,6 @@ export function renderAdminOverviewHtml(d = {}, range = 'today') {
   const judgeQueue = Number(d.judge?.queue || 0);
 
   return `
-    <!-- HÀNG 0: TRUNG TÂM ĐIỀU HÀNH HỆ THỐNG (ADMIN COMMAND STRIP) -->
-    <section class="ws-hero ws-hero--admin" aria-label="Quản trị Hệ thống">
-      <div class="ws-hero-main">
-        <span class="ws-hero-kicker">⚙ Quản trị Hệ thống · Vận hành &amp; Học liệu chuẩn</span>
-        <h2 class="ws-hero-title">Trung tâm điều hành Server, Worker Judge &amp; Kho đề chuẩn</h2>
-        <p class="ws-hero-desc">
-          Toàn quyền quản lý hạ tầng, tài khoản và thư viện chuẩn cấp trường · <span class="vis-chip vis-chip--public">🔒 Tôn trọng quyền riêng tư lớp &amp; đề riêng Giảng viên</span>
-        </p>
-      </div>
-      <div class="ws-hero-actions">
-        <a class="btn-line" href="#/users">👥 Người dùng &amp; Vai trò</a>
-        <a class="btn-line" href="#/courses">📘 Khóa học mẫu</a>
-        <a class="btn-line" href="#/probs">🏛️ Thư viện đề</a>
-        <a class="btn-line" href="#/classes">👁 Giám sát lớp</a>
-      </div>
-    </section>
-
     <!-- HÀNG 1: 5 THẺ KPI TỔNG QUAN HỆ THỐNG & JUDGE -->
     <div class="kpis">
       ${kpiCard('Sinh viên toàn hệ thống', fmtNum(k.users), [`+${k.newUsers || 0} trong ${RANGE_WORD[range]}`, k.newUsers ? 'var(--ac)' : 'var(--fg3)'])}
@@ -533,13 +507,13 @@ export async function render(ctx) {
     ).join('')}</div>`;
     if (isTeacher) {
       ctx.setHead({
-        crumb: 'Tổng quan Giảng dạy & Lớp học',
+        crumb: 'Không gian làm việc',
         title: 'Tổng quan Giảng dạy',
         actions: rangeSeg,
       });
     } else {
       ctx.setHead({
-        crumb: 'Hệ thống › Tổng quan Server & Judge',
+        crumb: 'Hệ thống',
         title: 'Tổng quan Server & Judge',
         actions: rangeSeg,
       });

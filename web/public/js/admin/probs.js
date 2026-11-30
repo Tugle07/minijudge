@@ -19,13 +19,13 @@ const sourceText = (p) => (p.origin === 'repo' ? 'Repo (git)' : p.overridesRepo 
 export function probHeadingForMode(mode = 'admin') {
   if (mode === 'teacher') {
     return {
-      crumb: 'Học liệu giảng dạy › Ngân hàng bài tập',
+      crumb: 'Học liệu giảng dạy',
       title: 'Ngân hàng bài tập',
       ctaLabel: '+ Tạo bài mới',
     };
   }
   return {
-    crumb: 'Học liệu chuẩn › Thư viện đề',
+    crumb: 'Học liệu chuẩn',
     title: 'Thư viện đề',
     ctaLabel: '+ Tạo bài mới',
   };

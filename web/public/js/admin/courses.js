@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
 import { esc, toast } from '../ui.js?v=2934f81a';
 import { confirmDialog } from './kit.js?v=dafb460a';
-import { openCourseEditor } from './course-editor.js?v=3a48e47f';
+import { openCourseEditor } from './course-editor.js?v=b37d7881';
 import { openCourseShareModal } from './course-share-modal.js?v=4290e841';
 
 export const THEMES = [
@@ -74,13 +74,13 @@ function getVisPill(meta = {}, courseName = '', readOnly = false) {
 export function courseHeadingForMode(mode = 'admin') {
   if (mode === 'teacher') {
     return {
-      crumb: 'Học liệu giảng dạy › Khóa học của tôi',
+      crumb: 'Học liệu giảng dạy',
       title: 'Khóa học của tôi',
       ctaLabel: '+ Tạo khóa học mới',
     };
   }
   return {
-    crumb: 'Học liệu chuẩn › Khóa học mẫu',
+    crumb: 'Học liệu chuẩn',
     title: 'Khóa học mẫu',
     ctaLabel: '+ Tạo khóa học mới',
   };

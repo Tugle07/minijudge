@@ -99,7 +99,7 @@ export async function render(ctx) {
 
   const head = () =>
     ctx.setHead({
-      crumb: mode === 'teacher' ? 'Bài nộp sinh viên' : 'Giám sát (Chỉ đọc) › Nhật ký bài nộp',
+      crumb: mode === 'teacher' ? 'Không gian làm việc' : 'Giám sát (Chỉ đọc)',
       title: mode === 'teacher' ? 'Bài nộp sinh viên trong lớp' : 'Nhật ký bài nộp',
       actions: `<button class="btn-dark" data-rejudge ${sel.size ? '' : 'disabled'}>Chấm lại ${sel.size ? `(${sel.size})` : ''}</button>`,
     });

@@ -232,7 +232,8 @@ export function navMarkupForWorkspace(ws, { activeRoute, judgeDown = false } = {
           return `<a class="side-nav ${isOn ? 'on' : ''}" href="${escHtml(item.href)}" ${isOn ? 'aria-current="page"' : ''}>${escHtml(item.label)}${badge}</a>`;
         })
         .join('');
-      return `<div class="side-group" data-nav-group="${escHtml(group.id || '')}">${heading}${links}</div>`;
+      const body = group.label ? `<div class="side-group-items">${links}</div>` : links;
+      return `<div class="side-group" data-nav-group="${escHtml(group.id || '')}">${heading}${body}</div>`;
     })
     .join('');
 }

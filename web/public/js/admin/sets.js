@@ -31,14 +31,14 @@ export function canReorderSystemSets(mode = 'admin') {
 export function setHeadingForMode(mode = 'admin') {
   if (mode === 'teacher') {
     return {
-      crumb: 'Học liệu giảng dạy › Khối bài tập',
+      crumb: 'Học liệu giảng dạy',
       title: 'Khối bài tập',
       ctaLabel: '+ Tạo khối mới',
       canReorderSystemSets: false,
     };
   }
   return {
-    crumb: 'Học liệu chuẩn › Khối bài chuẩn',
+    crumb: 'Học liệu chuẩn',
     title: 'Khối bài chuẩn',
     ctaLabel: '+ Tạo khối mới',
     canReorderSystemSets: true,

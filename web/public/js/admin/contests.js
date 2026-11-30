@@ -132,7 +132,7 @@ async function list(ctx) {
   function draw() {
     const readOnlyAudit = isAdmin && scope === 'teacher';
     ctx.setHead({
-      crumb: isAdmin ? 'Học liệu chuẩn › Kỳ thi trường' : 'Kiểm tra & Contest',
+      crumb: isAdmin ? 'Học liệu chuẩn' : 'Không gian làm việc',
       title: isAdmin ? 'Kỳ thi & Cuộc thi' : 'Kiểm tra & Contest của lớp',
       actions: readOnlyAudit ? '' : '<button class="btn-dark" data-new>+ Tạo cuộc thi</button>',
     });
