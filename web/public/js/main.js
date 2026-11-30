@@ -1,7 +1,7 @@
 import { api } from './api.js?v=548eb69b';
 import { clearDrafts, setDraftOwner } from './drafts.js?v=9506c3cf';
 import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton, themeIcon, themeTooltip, themeText, toast } from './ui.js?v=2934f81a';
-import * as authView from './views/auth.js?v=a4dabc93';
+import * as authView from './views/auth.js?v=ab697b06';
 import * as contestView from './views/contest.js?v=0396cf25';
 import * as contestsView from './views/contests.js?v=b746e092';
 import * as homeView from './views/home.js?v=0391b27f';

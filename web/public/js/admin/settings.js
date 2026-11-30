@@ -2,13 +2,10 @@ import { api } from '../api.js?v=548eb69b';
 import { esc, toast } from '../ui.js?v=2934f81a';
 import { confirmDialog } from './kit.js?v=dafb460a';
 
-const randomCode = () => `MJ-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-
 export async function render(ctx) {
   ctx.setHead({ crumb: 'Hệ thống', title: 'Cài đặt hệ thống', actions: '<button class="btn-dark" data-save>Lưu thay đổi</button>' });
   const s = await api('/api/admin/settings');
   if (!Array.isArray(s.allowedLangs)) s.allowedLangs = ['c'];
-  if (s.registerCode === undefined) s.registerCode = '';
 
   function draw() {
     ctx.page.innerHTML = `
@@ -26,31 +23,6 @@ export async function render(ctx) {
             </div>
             <button role="switch" aria-checked="${s.allowRegister}" aria-label="Cho phép đăng ký mới" class="switch ${s.allowRegister ? 'on' : ''}" data-toggle-register><span></span></button>
           </div>
-
-          ${s.allowRegister ? `
-            <div style="height:1px;background:var(--line)"></div>
-
-            <div style="display:flex;flex-direction:column;gap:10px">
-              <label style="display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--bg);border:1.5px solid ${!s.registerCode ? 'var(--ac)' : 'var(--line2)'};border-radius:var(--r-md);cursor:pointer">
-                <input type="radio" name="reg_mode" value="free" ${!s.registerCode ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--ac);cursor:pointer">
-                <span style="font-weight:700;font-size:14px;color:var(--fg)">🌐 Đăng ký tự do</span>
-              </label>
-
-              <label style="display:flex;flex-direction:column;gap:10px;padding:11px 14px;background:var(--bg);border:1.5px solid ${s.registerCode ? 'var(--ac)' : 'var(--line2)'};border-radius:var(--r-md);cursor:pointer">
-                <div style="display:flex;align-items:center;gap:10px">
-                  <input type="radio" name="reg_mode" value="code" ${s.registerCode ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--ac);cursor:pointer">
-                  <span style="font-weight:700;font-size:14px;color:var(--fg)">🔒 Yêu cầu mã mời hệ thống</span>
-                </div>
-                ${s.registerCode !== '' ? `
-                  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-left:27px" onclick="event.stopPropagation()">
-                    <input type="text" class="input font-mono" data-reg-code-input value="${esc(s.registerCode)}" placeholder="vd. MJ-2026" style="flex:1 1 180px;height:36px;font-size:14px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase" />
-                    <button class="btn-line" type="button" style="height:36px" data-copy-code>Sao chép</button>
-                    <button class="btn-line" type="button" style="height:36px" data-regen-code>Tạo mã ngẫu nhiên</button>
-                  </div>
-                ` : ''}
-              </label>
-            </div>
-          ` : ''}
         </div>
 
         <!-- NGÔN NGỮ LẬP TRÌNH -->
@@ -108,16 +80,6 @@ export async function render(ctx) {
   }
 
   ctx.page.addEventListener('change', (e) => {
-    if (e.target.name === 'reg_mode') {
-      if (e.target.value === 'free') {
-        s.registerCode = '';
-      } else {
-        s.registerCode = s.registerCode || randomCode();
-      }
-      draw();
-      return;
-    }
-
     const opt = e.target.closest('[data-lang-opt]');
     if (opt) {
       const lang = opt.getAttribute('data-lang-opt');
@@ -141,30 +103,12 @@ export async function render(ctx) {
       if (cnt) cnt.textContent = `${s.banner.length}/200`;
       drawPreview();
     }
-    if (e.target.matches('[data-reg-code-input]')) {
-      s.registerCode = e.target.value.trim().toUpperCase();
-    }
   });
 
-  ctx.page.addEventListener('click', async (e) => {
-    const t = e.target;
-    if (t.closest('[data-toggle-register]')) {
+  ctx.page.addEventListener('click', (e) => {
+    if (e.target.closest('[data-toggle-register]')) {
       s.allowRegister = !s.allowRegister;
       draw();
-      return;
-    }
-    if (t.closest('[data-copy-code]')) {
-      if (s.registerCode) {
-        try { await navigator.clipboard.writeText(s.registerCode); } catch {}
-        toast(`Đã sao chép mã: ${s.registerCode}`);
-      }
-      return;
-    }
-    if (t.closest('[data-regen-code]')) {
-      s.registerCode = randomCode();
-      draw();
-      toast(`Đã tạo mã ngẫu nhiên mới: ${s.registerCode}`);
-      return;
     }
   });
 
@@ -174,6 +118,7 @@ export async function render(ctx) {
     saveBtn.disabled = true;
     saveBtn.textContent = 'Đang lưu…';
     try {
+      s.registerCode = '';
       Object.assign(s, await api('/api/admin/settings', { method: 'PUT', body: s }));
       toast('Đã lưu thành công cài đặt hệ thống!');
       draw();

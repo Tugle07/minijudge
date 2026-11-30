@@ -134,12 +134,6 @@ export async function render(ctx) {
                   </div>
                   <span class="help-text" data-role-help>${state.form.role === 'teacher' ? 'Tạo lớp học riêng, biên soạn học liệu, giao bài và tổ chức thi.' : 'Tham gia lớp học, luyện bài tập và thi trực tuyến.'}</span>
                 </div>
-
-                <div class="input-group form-control" data-field="code">
-                  <input class="input code ${state.errors.code ? 'err' : ''}" name="code" value="${esc(state.form.code)}" placeholder=" " autocomplete="off" />
-                  <label class="user-label">Mã giới thiệu</label>
-                  ${state.errors.code ? `<span class="err-text">${esc(state.errors.code)}</span>` : '<span class="help-text">Không bắt buộc (để trống nếu học tự do)</span>'}
-                </div>
               </div></div>
 
               <button class="btn-primary" type="submit" ${state.loading ? 'disabled' : ''} style="margin-top:6px">

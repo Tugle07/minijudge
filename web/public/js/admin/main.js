@@ -5,12 +5,12 @@ import { SKELETON } from './kit.js?v=dafb460a';
 import { mobileNavMarkupForWorkspace, navMarkupForWorkspace, resolveWorkspace } from './workspaces.js?v=29705bf8';
 import * as classesPage from './classes.js?v=acde3f96';
 import * as contestsPage from './contests.js?v=ff70ef26';
-import * as coursesPage from './courses.js?v=2fa3149b';
+import * as coursesPage from './courses.js?v=e4da979b';
 import * as dashPage from './dash.js?v=70636d3d';
-import * as materialsPage from './materials.js?v=95a6dc7a';
+import * as materialsPage from './materials.js?v=a4487d10';
 import * as probsPage from './probs.js?v=ea785cee';
 import * as setsPage from './sets.js?v=6b5e1159';
-import * as settingsPage from './settings.js?v=38731b82';
+import * as settingsPage from './settings.js?v=67111358';
 import * as subsPage from './subs.js?v=242e2a38';
 import * as usersPage from './users.js?v=2e4a656f';
 
