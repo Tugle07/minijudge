@@ -40,8 +40,8 @@ function classKindBadge(myKind) {
   return '';
 }
 
-/* 1. Bản đồ nhiệt "Cày code" 24/7 (Punch Card Heatmap theo tuần) */
-function punchCardHtml(punch) {
+/* 1. Bản đồ nhiệt "Cày code" theo khoảng thời gian đang chọn */
+function punchCardHtml(punch, range = 'today') {
   if (!punch || !punch.matrix) return '';
   const max = Math.max(1, punch.max);
   const width = 640;
@@ -50,15 +50,18 @@ function punchCardHtml(punch) {
   const topM = 26;
   const stepX = (width - leftM - 20) / 23;
   const stepY = (height - topM - 20) / 6;
+  const rangeLabel = range === '30d' ? '30 ngày qua' : range === '7d' ? '7 ngày qua' : 'Hôm nay';
+  const todayIdx = (new Date(Date.now() + 7 * 3600_000).getUTCDay() + 6) % 7;
 
   const circles = [];
   for (let d = 0; d < 7; d++) {
+    const dimRow = range === 'today' && d !== todayIdx;
     for (let h = 0; h < 24; h++) {
       const count = punch.matrix[d][h] || 0;
       const cx = (leftM + h * stepX).toFixed(1);
       const cy = (topM + d * stepY).toFixed(1);
       if (count === 0) {
-        circles.push(`<circle cx="${cx}" cy="${cy}" r="2" fill="var(--line2)" opacity="0.35"><title>${DAYS[d]}, ${h}:00 – Chưa có bài nộp</title></circle>`);
+        circles.push(`<circle cx="${cx}" cy="${cy}" r="2" fill="var(--line2)" opacity="${dimRow ? '0.14' : '0.38'}"><title>${DAYS[d]}, ${h}:00 – Chưa có bài nộp</title></circle>`);
       } else {
         const ratio = count / max;
         const r = (3 + ratio * 8.5).toFixed(1);
@@ -78,7 +81,10 @@ function punchCardHtml(punch) {
 
   const dayLabels = DAY_CODES.map((name, d) => {
     const y = (topM + d * stepY + 4).toFixed(1);
-    return `<text x="12" y="${y}" font-size="12" font-weight="600" fill="var(--fg2)">${name}</text>`;
+    const isTodayFocus = range === 'today' && d === todayIdx;
+    const fill = isTodayFocus ? 'var(--accent-text)' : range === 'today' ? 'var(--fg3)' : 'var(--fg2)';
+    const opacity = range === 'today' && !isTodayFocus ? '0.45' : '1';
+    return `<text x="12" y="${y}" font-size="12" font-weight="${isTodayFocus ? '800' : '600'}" fill="${fill}" opacity="${opacity}">${name}</text>`;
   });
 
   const peakDay = DAYS[punch.peak?.day ?? 0] || '—';
@@ -89,7 +95,7 @@ function punchCardHtml(punch) {
     <div class="panel pad" style="gap:14px;min-width:0;display:flex;flex-direction:column;justify-content:space-between;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <b style="font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:6px;">
-          <span>🔥 Bản đồ nhiệt "Cày code" 24/7 (Theo tuần)</span>
+          <span>🔥 Bản đồ nhiệt "Cày code" (${rangeLabel})</span>
         </b>
         <div style="display:flex;align-items:center;gap:6px;font-size:12px;background:var(--bg3);padding:4px 10px;border-radius:var(--r-md);border:1px solid var(--line2);">
           <span style="color:var(--accent);">★ Đỉnh điểm:</span>
@@ -449,7 +455,7 @@ export function renderTeacherHubHtml(d = {}, classes = [], range = 'today', sele
 
     <!-- HÀNG 4: BIỂU ĐỒ MẬT ĐỘ NỘP BÀI & BẢN ĐỒ NHIỆT + TOP SINH VIÊN & BÀI TẬP KHÓ TRONG LỚP -->
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 500px), 1fr));gap:16px;align-items:stretch;">
-      ${d.punchCard ? punchCardHtml(d.punchCard) : ''}
+      ${d.punchCard ? punchCardHtml(d.punchCard, range) : ''}
       ${chartHtml(d.series)}
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 500px), 1fr));gap:16px;align-items:stretch;">
@@ -483,7 +489,7 @@ export function renderAdminOverviewHtml(d = {}, range = 'today') {
 
     <!-- HÀNG 2: BẢN ĐỒ NHIỆT THEO TUẦN (PUNCH CARD) & BIỂU ĐỒ SỐ LƯỢNG THEO KHUNG GIỜ/NGÀY -->
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 500px), 1fr));gap:16px;align-items:stretch;">
-      ${punchCardHtml(d.punchCard)}
+      ${punchCardHtml(d.punchCard, range)}
       ${chartHtml(d.series)}
     </div>
 
