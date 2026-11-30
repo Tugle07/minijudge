@@ -1,18 +1,18 @@
 import { api } from './api.js?v=548eb69b';
 import { clearDrafts, setDraftOwner } from './drafts.js?v=9506c3cf';
-import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton, themeIcon, themeTooltip, themeText, toast } from './ui.js?v=2934f81a';
-import * as authView from './views/auth.js?v=ab697b06';
-import * as contestView from './views/contest.js?v=0396cf25';
-import * as contestsView from './views/contests.js?v=b746e092';
-import * as homeView from './views/home.js?v=0391b27f';
-import * as problemsView from './views/problems.js?v=c1b6cfbd';
-import * as problemView from './views/problem.js?v=383d2d72';
-import * as profileView from './views/profile.js?v=1573ecb9';
-import * as courseView from './views/course.js?v=aaa64134';
-import * as setView from './views/set.js?v=214649b7';
-import * as classView from './views/class.js?v=74c6f719';
-import * as playgroundView from './views/playground.js?v=885b6b0b';
-import { mountNotificationBell } from './notifications.js?v=21f9e40c';
+import { avatarColor, currentTheme, esc, go, initials, renderAvatar, themeButton, themeIcon, themeTooltip, themeText, toast } from './ui.js?v=50ff88ed';
+import * as authView from './views/auth.js?v=aa71fc75';
+import * as contestView from './views/contest.js?v=135bfe0d';
+import * as contestsView from './views/contests.js?v=84d335af';
+import * as homeView from './views/home.js?v=acd68503';
+import * as problemsView from './views/problems.js?v=fadf15e1';
+import * as problemView from './views/problem.js?v=84b1f999';
+import * as profileView from './views/profile.js?v=bf7d154a';
+import * as courseView from './views/course.js?v=8de9afcf';
+import * as setView from './views/set.js?v=3d70ffb1';
+import * as classView from './views/class.js?v=5e8a9a3e';
+import * as playgroundView from './views/playground.js?v=68d59b86';
+import { mountNotificationBell } from './notifications.js?v=029f6376';
 
 try { sessionStorage.removeItem('mj_dismiss_gclass_prompt'); } catch {}
 

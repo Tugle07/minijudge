@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
-import { highlightCode } from '../highlight.js?v=15b39b9d';
-import { badge, esc, toast, verdictLabel, verdictVar } from '../ui.js?v=2934f81a';
-import { confirmDialog, fmtAgo, fmtDateTime, openDrawer } from './kit.js?v=dafb460a';
+import { highlightCode } from '../highlight.js?v=51a2d81b';
+import { badge, esc, toast, verdictLabel, verdictVar } from '../ui.js?v=50ff88ed';
+import { confirmDialog, fmtAgo, fmtDateTime, openDrawer } from './kit.js?v=a88e3827';
 
 const vText = (v) => `<span class="vtext" style="--v:${verdictVar(v)}">${badge(v)}<span style="white-space:nowrap">${esc(verdictLabel(v))}</span></span>`;
 

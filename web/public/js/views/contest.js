@@ -1,9 +1,9 @@
 import { api } from '../api.js?v=548eb69b';
 import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js?v=9506c3cf';
-import { mountEditor } from '../editor.js?v=c6565dcc';
-import { badge, esc, fmtClock, fmtWhen, fmtWorkTime, langBadge, renderAvatar, renderMarkdown, statLine, toast, verdictLabel } from '../ui.js?v=2934f81a';
-import { compileErrorsHtml, runResultHtml } from './problem-result.js?v=51250565';
-import { fmtCountdown, fmtDuration, fmtTime } from './contests.js?v=b746e092';
+import { mountEditor } from '../editor.js?v=ebb38752';
+import { badge, esc, fmtClock, fmtWhen, fmtWorkTime, langBadge, renderAvatar, renderMarkdown, statLine, toast, verdictLabel } from '../ui.js?v=50ff88ed';
+import { compileErrorsHtml, runResultHtml } from './problem-result.js?v=df3d6695';
+import { fmtCountdown, fmtDuration, fmtTime } from './contests.js?v=84d335af';
 
 /* Phòng thi. Trình duyệt không khóa được cả máy, nên phòng thi làm 3 việc: bắt buộc toàn màn hình +
  * một tab, ghi lại mọi lần rời bài (chuyển tab, thoát toàn màn hình, dán code từ ngoài) để giám thị xem,
@@ -13,22 +13,28 @@ const TEMPLATES = {
   c: '#include <stdio.h>\n\nint main(void) {\n    \n    return 0;\n}\n',
   cpp14: '#include <iostream>\n\nusing namespace std;\n\nint main() {\n    ios_base::sync_with_stdio(false);\n    cin.tie(NULL);\n    \n    return 0;\n}\n',
   cpp: '#include <iostream>\n\nusing namespace std;\n\nint main() {\n    ios_base::sync_with_stdio(false);\n    cin.tie(NULL);\n    \n    return 0;\n}\n',
+  cpp20: '#include <iostream>\n\nusing namespace std;\n\nint main() {\n    ios_base::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    return 0;\n}\n',
   py: '# Đọc dữ liệu từ sys.stdin và in ra màn hình\nimport sys\n\ndef main():\n    pass\n\nif __name__ == "__main__":\n    main()\n',
   pypy3: '# Đọc dữ liệu từ sys.stdin và in ra màn hình\nimport sys\n\ndef main():\n    pass\n\nif __name__ == "__main__":\n    main()\n',
+  js: "const fs = require('fs');\nconst input = fs.readFileSync(0, 'utf8').trim();\n\n",
 };
 const LANG_LABELS = {
   c: 'C (C11)',
   cpp14: 'C++ (C++14)',
   cpp: 'C++ (C++17)',
+  cpp20: 'C++ (C++20)',
   py: 'Python (Python 3)',
   pypy3: 'Python (PyPy 3)',
+  js: 'JavaScript (Node.js)',
 };
 const LANG_CHIPS = {
   c: 'C11 · gcc -O2',
   cpp14: 'C++14 · g++ -O2',
   cpp: 'C++17 · g++ -O2',
+  cpp20: 'C++20 · g++ -O2',
   py: 'Python 3.11',
   pypy3: 'PyPy 3',
+  js: 'Node.js',
 };
 const HEARTBEAT_MS = 10_000;
 const POLL_MS = 800;

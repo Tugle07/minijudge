@@ -5,9 +5,11 @@ import { explainHtml, parseGccLog } from './gcc-explain.js?v=8f6c1555';
 export function normEditorLang(raw) {
   const s = String(raw || '').trim().toLowerCase();
   if (s === 'cpp14' || s === 'c++14') return 'cpp14';
+  if (s === 'cpp20' || s === 'c++20') return 'cpp20';
   if (s === 'cpp' || s === 'cpp17' || s === 'c++' || s === 'c++17') return 'cpp';
   if (s === 'pypy' || s === 'pypy3') return 'pypy3';
   if (s === 'py' || s === 'py3' || s === 'python' || s === 'python3') return 'py';
+  if (s === 'js' || s === 'javascript' || s === 'node' || s === 'nodejs') return 'js';
   return 'c';
 }
 
@@ -16,11 +18,18 @@ export const isPythonLang = (lang) => {
   return l === 'py' || l === 'pypy3';
 };
 
+export const isCLikeLang = (lang) => {
+  const l = normEditorLang(lang);
+  return l === 'c' || l === 'cpp14' || l === 'cpp' || l === 'cpp20';
+};
+
 export function editorAriaLabel(lang) {
   const l = normEditorLang(lang);
   if (l === 'py') return 'Trình soạn code Python 3';
   if (l === 'pypy3') return 'Trình soạn code PyPy 3';
+  if (l === 'js') return 'Trình soạn code JavaScript';
   if (l === 'cpp14') return 'Trình soạn code C++14';
+  if (l === 'cpp20') return 'Trình soạn code C++20';
   if (l === 'cpp') return 'Trình soạn code C++';
   return 'Trình soạn code C';
 }
@@ -28,11 +37,12 @@ export function editorAriaLabel(lang) {
 export function editorConfigForLang(lang) {
   const normalized = normEditorLang(lang);
   const py = isPythonLang(normalized);
+  const cLike = isCLikeLang(normalized);
   return {
     lang: normalized,
     isPython: py,
-    useCSnippets: !py,
-    useGccLiveLint: !py,
+    useCSnippets: cLike,
+    useGccLiveLint: cLike,
     ariaLabel: editorAriaLabel(normalized),
   };
 }
@@ -282,16 +292,61 @@ export async function mountEditor(container, { value = '', lang = 'c', onChange,
       })
     : [];
 
+  const JS_KW = new Set('async await break case catch class const continue debugger default delete do else export extends finally for from function if import in instanceof let new of return static super switch this throw try typeof var void while with yield'.split(' '));
+  const JS_BOOL = new Set(['true', 'false', 'null', 'undefined', 'NaN', 'Infinity']);
+  const JS_BUILTIN = new Set('Array BigInt Boolean console Date Error JSON Map Math Number Object parseFloat parseInt Promise RegExp Set String Symbol process require'.split(' '));
+  const jsStream = StreamLanguage
+    ? StreamLanguage.define({
+        startState: () => ({ blockComment: false }),
+        token(stream, state) {
+          if (state.blockComment) {
+            while (!stream.eol()) {
+              if (stream.match('*/')) {
+                state.blockComment = false;
+                return 'comment';
+              }
+              stream.next();
+            }
+            return 'comment';
+          }
+          if (stream.eatSpace()) return null;
+          if (stream.match('//')) {
+            stream.skipToEnd();
+            return 'comment';
+          }
+          if (stream.match('/*')) {
+            state.blockComment = true;
+            return 'comment';
+          }
+          if (stream.match(/^("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)/)) {
+            return 'string';
+          }
+          if (stream.match(/^0[xXoObB][\da-fA-F_]+n?/) || stream.match(/^\d[\d_]*(?:\.[\d_]+)?(?:[eE][+-]?[\d_]+)?n?/)) {
+            return 'number';
+          }
+          if (stream.match(/^[A-Za-z_$][\w$]*/)) {
+            const w = stream.current();
+            if (JS_KW.has(w)) return 'keyword';
+            if (JS_BOOL.has(w)) return 'bool';
+            if (JS_BUILTIN.has(w)) return 'typeName';
+            return 'variableName';
+          }
+          stream.next();
+          return null;
+        },
+      })
+    : [];
+
   const langConf = new Compartment();
-  const langExt = (l) => (isPythonLang(l) ? pyStream : cpp());
+  const langExt = (l) => (isPythonLang(l) ? pyStream : normEditorLang(l) === 'js' ? jsStream : cpp());
   const lintConf = new Compartment();
-  const liveCheckExt = (l) => (!onCheck || isPythonLang(l) ? [] : liveCheck);
+  const liveCheckExt = (l) => (!onCheck || !isCLikeLang(l) ? [] : liveCheck);
   const attrConf = new Compartment();
   const attrExt = (l) => EditorView.contentAttributes.of({ 'aria-label': editorAriaLabel(l) });
   const assistConf = new Compartment();
   const assistExt = (on, l = curLang) => {
     if (!on) return [];
-    return autocompletion({ override: isPythonLang(l) ? [completeAnyWord] : [cSource, completeAnyWord], icons: false });
+    return autocompletion({ override: !isCLikeLang(l) ? [completeAnyWord] : [cSource, completeAnyWord], icons: false });
   };
   const fontConf = new Compartment();
   const fontTheme = (px) => EditorView.theme({ '.cm-scroller': { fontSize: `${px}px` } });

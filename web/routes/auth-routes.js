@@ -26,6 +26,7 @@ export function authRoutes({ db, auth, authLimit, settings, adminUsers }) {
       allowRegister: settings.allowRegister,
       banner: settings.banner,
       allowedLangs: settings.allowedLangs,
+      langConfig: settings.langConfig,
     });
   });
 

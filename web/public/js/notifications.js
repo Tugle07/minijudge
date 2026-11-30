@@ -1,5 +1,5 @@
 import { api } from './api.js?v=548eb69b';
-import { esc, fmtWhen, go, renderAvatar, toast } from './ui.js?v=2934f81a';
+import { esc, fmtWhen, go, renderAvatar, toast } from './ui.js?v=50ff88ed';
 
 export const NOTIF_POLL_MS = 35_000;
 

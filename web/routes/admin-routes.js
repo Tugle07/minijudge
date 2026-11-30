@@ -809,6 +809,8 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       allowRegister: settings.allowRegister,
       banner: settings.banner,
       allowedLangs: settings.allowedLangs,
+      langConfig: settings.langConfig,
+      langCatalog: settings.langCatalog,
     });
   });
 
@@ -822,6 +824,8 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       allowRegister: settings.allowRegister,
       banner: settings.banner,
       allowedLangs: settings.allowedLangs,
+      langConfig: settings.langConfig,
+      langCatalog: settings.langCatalog,
     });
   });
 

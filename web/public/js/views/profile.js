@@ -1,11 +1,11 @@
 import { api } from '../api.js?v=548eb69b';
-import { highlightCode } from '../highlight.js?v=15b39b9d';
-import { badge, esc, fmtWhen, langBadge, langName, renderAvatar, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=2934f81a';
-import { resumeStripHtml } from './home.js?v=0391b27f';
+import { highlightCode } from '../highlight.js?v=51a2d81b';
+import { badge, esc, fmtWhen, langBadge, langName, renderAvatar, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=50ff88ed';
+import { resumeStripHtml } from './home.js?v=acd68503';
 
 const DAY = 86_400_000;
 const VERDICTS = ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE'];
-const LANG_ORDER = ['c', 'cpp14', 'cpp', 'py', 'pypy3'];
+const LANG_ORDER = ['c', 'cpp14', 'cpp', 'cpp20', 'py', 'pypy3', 'js'];
 const WEEKDAYS = ['T2', '', 'T4', '', 'T6', '', 'CN'];
 const HISTORY_LIMIT = 15;
 const pad = (n) => String(n).padStart(2, '0');
@@ -907,8 +907,10 @@ export async function render(ctx) {
                 <option value="c">C</option>
                 <option value="cpp14">C++14</option>
                 <option value="cpp">C++17</option>
+                <option value="cpp20">C++20</option>
                 <option value="py">Python 3</option>
                 <option value="pypy3">PyPy 3</option>
+                <option value="js">Node.js</option>
               </select>
               <button type="button" class="btn pf-btn-sm" data-history-reset hidden>Xóa lọc</button>
             </form>

@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, fmtClock, fmtWorkTime, renderAvatar, toast } from '../ui.js?v=2934f81a';
-import { confirmDialog, fmtDateTime, openDrawer, pill } from './kit.js?v=dafb460a';
+import { esc, fmtClock, fmtWorkTime, renderAvatar, toast } from '../ui.js?v=50ff88ed';
+import { confirmDialog, fmtDateTime, openDrawer, pill } from './kit.js?v=a88e3827';
 
 const PHASE = {
   draft: ['Nháp', 'var(--pd)'],

@@ -1,5 +1,5 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, SPINNER } from '../ui.js?v=2934f81a';
+import { esc, SPINNER } from '../ui.js?v=50ff88ed';
 
 export async function render(ctx) {
   const { allowRegister } = await api('/api/config');

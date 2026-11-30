@@ -312,10 +312,12 @@ export function catalogRoutes({ db, catalog, stats, auth, settings, contests }) 
     let defaultLang = courseMeta?.defaultLang || '';
     if (!defaultLang && courseMeta?.tech) {
       const t = courseMeta.tech.toLowerCase();
-      if (t.includes('c++14') || t.includes('cpp14')) defaultLang = 'cpp14';
+      if (t.includes('c++20') || t.includes('cpp20')) defaultLang = 'cpp20';
+      else if (t.includes('c++14') || t.includes('cpp14')) defaultLang = 'cpp14';
       else if (t.includes('c++') || t.includes('cpp') || t.includes('g++')) defaultLang = 'cpp';
       else if (t.includes('pypy')) defaultLang = 'pypy3';
       else if (t.includes('py') || t.includes('python')) defaultLang = 'py';
+      else if (t.includes('node') || t.includes('javascript') || /\bjs\b/.test(t)) defaultLang = 'js';
       else if (t.includes('c11') || t.includes('gcc') || /\bc\b/.test(t)) defaultLang = 'c';
     }
     const allowed = settings?.allowedLangs || ['c'];

@@ -59,13 +59,13 @@ function send(res, status, body) {
 }
 
 const ROUTES = {
-  '/judge': ({ problemId, source, origin, all, lang }) =>
+  '/judge': ({ problemId, source, origin, all, lang, compileFlags, timeMultiplier }) =>
     typeof problemId === 'string' && ID_RE.test(problemId) && typeof source === 'string'
-      ? (slot) => runner.judge(problemId, source, { slot, origin: origin === 'custom' ? 'custom' : 'repo', all: all === true, lang })
+      ? (slot) => runner.judge(problemId, source, { slot, origin: origin === 'custom' ? 'custom' : 'repo', all: all === true, lang, compileFlags, timeMultiplier })
       : null,
-  '/run': ({ source, input, timeMs, memoryMb, lang }) =>
+  '/run': ({ source, input, timeMs, memoryMb, lang, compileFlags, timeMultiplier }) =>
     typeof source === 'string' && typeof input === 'string'
-      ? (slot) => runner.run(source, input, Number(timeMs) || 2000, Number(memoryMb) || 256, slot, lang)
+      ? (slot) => runner.run(source, input, Number(timeMs) || 2000, Number(memoryMb) || 256, slot, lang, { compileFlags, timeMultiplier })
       : null,
   '/check': ({ source, lang }) => (typeof source === 'string' ? () => runner.check(source, lang) : null),
 };
@@ -112,6 +112,8 @@ const server = http.createServer((req, res) => {
             origin: payload.origin === 'custom' ? 'custom' : 'repo',
             all: payload.all === true,
             lang: payload.lang,
+            compileFlags: payload.compileFlags,
+            timeMultiplier: payload.timeMultiplier,
             onProgress: (ev) => {
               try {
                 res.write(JSON.stringify({ type: 'test', ...ev }) + '\n');

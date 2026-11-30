@@ -91,6 +91,7 @@ const judge = await createJudgeClient({
   problemsDir: PROBLEMS_DIR,
   customDir: CUSTOM_PROBLEMS_DIR,
   workRoot: path.join(DATA_DIR, 'work'),
+  getLangConfig: (lang) => settings.langConfig[lang || 'c'] || null,
 });
 
 const classroomService = createGoogleClassroomService(db);

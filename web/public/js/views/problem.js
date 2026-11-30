@@ -1,10 +1,10 @@
 import { api } from '../api.js?v=548eb69b';
 import { readDraft as draftGet, saveDraft as draftSet } from '../drafts.js?v=9506c3cf';
-import { mountEditor } from '../editor.js?v=c6565dcc';
+import { mountEditor } from '../editor.js?v=ebb38752';
 
-import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=2934f81a';
-import { highlightCode } from '../highlight.js?v=15b39b9d';
-import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=51250565';
+import { badge, diffMeter, esc, fmtWhen, langBadge, renderMarkdown, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=50ff88ed';
+import { highlightCode } from '../highlight.js?v=51a2d81b';
+import { compileErrorsHtml, resultHtml, runResultHtml } from './problem-result.js?v=df3d6695';
 
 export function assistToggleMeta(lang) {
   if (lang === 'py' || lang === 'pypy3') {
@@ -13,7 +13,13 @@ export function assistToggleMeta(lang) {
       label: 'Gợi ý từ Python',
     };
   }
-  if (lang === 'cpp' || lang === 'cpp14') {
+  if (lang === 'js') {
+    return {
+      title: 'Gợi ý từ trong mã nguồn JavaScript khi gõ',
+      label: 'Gợi ý từ JS',
+    };
+  }
+  if (lang === 'cpp' || lang === 'cpp14' || lang === 'cpp20') {
     return {
       title: 'Gợi ý từ khóa và hàm C/C++ khi gõ',
       label: 'Gợi ý code C++',
@@ -29,44 +35,56 @@ const TEMPLATES = {
   c: '#include <stdio.h>\n\nint main(void) {\n    \n    return 0;\n}\n',
   cpp14: '#include <iostream>\n\nusing namespace std;\n\nint main() {\n    ios_base::sync_with_stdio(false);\n    cin.tie(NULL);\n    \n    return 0;\n}\n',
   cpp: '#include <iostream>\n\nusing namespace std;\n\nint main() {\n    ios_base::sync_with_stdio(false);\n    cin.tie(NULL);\n    \n    return 0;\n}\n',
+  cpp20: '#include <iostream>\n\nusing namespace std;\n\nint main() {\n    ios_base::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    return 0;\n}\n',
   py: '# Đọc dữ liệu từ sys.stdin và in ra màn hình\nimport sys\n\ndef main():\n    pass\n\nif __name__ == "__main__":\n    main()\n',
   pypy3: '# Đọc dữ liệu từ sys.stdin và in ra màn hình\nimport sys\n\ndef main():\n    pass\n\nif __name__ == "__main__":\n    main()\n',
+  js: "const fs = require('fs');\nconst input = fs.readFileSync(0, 'utf8').trim();\n\n",
 };
 const LANG_CHIPS = {
   c: 'C11 · gcc -O2',
   cpp14: 'C++14 · g++ -O2',
   cpp: 'C++17 · g++ -O2',
+  cpp20: 'C++20 · g++ -O2',
   py: 'Python 3.11',
   pypy3: 'PyPy 3',
+  js: 'Node.js',
 };
 const FILE_ACCEPTS = {
   c: '.c,text/x-c,text/plain',
   cpp14: '.cpp,.cc,.cxx,.h,.hpp,text/x-c++src,text/plain',
   cpp: '.cpp,.cc,.cxx,.h,.hpp,text/x-c++src,text/plain',
+  cpp20: '.cpp,.cc,.cxx,.h,.hpp,text/x-c++src,text/plain',
   py: '.py,text/x-python,text/plain',
   pypy3: '.py,text/x-python,text/plain',
+  js: '.js,.mjs,text/javascript,text/plain',
 };
 const FILE_EXTS = {
   c: 'c',
   cpp14: 'cpp',
   cpp: 'cpp',
+  cpp20: 'cpp',
   py: 'py',
   pypy3: 'py',
+  js: 'js',
 };
 const LANG_LABELS = {
   c: 'C (C11)',
   cpp14: 'C++ (C++14)',
   cpp: 'C++ (C++17)',
+  cpp20: 'C++ (C++20)',
   py: 'Python (Python 3)',
   pypy3: 'Python (PyPy 3)',
+  js: 'JavaScript (Node.js)',
 };
 // Nhãn ngắn cho ô chọn ngôn ngữ trên thanh công cụ (đỡ tốn diện tích).
 const LANG_SHORT = {
   c: 'C11',
   cpp14: 'C++14',
   cpp: 'C++17',
+  cpp20: 'C++20',
   py: 'Python 3',
   pypy3: 'PyPy 3',
+  js: 'Node.js',
 };
 const SPINNER_SM = '<span class="spin-sm" aria-hidden="true"></span>';
 const POLL_MS = 160;
@@ -213,7 +231,7 @@ export async function render(ctx) {
   };
 
   const assistMeta = assistToggleMeta(state.lang);
-  const isPyInit = state.lang === 'py' || state.lang === 'pypy3';
+  const isPyInit = state.lang === 'py' || state.lang === 'pypy3' || state.lang === 'js';
   const nav = setNavHtml(p, set);
   ctx.view.innerHTML = `
     ${nav.strip}
@@ -415,7 +433,7 @@ export async function render(ctx) {
 
     const diagPills = $('[data-diag-pills]');
     if (diagPills) {
-      const isPy = newLang === 'py' || newLang === 'pypy3';
+      const isPy = newLang === 'py' || newLang === 'pypy3' || newLang === 'js';
       diagPills.hidden = isPy;
       if (isPy) {
         const errEl = $('[data-diag-err]');

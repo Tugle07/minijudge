@@ -2,7 +2,15 @@ const JUDGE_TIMEOUT_MS = 120_000;
 
 /* Kết nối tới judge: có judgeUrl (khi deploy) thì gọi container judge qua HTTP,
  * không có (khi dev trên máy) thì gọi judge-cli tại chỗ qua judge/judge-runner.js. */
-export async function createJudgeClient({ judgeUrl, judgeBin, problemsDir, customDir, workRoot }) {
+export async function createJudgeClient({ judgeUrl, judgeBin, problemsDir, customDir, workRoot, getLangConfig = () => null }) {
+  const resolveLangOpts = (lang) => {
+    const cfg = getLangConfig?.(lang || 'c');
+    if (!cfg) return {};
+    return {
+      compileFlags: cfg.flags || '',
+      timeMultiplier: cfg.timeMultiplier,
+    };
+  };
   if (judgeUrl) {
     const base = judgeUrl.replace(/\/judge\/?$/, '');
     const post = async (route, body) => {
@@ -17,13 +25,14 @@ export async function createJudgeClient({ judgeUrl, judgeBin, problemsDir, custo
     };
     return {
       judge: async (problemId, source, { origin, all, lang, onProgress } = {}) => {
+        const langOpts = resolveLangOpts(lang);
         if (typeof onProgress !== 'function') {
-          return post('/judge', { problemId, source, origin, all: Boolean(all), lang });
+          return post('/judge', { problemId, source, origin, all: Boolean(all), lang, ...langOpts });
         }
         const res = await fetch(base + '/judge', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ problemId, source, origin, all: Boolean(all), lang, stream: true }),
+          body: JSON.stringify({ problemId, source, origin, all: Boolean(all), lang, ...langOpts, stream: true }),
           signal: AbortSignal.timeout(JUDGE_TIMEOUT_MS),
         });
         if (!res.ok) throw new Error(`judge worker HTTP ${res.status}`);
@@ -58,7 +67,7 @@ export async function createJudgeClient({ judgeUrl, judgeBin, problemsDir, custo
         }
         return finalResult || { verdict: 'IE', compile_log: 'Empty response from judge worker' };
       },
-      run: (source, input, timeMs, memoryMb, lang) => post('/run', { source, input, timeMs, memoryMb, lang }),
+      run: (source, input, timeMs, memoryMb, lang) => post('/run', { source, input, timeMs, memoryMb, lang, ...resolveLangOpts(lang) }),
       check: (source, lang) => post('/check', { source, lang }),
       health: async () => {
         const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(3000) });
@@ -67,7 +76,12 @@ export async function createJudgeClient({ judgeUrl, judgeBin, problemsDir, custo
     };
   }
   const { createRunner } = await import('../../judge/judge-runner.js');
-  return createRunner({ judgeBin, problemsDir, customDir, workRoot });
+  const local = createRunner({ judgeBin, problemsDir, customDir, workRoot });
+  return {
+    ...local,
+    judge: (problemId, source, opts = {}) => local.judge(problemId, source, { ...resolveLangOpts(opts.lang), ...opts }),
+    run: (source, input, timeMs, memoryMb, slot, lang) => local.run(source, input, timeMs, memoryMb, slot, lang, resolveLangOpts(lang)),
+  };
 }
 
 /* Hàng đợi chấm: chạy tối đa `concurrency` bài cùng lúc (mặc định 1). Thời gian đo là CPU time

@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
-import { mountEditor } from '../editor.js?v=c6565dcc';
-import { currentTheme, esc, go, renderAvatar, SHIMMER, SPINNER, toast, verdictLabel, verdictVar } from '../ui.js?v=2934f81a';
-import { compileErrorsHtml } from './problem-result.js?v=51250565';
+import { mountEditor } from '../editor.js?v=ebb38752';
+import { currentTheme, esc, go, renderAvatar, SHIMMER, SPINNER, toast, verdictLabel, verdictVar } from '../ui.js?v=50ff88ed';
+import { compileErrorsHtml } from './problem-result.js?v=df3d6695';
 
 const STORAGE_TABS_KEY = 'mj_playground_tabs_v3';
 const STORAGE_ACTIVE_KEY = 'mj_playground_active_tab_v3';
@@ -13,32 +13,40 @@ const TEMPLATES = {
   c: '#include <stdio.h>\n\nint main(void) {\n    printf("Hello, World!\\n");\n    return 0;\n}\n',
   cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Hello, World!\\n";\n    return 0;\n}\n',
   cpp14: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Hello, World!\\n";\n    return 0;\n}\n',
+  cpp20: '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Hello, World!\\n";\n    return 0;\n}\n',
   py: 'print("Hello, World!")\n',
   pypy3: 'print("Hello, World!")\n',
+  js: 'console.log("Hello, World!");\n',
 };
 
 const LANG_NAMES = {
   c: 'C (C11)',
   cpp: 'C++ (C++17)',
   cpp14: 'C++ (C++14)',
+  cpp20: 'C++ (C++20)',
   py: 'Python 3',
   pypy3: 'PyPy 3',
+  js: 'Node.js',
 };
 
 const LANG_EXTS = {
   c: 'c',
   cpp: 'cpp',
   cpp14: 'cpp',
+  cpp20: 'cpp',
   py: 'py',
   pypy3: 'py',
+  js: 'js',
 };
 
 const FILE_ACCEPTS = {
   c: '.c,text/x-c,text/plain',
   cpp: '.cpp,.cc,.cxx,.h,.hpp,text/x-c++src,text/plain',
   cpp14: '.cpp,.cc,.cxx,.h,.hpp,text/x-c++src,text/plain',
+  cpp20: '.cpp,.cc,.cxx,.h,.hpp,text/x-c++src,text/plain',
   py: '.py,text/x-python,text/plain',
   pypy3: '.py,text/x-python,text/plain',
+  js: '.js,.mjs,text/javascript,text/plain',
 };
 
 function defaultTermState() {

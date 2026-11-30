@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, go, renderAvatar, toast } from '../ui.js?v=2934f81a';
-import { confirmDialog, fmtAgo } from './kit.js?v=dafb460a';
+import { esc, go, renderAvatar, toast } from '../ui.js?v=50ff88ed';
+import { confirmDialog, fmtAgo } from './kit.js?v=a88e3827';
 
 export const USER_ROLE_TABS = [
   { key: 'all', label: 'Tất cả' },

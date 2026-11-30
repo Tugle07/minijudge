@@ -33,15 +33,43 @@ export const LANGS = {
   c: { name: 'C', badge: 'C11 · gcc', color: 'var(--fg2)' },
   cpp14: { name: 'C++14', badge: 'C++14 · g++', color: '#06b6d4' },
   cpp: { name: 'C++17', badge: 'C++17 · g++', color: '#3b82f6' },
+  cpp20: { name: 'C++20', badge: 'C++20 · g++', color: '#6366f1' },
   py: { name: 'Python 3', badge: 'Python 3', color: '#eab308' },
   pypy3: { name: 'PyPy 3', badge: 'PyPy 3', color: '#f97316' },
+  js: { name: 'Node.js', badge: 'JavaScript · Node', color: '#10b981' },
 };
 export const langName = (l = 'c') => {
-  const norm = l === 'python' || l === 'py3' ? 'py' : l === 'c++' || l === 'cpp17' ? 'cpp' : l === 'c++14' ? 'cpp14' : l === 'pypy' ? 'pypy3' : (l || 'c');
+  const norm =
+    l === 'python' || l === 'py3'
+      ? 'py'
+      : l === 'c++' || l === 'cpp17'
+        ? 'cpp'
+        : l === 'c++14'
+          ? 'cpp14'
+          : l === 'c++20'
+            ? 'cpp20'
+            : l === 'pypy'
+              ? 'pypy3'
+              : l === 'javascript' || l === 'node' || l === 'nodejs'
+                ? 'js'
+                : l || 'c';
   return LANGS[norm]?.name || 'C';
 };
 export const langBadge = (l = 'c') => {
-  const norm = l === 'python' || l === 'py3' ? 'py' : l === 'c++' || l === 'cpp17' ? 'cpp' : l === 'c++14' ? 'cpp14' : l === 'pypy' ? 'pypy3' : (l || 'c');
+  const norm =
+    l === 'python' || l === 'py3'
+      ? 'py'
+      : l === 'c++' || l === 'cpp17'
+        ? 'cpp'
+        : l === 'c++14'
+          ? 'cpp14'
+          : l === 'c++20'
+            ? 'cpp20'
+            : l === 'pypy'
+              ? 'pypy3'
+              : l === 'javascript' || l === 'node' || l === 'nodejs'
+                ? 'js'
+                : l || 'c';
   const info = LANGS[norm] || LANGS.c;
   return `<span class="pill mono" style="font-size:11px;padding:1px 6px;border-radius:4px;background:color-mix(in oklch, ${info.color} 15%, transparent);color:${info.color};font-weight:600;">${esc(info.name)}</span>`;
 };
