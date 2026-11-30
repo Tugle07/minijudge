@@ -773,12 +773,12 @@ describe('Classrooms 2-Column Workspace, TA Helpdesk, Subs Filter & Users Role T
     assert.equal(subsRes.data.rows.every((r) => r.username === 'sv_s2'), true, 'classId filter must scope submissions to Class A students');
   });
 
-  test('5. users.js & GET /api/admin/users expose taClasses and filter by 5 role tabs (Tất cả, Quản trị, Giảng viên, Trợ giảng đang gán, Sinh viên)', async () => {
+  test('5. users.js & GET /api/admin/users expose taClasses, online status and filter by role tabs', async () => {
     const usersMod = await import('../public/js/admin/users.js');
     assert.equal(Array.isArray(usersMod.USER_ROLE_TABS), true);
     assert.deepEqual(
       usersMod.USER_ROLE_TABS.map((t) => t.label),
-      ['Tất cả', 'Quản trị', 'Giảng viên', 'Trợ giảng đang gán', 'Sinh viên'],
+      ['Tất cả', 'Đang Online', 'Quản trị', 'Giảng viên', 'Trợ giảng đang gán', 'Sinh viên'],
     );
 
     const adminClient = client();
@@ -787,14 +787,21 @@ describe('Classrooms 2-Column Workspace, TA Helpdesk, Subs Filter & Users Role T
     const taUser = apiUsers.find((u) => u.username === 'sv_s1');
     assert.ok(taUser, 'sv_s1 must exist in /api/admin/users');
     assert.equal(Number(taUser.taClasses) >= 1, true, 'GET /api/admin/users must include taClasses >= 1 for assigned TA sv_s1');
+    const adminUser = apiUsers.find((u) => u.username === 'admin_u');
+    assert.equal(adminUser?.online, true, 'logged-in admin_u must be marked online');
 
     const tabsHtml = usersMod.userRoleTabsMarkup(apiUsers, 'ta');
     assert.equal(tabsHtml.includes('Tất cả'), true);
+    assert.equal(tabsHtml.includes('Đang Online'), true);
     assert.equal(tabsHtml.includes('Quản trị'), true);
     assert.equal(tabsHtml.includes('Giảng viên'), true);
     assert.equal(tabsHtml.includes('Trợ giảng đang gán'), true);
     assert.equal(tabsHtml.includes('Sinh viên'), true);
+    assert.equal(tabsHtml.includes('data-role-tab="online"'), true);
     assert.equal(tabsHtml.includes('data-role-tab="ta"'), true);
+
+    const filteredOnline = usersMod.filterUsersByRoleTab(apiUsers, 'online');
+    assert.equal(filteredOnline.some((u) => u.username === 'admin_u'), true);
 
     const filteredTa = usersMod.filterUsersByRoleTab(apiUsers, 'ta');
     assert.equal(filteredTa.some((u) => u.username === 'sv_s1'), true);

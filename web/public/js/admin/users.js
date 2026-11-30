@@ -2,13 +2,23 @@ import { api } from '../api.js?v=548eb69b';
 import { esc, go, renderAvatar, toast } from '../ui.js?v=50ff88ed';
 import { confirmDialog, fmtAgo } from './kit.js?v=a88e3827';
 
+export const ONLINE_WINDOW_MS = 15 * 60 * 1000;
+
 export const USER_ROLE_TABS = [
   { key: 'all', label: 'Tất cả' },
+  { key: 'online', label: 'Đang Online' },
   { key: 'admin', label: 'Quản trị' },
   { key: 'teacher', label: 'Giảng viên' },
   { key: 'ta', label: 'Trợ giảng đang gán' },
   { key: 'student', label: 'Sinh viên' },
 ];
+
+export function isUserOnline(u, now = Date.now()) {
+  if (!u || u.locked) return false;
+  if (typeof u.online === 'boolean') return u.online;
+  const ts = Number(u.last_seen || 0);
+  return ts > 0 && now - ts <= ONLINE_WINDOW_MS;
+}
 
 const COLS = [
   { key: 'username', label: 'Tên đăng nhập', defaultDir: 'asc', align: 'left', minWidth: '220px' },
@@ -21,6 +31,7 @@ const COLS = [
 export function matchesUserRoleTab(u, roleTab = 'all') {
   if (!u) return false;
   if (!roleTab || roleTab === 'all') return true;
+  if (roleTab === 'online') return isUserOnline(u);
   if (roleTab === 'ta') return Number(u.taClasses || 0) > 0;
   return u.role === roleTab;
 }
@@ -39,7 +50,10 @@ export function userRoleTabsMarkup(users = [], activeTab = 'all') {
     ${USER_ROLE_TABS.map((tab) => {
       const count = list.filter((u) => matchesUserRoleTab(u, tab.key)).length;
       const isOn = activeTab === tab.key;
-      return `<button type="button" role="tab" aria-selected="${isOn}" class="${isOn ? 'on' : ''}" data-role-tab="${esc(tab.key)}">${esc(tab.label)} <span class="mono" style="font-size:12px;opacity:${isOn ? '0.95' : '0.7'}">(${count})</span></button>`;
+      const dot = tab.key === 'online'
+        ? `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${isOn ? 'currentColor' : 'var(--ac)'};margin-right:5px;vertical-align:middle"></span>`
+        : '';
+      return `<button type="button" role="tab" aria-selected="${isOn}" class="${isOn ? 'on' : ''}" data-role-tab="${esc(tab.key)}">${dot}${esc(tab.label)} <span class="mono" style="font-size:12px;opacity:${isOn ? '0.95' : '0.7'}">(${count})</span></button>`;
     }).join('')}
   </div>`;
 }
@@ -61,6 +75,7 @@ export async function render(ctx) {
       <input class="ctl" data-q placeholder="Tìm người dùng (MSSV, tên)" style="flex:1 1 220px;max-width:300px" />
       <select class="ctl" data-role-filter aria-label="Lọc theo vai trò" style="flex:0 0 auto">
         <option value="all">Tất cả vai trò</option>
+        <option value="online">Đang Online</option>
         <option value="admin">Quản trị (Admin)</option>
         <option value="teacher">Giảng viên</option>
         <option value="ta">Trợ giảng đang gán</option>
@@ -173,7 +188,9 @@ export async function render(ctx) {
             <b class="mono" style="font-size:14.5px">${u.solved}</b>
           </td>
           <td class="muted" style="text-align:center;white-space:nowrap">
-            ${fmtAgo(u.last_seen)}
+            ${isUserOnline(u)
+              ? `<span style="display:inline-flex;align-items:center;gap:5px;color:var(--ac);font-weight:600"><span style="width:7px;height:7px;border-radius:50%;background:currentColor"></span>Online</span>`
+              : fmtAgo(u.last_seen)}
           </td>
           <td style="text-align:center;white-space:nowrap">
             <span style="display:inline-flex;align-items:center;justify-content:center;gap:6px;color:${stColor};font-size:13.5px;font-weight:500">

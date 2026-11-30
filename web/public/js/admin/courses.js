@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
 import { esc, toast } from '../ui.js?v=50ff88ed';
 import { confirmDialog } from './kit.js?v=a88e3827';
-import { openCourseEditor } from './course-editor.js?v=7d64aa1e';
+import { openCourseEditor } from './course-editor.js?v=f0993252';
 import { openCourseShareModal } from './course-share-modal.js?v=285de795';
 
 export const THEMES = [

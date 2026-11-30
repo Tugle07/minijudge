@@ -727,6 +727,8 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       const owner = String(m?.ownerUsername || '').trim().toLowerCase();
       if (owner) courseCounts.set(owner, (courseCounts.get(owner) || 0) + 1);
     }
+    const now = Date.now();
+    const ONLINE_WINDOW_MS = 15 * 60 * 1000;
     const rows = db
       .prepare(
         `SELECT u.id, u.username, u.full_name AS fullName, u.avatar, u.role, u.locked, u.last_seen, u.created_at,
@@ -738,6 +740,7 @@ export function adminRoutes({ db, catalog, auth, queue, judge, settings, adminSt
       .all(...params)
       .map((u) => ({
         ...u,
+        online: Boolean(!u.locked && u.last_seen && now - Number(u.last_seen) <= ONLINE_WINDOW_MS),
         courseCount: courseCounts.get(String(u.username || '').toLowerCase()) || 0,
       }));
     res.json(rows);
