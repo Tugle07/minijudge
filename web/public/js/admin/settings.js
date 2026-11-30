@@ -2,10 +2,10 @@ import { api } from '../api.js?v=548eb69b';
 import { esc, toast } from '../ui.js?v=2934f81a';
 import { confirmDialog } from './kit.js?v=dafb460a';
 
-const randomCode = () => `K67-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+const randomCode = () => `MJ-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
 export async function render(ctx) {
-  ctx.setHead({ crumb: 'Cài đặt', title: 'Cài đặt', actions: '<button class="btn-dark" data-save>Lưu thay đổi</button>' });
+  ctx.setHead({ crumb: 'Hệ thống', title: 'Cài đặt hệ thống', actions: '<button class="btn-dark" data-save>Lưu thay đổi</button>' });
   const s = await api('/api/admin/settings');
   if (!Array.isArray(s.allowedLangs)) s.allowedLangs = ['c'];
   if (s.registerCode === undefined) s.registerCode = '';
@@ -15,101 +15,84 @@ export async function render(ctx) {
       <div style="max-width:760px;display:flex;flex-direction:column;gap:18px">
         
         <!-- CÀI ĐẶT ĐĂNG KÝ TÀI KHOẢN -->
-        <div class="panel pad" style="padding:22px;gap:16px">
+        <div class="panel pad" style="padding:20px;gap:14px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
-            <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:3px">
-              <div style="display:flex;align-items:center;gap:8px">
-                <b style="font-weight:800;font-size:16.5px">Cho phép Đăng ký tài khoản mới</b>
-                ${s.allowRegister 
-                  ? '<span class="vis-chip vis-chip--public">✓ Đang mở đăng ký</span>'
-                  : '<span class="vis-chip vis-chip--danger">🔒 Đang khóa đăng ký</span>'
-                }
-              </div>
-              <span class="muted" style="font-size:13.5px">Bật để Sinh viên và Giảng viên có thể tự tạo tài khoản trên trang đăng ký (Giảng viên được tự tạo lớp và học liệu độc lập).</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <b style="font-weight:800;font-size:16px">Đăng ký tài khoản mới</b>
+              ${s.allowRegister 
+                ? '<span class="vis-chip vis-chip--public">✓ Đang mở</span>'
+                : '<span class="vis-chip vis-chip--danger">🔒 Đang khóa</span>'
+              }
             </div>
             <button role="switch" aria-checked="${s.allowRegister}" aria-label="Cho phép đăng ký mới" class="switch ${s.allowRegister ? 'on' : ''}" data-toggle-register><span></span></button>
           </div>
 
           ${s.allowRegister ? `
-            <div style="height:1px;background:var(--line);margin:4px 0"></div>
+            <div style="height:1px;background:var(--line)"></div>
 
-            <div style="display:flex;flex-direction:column;gap:12px">
-              <b style="font-weight:700;font-size:15px">Chế độ đăng ký tài khoản</b>
-
-              <!-- Radio Option 1: Đăng ký tự do (cho học sinh vãng lai) -->
-              <label style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:var(--bg);border:1.5px solid ${!s.registerCode ? 'var(--ac)' : 'var(--line2)'};border-radius:var(--r-md);cursor:pointer;transition:border-color .15s">
-                <input type="radio" name="reg_mode" value="free" ${!s.registerCode ? 'checked' : ''} style="width:18px;height:18px;margin-top:2px;accent-color:var(--ac);cursor:pointer">
-                <div style="flex:1">
-                  <div style="font-weight:700;font-size:14px;color:var(--fg);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                    <span>🌐 Đăng ký tự do (Không cần mã lớp)</span>
-                    <span class="vis-chip vis-chip--unlisted">Phù hợp đa giảng viên &amp; học tự do</span>
-                  </div>
-                  <div class="faint" style="font-size:12.5px;margin-top:2px">Giảng viên và Sinh viên chỉ cần nhập Tên đăng nhập &amp; Mật khẩu là tạo được tài khoản ngay.</div>
-                </div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <label style="display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--bg);border:1.5px solid ${!s.registerCode ? 'var(--ac)' : 'var(--line2)'};border-radius:var(--r-md);cursor:pointer">
+                <input type="radio" name="reg_mode" value="free" ${!s.registerCode ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--ac);cursor:pointer">
+                <span style="font-weight:700;font-size:14px;color:var(--fg)">🌐 Đăng ký tự do</span>
               </label>
 
-              <!-- Radio Option 2: Yêu cầu mã lớp -->
-              <label style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;background:var(--bg);border:1.5px solid ${s.registerCode ? 'var(--ac)' : 'var(--line2)'};border-radius:var(--r-md);cursor:pointer;transition:border-color .15s">
-                <input type="radio" name="reg_mode" value="code" ${s.registerCode ? 'checked' : ''} style="width:18px;height:18px;margin-top:2px;accent-color:var(--ac);cursor:pointer">
-                <div style="flex:1">
-                  <div style="font-weight:700;font-size:14px;color:var(--fg)">🔒 Yêu cầu Mã lớp / Mã mời khi đăng ký</div>
-                  <div class="faint" style="font-size:12.5px;margin-top:2px">Chỉ người có mã lớp chính xác do bạn cấp mới được tạo tài khoản.</div>
-                  
-                  ${s.registerCode !== '' ? `
-                    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px" onclick="event.stopPropagation()">
-                      <input type="text" class="input font-mono" data-reg-code-input value="${esc(s.registerCode)}" placeholder="vd. K67-KTLT..." style="flex:1 1 180px;height:36px;font-size:14px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase" />
-                      <button class="btn-line" type="button" style="height:36px" data-copy-code>Sao chép</button>
-                      <button class="btn-line" type="button" style="height:36px" data-regen-code>Tạo mã ngẫu nhiên</button>
-                    </div>
-                  ` : ''}
+              <label style="display:flex;flex-direction:column;gap:10px;padding:11px 14px;background:var(--bg);border:1.5px solid ${s.registerCode ? 'var(--ac)' : 'var(--line2)'};border-radius:var(--r-md);cursor:pointer">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <input type="radio" name="reg_mode" value="code" ${s.registerCode ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--ac);cursor:pointer">
+                  <span style="font-weight:700;font-size:14px;color:var(--fg)">🔒 Yêu cầu mã mời hệ thống</span>
                 </div>
+                ${s.registerCode !== '' ? `
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-left:27px" onclick="event.stopPropagation()">
+                    <input type="text" class="input font-mono" data-reg-code-input value="${esc(s.registerCode)}" placeholder="vd. MJ-2026" style="flex:1 1 180px;height:36px;font-size:14px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase" />
+                    <button class="btn-line" type="button" style="height:36px" data-copy-code>Sao chép</button>
+                    <button class="btn-line" type="button" style="height:36px" data-regen-code>Tạo mã ngẫu nhiên</button>
+                  </div>
+                ` : ''}
               </label>
             </div>
           ` : ''}
         </div>
 
         <!-- NGÔN NGỮ LẬP TRÌNH -->
-        <div class="panel pad" style="padding:22px;gap:14px">
-          <div style="display:flex;flex-direction:column;gap:2px">
-            <b style="font-weight:800;font-size:16.5px">Ngôn ngữ lập trình được phép sử dụng</b>
-            <span class="muted" style="font-size:13.5px">Chọn các ngôn ngữ cho phép sinh viên nộp bài và chạy thử. Nếu chỉ chọn C, trình soạn thảo của sinh viên sẽ tự động khóa về chuẩn C11 và ẩn menu chọn ngôn ngữ (phù hợp tập trung cho môn KTLT).</span>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+        <div class="panel pad" style="padding:20px;gap:12px">
+          <b style="font-weight:800;font-size:16px">Ngôn ngữ lập trình</b>
+          <div style="display:flex;flex-direction:column;gap:10px">
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
-              <input type="checkbox" data-lang-opt="c" ${s.allowedLangs.includes('c') ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent);cursor:pointer">
+              <input type="checkbox" data-lang-opt="c" ${s.allowedLangs.includes('c') ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--accent);cursor:pointer">
               <span style="font-weight:600">C (C11)</span>
-              <span class="muted" style="font-size:13px">· gcc -std=c11 -O2</span>
+              <span class="muted mono" style="font-size:12.5px">gcc -std=c11 -O2</span>
             </label>
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
-              <input type="checkbox" data-lang-opt="cpp14" ${s.allowedLangs.includes('cpp14') ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent);cursor:pointer">
+              <input type="checkbox" data-lang-opt="cpp14" ${s.allowedLangs.includes('cpp14') ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--accent);cursor:pointer">
               <span style="font-weight:600">C++ (C++14)</span>
-              <span class="muted" style="font-size:13px">· g++ -std=c++14 -O2</span>
+              <span class="muted mono" style="font-size:12.5px">g++ -std=c++14 -O2</span>
             </label>
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
-              <input type="checkbox" data-lang-opt="cpp" ${s.allowedLangs.includes('cpp') ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent);cursor:pointer">
+              <input type="checkbox" data-lang-opt="cpp" ${s.allowedLangs.includes('cpp') ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--accent);cursor:pointer">
               <span style="font-weight:600">C++ (C++17)</span>
-              <span class="muted" style="font-size:13px">· g++ -std=c++17 -O2</span>
+              <span class="muted mono" style="font-size:12.5px">g++ -std=c++17 -O2</span>
             </label>
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
-              <input type="checkbox" data-lang-opt="py" ${s.allowedLangs.includes('py') ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent);cursor:pointer">
-              <span style="font-weight:600">Python (Python 3)</span>
-              <span class="muted" style="font-size:13px">· python 3.11</span>
+              <input type="checkbox" data-lang-opt="py" ${s.allowedLangs.includes('py') ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--accent);cursor:pointer">
+              <span style="font-weight:600">Python 3</span>
+              <span class="muted mono" style="font-size:12.5px">python 3.11</span>
             </label>
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
-              <input type="checkbox" data-lang-opt="pypy3" ${s.allowedLangs.includes('pypy3') ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent);cursor:pointer">
-              <span style="font-weight:600">Python (PyPy 3)</span>
-              <span class="muted" style="font-size:13px">· pypy 7.3 JIT</span>
+              <input type="checkbox" data-lang-opt="pypy3" ${s.allowedLangs.includes('pypy3') ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--accent);cursor:pointer">
+              <span style="font-weight:600">PyPy 3</span>
+              <span class="muted mono" style="font-size:12.5px">pypy 7.3 JIT</span>
             </label>
           </div>
         </div>
 
         <!-- THÔNG BÁO TRANG CHỦ -->
-        <div class="panel pad" style="padding:22px">
-          <div style="display:flex;flex-direction:column;gap:2px"><b style="font-weight:700;font-size:16.5px">Thông báo trang chủ</b><span class="muted" style="font-size:13.5px">Hiện dạng banner phía trên lưới khối bài tập. Để trống để ẩn.</span></div>
-          <textarea class="input" data-banner rows="3" maxlength="200" style="height:auto;padding:10px 12px;resize:vertical;margin-top:10px">${esc(s.banner)}</textarea>
-          <span class="faint" style="font-size:12.5px;text-align:right" data-bcount>${s.banner.length}/200</span>
-          <span style="font-size:12.5px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.04em;margin-top:6px">Xem trước</span>
-          <div data-bpreview style="margin-top:4px"></div>
+        <div class="panel pad" style="padding:20px;gap:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <b style="font-weight:800;font-size:16px">Thông báo trang chủ</b>
+            <span class="faint mono" style="font-size:12px" data-bcount>${s.banner.length}/200</span>
+          </div>
+          <textarea class="input" data-banner rows="3" maxlength="200" placeholder="Để trống để ẩn banner…" style="height:auto;padding:10px 12px;resize:vertical">${esc(s.banner)}</textarea>
+          <div data-bpreview></div>
         </div>
 
       </div>`;
