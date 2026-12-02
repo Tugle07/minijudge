@@ -5,14 +5,14 @@ import { SKELETON } from './kit.js?v=42739c4e';
 import { mobileNavMarkupForWorkspace, navMarkupForWorkspace, resolveWorkspace } from './workspaces.js?v=89cb0e07';
 import * as classesPage from './classes.js?v=2abb0401';
 import * as contestsPage from './contests.js?v=3249d8d0';
-import * as coursesPage from './courses.js?v=2fc2d267';
+import * as coursesPage from './courses.js?v=ffbaff34';
 import * as dashPage from './dash.js?v=f787ac3a';
-import * as materialsPage from './materials.js?v=00b01c13';
+import * as materialsPage from './materials.js?v=8954cd72';
 import * as probsPage from './probs.js?v=98a2cd9c';
 import * as setsPage from './sets.js?v=1f2a8b78';
 import * as settingsPage from './settings.js?v=f59926ee';
 import * as subsPage from './subs.js?v=0556991f';
-import * as usersPage from './users.js?v=fcbc03f3';
+import * as usersPage from './users.js?v=4fa76c5e';
 
 const root = document.getElementById('admin');
 const state = { me: null, cleanup: null, judgeDown: false, notifCtl: null };

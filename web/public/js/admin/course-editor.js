@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
 import { esc, toast } from '../ui.js?v=b26a450b';
-import { THEMES, getTheme } from './courses.js?v=f8e5fad0';
+import { THEMES, getTheme } from './courses.js?v=27dae5ba';
 import { openCourseShareModal } from './course-share-modal.js?v=25b71e27';
 
 const COURSE_ICONS = [
