@@ -913,12 +913,12 @@ export function renderClassDetailViewHtml({
           ? classSubs
               .map(
                 (s) => `
-            <button type="button" class="sub-row" data-open-sub="${s.id}" data-view-sub="${s.id}" style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 90px 90px 90px;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 14px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;font-size:13.5px">
+            <button type="button" class="sub-row" data-open-sub="${s.id}" data-view-sub="${s.id}" style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(80px,0.8fr) minmax(175px,auto) 85px 105px;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 14px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;font-size:13.5px">
               <span class="ellipsis"><b>${esc(s.full_name || s.username)}</b> <span class="mono faint">@${esc(s.username)}</span></span>
               <span class="mono ellipsis">${esc(s.problem_id)}</span>
-              <span>${vText(s.verdict || 'PENDING')}</span>
-              <span class="mono faint">${s.tests_passed ?? 0}/${s.test_count ?? 0} test</span>
-              <span class="faint" style="font-size:12px">${fmtAgo(s.created_at)}</span>
+              <span style="white-space:nowrap">${vText(s.verdict || 'PENDING')}</span>
+              <span class="mono faint" style="white-space:nowrap;text-align:right">${s.tests_passed ?? 0}/${s.test_count ?? 0} test</span>
+              <span class="faint" style="font-size:12px;white-space:nowrap;text-align:right">${fmtAgo(s.created_at)}</span>
             </button>`,
               )
               .join('')
