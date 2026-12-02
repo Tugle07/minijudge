@@ -5,9 +5,9 @@ import { SKELETON } from './kit.js?v=42739c4e';
 import { mobileNavMarkupForWorkspace, navMarkupForWorkspace, resolveWorkspace } from './workspaces.js?v=29705bf8';
 import * as classesPage from './classes.js?v=2d431281';
 import * as contestsPage from './contests.js?v=4dda7306';
-import * as coursesPage from './courses.js?v=f01d29ef';
+import * as coursesPage from './courses.js?v=b0a32503';
 import * as dashPage from './dash.js?v=b389d68d';
-import * as materialsPage from './materials.js?v=5a77300d';
+import * as materialsPage from './materials.js?v=89a369e8';
 import * as probsPage from './probs.js?v=98a2cd9c';
 import * as setsPage from './sets.js?v=1f2a8b78';
 import * as settingsPage from './settings.js?v=f59926ee';
@@ -266,6 +266,50 @@ document.addEventListener('click', async (e) => {
     el.innerHTML = themeBtnContent();
   });
 });
+
+/* Định vị menu ⋯ dạng fixed để không bao giờ bị cắt bởi overflow:auto của bảng/panel. */
+function positionRowMenu(btn) {
+  const m = btn?.nextElementSibling;
+  if (!m || !m.classList.contains('menu') || m.hidden) return;
+  const r = btn.getBoundingClientRect();
+  m.style.position = 'fixed';
+  m.style.right = 'auto';
+  m.style.bottom = 'auto';
+  m.style.zIndex = '200';
+  m.style.top = `${r.bottom + 6}px`;
+  m.style.left = '0px';
+  const mr = m.getBoundingClientRect();
+  const mw = mr.width || 200;
+  const mh = mr.height || 140;
+  let left = r.right - mw;
+  if (left < 8) left = 8;
+  if (left + mw > window.innerWidth - 8) left = Math.max(8, window.innerWidth - mw - 8);
+  let top = r.bottom + 6;
+  if (top + mh > window.innerHeight - 8 && r.top - mh - 6 >= 8) {
+    top = r.top - mh - 6;
+  }
+  m.style.left = `${Math.round(left)}px`;
+  m.style.top = `${Math.round(top)}px`;
+}
+
+document.addEventListener(
+  'click',
+  (e) => {
+    const btn = e.target.closest('.row-menu [data-menu]');
+    if (!btn) return;
+    queueMicrotask(() => positionRowMenu(btn));
+  },
+  true,
+);
+
+window.addEventListener(
+  'scroll',
+  (e) => {
+    if (e.target && e.target.closest?.('.row-menu .menu')) return;
+    document.querySelectorAll('.row-menu .menu:not([hidden])').forEach((m) => (m.hidden = true));
+  },
+  true,
+);
 
 /* Đóng mọi menu ⋯ khi bấm ra ngoài. */
 document.addEventListener('mousedown', (e) => {
