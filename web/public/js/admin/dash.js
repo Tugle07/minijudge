@@ -467,7 +467,7 @@ export async function render(ctx) {
     if (isTeacher) {
       ctx.setHead({
         crumb: 'Không gian làm việc',
-        title: 'Tổng quan Giảng dạy',
+        title: 'Tổng quan',
         actions: rangeSeg,
       });
     } else {
