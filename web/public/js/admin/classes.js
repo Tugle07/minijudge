@@ -295,43 +295,34 @@ export function renderClassListViewHtml({
               ${c.google_course_id ? '<span style="color:var(--ac);font-weight:700;font-size:12px" title="Đã liên kết Google Classroom">🔗 Classroom</span>' : ''}
             </div>
 
-            <div style="display:flex;flex-wrap:wrap;gap:6px">
-              <a class="btn-line" href="#/classes/${c.id}?tab=students" style="flex:1;height:32px;padding:0 8px;font-size:12px">👥 Sinh viên</a>
-              <a class="btn-line" href="#/classes/${c.id}?tab=assignments" style="flex:1;height:32px;padding:0 8px;font-size:12px">📋 Giao bài</a>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12.5px">
+              <a href="#/classes/${c.id}?tab=students" style="color:var(--fg2);font-weight:600;text-decoration:none">Sinh viên</a>
+              <span class="faint">·</span>
+              <a href="#/classes/${c.id}?tab=assignments" style="color:var(--fg2);font-weight:600;text-decoration:none">Giao bài</a>
+              <span class="faint">·</span>
               ${
                 isOwnerOrCo
-                  ? `<a class="btn-line" href="#/classes/${c.id}?tab=contests" style="flex:1;height:32px;padding:0 8px;font-size:12px">🏆 Kỳ thi</a>
-                     <a class="btn-line" href="#/classes/${c.id}?tab=grades" style="flex:1;height:32px;padding:0 8px;font-size:12px">📊 Điểm</a>`
-                  : `<a class="btn-line" href="#/classes/${c.id}?tab=support" style="flex:1;height:32px;padding:0 8px;font-size:12px">🆘 Hỗ trợ (${stuck})</a>`
+                  ? `<a href="#/classes/${c.id}?tab=grades" style="color:var(--fg2);font-weight:600;text-decoration:none">Bảng điểm</a>`
+                  : `<a href="#/classes/${c.id}?tab=support" style="color:var(--fg2);font-weight:600;text-decoration:none">Cần quan tâm (${stuck})</a>`
               }
             </div>
 
-            <div style="margin-top:auto;padding-top:10px;border-top:1px dashed var(--line2);display:flex;flex-direction:column;gap:8px">
-              ${
-                pend > 0
-                  ? `<a class="btn-primary" href="#/classes/${c.id}?tab=students" style="background:var(--tle);color:var(--on-accent);text-align:center;text-decoration:none;font-size:13px;font-weight:700;height:36px">
-                      🔔 Duyệt ${pend} sinh viên vào lớp →
-                    </a>`
-                  : ''
-              }
-              <a class="btn-primary" href="#/classes/${c.id}${myKind === 'ta' ? '?tab=support' : ''}" style="width:100%;height:38px;text-decoration:none;font-size:13.5px;font-weight:700">
+            <div style="margin-top:auto;padding-top:10px;border-top:1px dashed var(--line2);display:flex;align-items:center;gap:8px">
+              <a class="btn-primary" href="#/classes/${c.id}${myKind === 'ta' ? '?tab=support' : ''}" style="flex:1;height:36px;text-decoration:none;font-size:13.5px;font-weight:700">
                 ${myKind === 'ta' ? 'Vào trợ giảng lớp →' : 'Vào quản lý lớp →'}
               </a>
-              <div style="display:flex;align-items:center;gap:8px">
-                <a class="btn-ghost" href="/#/class/${c.id}" target="_blank" title="Vào lớp học sinh viên" style="flex:1;height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:600;text-decoration:none">
-                  🏫 Giao diện SV ↗
-                </a>
-                ${
-                  isOwnerOrCo
-                    ? `<a class="btn-ghost" href="/api/classes/${c.id}/export-gradebook" target="_blank" title="Xuất Bảng Điểm (.xlsx/.csv)" style="height:34px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:15px">📊</a>
-                       <a class="btn-ghost" href="/api/classes/${c.id}/export-dossier" target="_blank" title="Tải Hồ sơ Minh chứng (ZIP)" style="height:34px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:15px">📦</a>`
-                    : ''
-                }
-                ${
-                  isOwner
-                    ? `<button class="btn-ghost danger" type="button" data-delete-class="${c.id}" title="Xóa lớp học" style="height:34px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:15px">🗑️</button>`
-                    : ''
-                }
+              <div class="row-menu">
+                <button type="button" class="dots-btn" data-menu aria-haspopup="menu" aria-label="Thao tác khác" style="width:36px;height:36px;border:1px solid var(--line2);border-radius:var(--r-sm)">⋯</button>
+                <div class="menu" role="menu" hidden>
+                  <button type="button" data-open-student-view="${c.id}">🏫 Giao diện SV ↗</button>
+                  ${
+                    isOwnerOrCo
+                      ? `<button type="button" data-export-url="/api/classes/${c.id}/export-gradebook">📊 Xuất bảng điểm</button>
+                         <button type="button" data-export-url="/api/classes/${c.id}/export-dossier">📦 Hồ sơ ZIP</button>`
+                      : ''
+                  }
+                  ${isOwner ? `<button type="button" class="danger" data-delete-class="${c.id}">🗑️ Xóa lớp học</button>` : ''}
+                </div>
               </div>
             </div>
           </div>`;
@@ -1611,6 +1602,27 @@ export async function render(ctx) {
     // Tạo lớp học mới
     if (t.closest('[data-new-class]')) {
       showNewClassModal();
+      return;
+    }
+
+    const menuBtn = t.closest('[data-menu]');
+    if (menuBtn) {
+      e.stopPropagation();
+      const m = menuBtn.nextElementSibling;
+      ctx.page.querySelectorAll('.row-menu .menu').forEach((x) => x !== m && (x.hidden = true));
+      m.hidden = !m.hidden;
+      return;
+    }
+    const openSv = t.closest('[data-open-student-view]');
+    if (openSv) {
+      ctx.page.querySelectorAll('.row-menu .menu').forEach((x) => (x.hidden = true));
+      window.open(`/#/class/${openSv.dataset.openStudentView}`, '_blank');
+      return;
+    }
+    const exportBtn = t.closest('[data-export-url]');
+    if (exportBtn) {
+      ctx.page.querySelectorAll('.row-menu .menu').forEach((x) => (x.hidden = true));
+      window.open(exportBtn.dataset.exportUrl, '_blank');
       return;
     }
 
