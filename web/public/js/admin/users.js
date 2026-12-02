@@ -59,7 +59,7 @@ export function userRoleTabsMarkup(users = [], activeTab = 'all') {
 }
 
 export async function render(ctx) {
-  ctx.setHead({ crumb: 'Hệ thống', title: 'Người dùng & Vai trò' });
+  ctx.setHead({ crumb: 'Hệ thống', title: 'Người dùng' });
   let users = await api('/api/admin/users');
   let q = '';
   let roleFilter = ctx.query?.get('role') || 'all';

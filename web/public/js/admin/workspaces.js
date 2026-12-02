@@ -6,8 +6,8 @@ const ADMIN_NAV_GROUPS = [
     id: 'system',
     label: 'Hệ thống',
     items: [
-      { key: 'dash', label: 'Tổng quan Server & Judge', href: '#/dash', matchKeys: ['dash'] },
-      { key: 'users', label: 'Người dùng & Vai trò', href: '#/users', matchKeys: ['users'] },
+      { key: 'dash', label: 'Tổng quan', href: '#/dash', matchKeys: ['dash'] },
+      { key: 'users', label: 'Người dùng', href: '#/users', matchKeys: ['users'] },
       { key: 'settings', label: 'Cài đặt hệ thống', href: '#/settings', matchKeys: ['settings'] },
     ],
   },

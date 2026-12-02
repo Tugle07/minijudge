@@ -520,7 +520,7 @@ export async function render(ctx) {
     } else {
       ctx.setHead({
         crumb: 'Hệ thống',
-        title: 'Tổng quan Server & Judge',
+        title: 'Tổng quan',
         actions: rangeSeg,
       });
     }
