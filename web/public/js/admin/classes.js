@@ -375,6 +375,7 @@ export function renderClassDetailViewHtml({
   supportQueue = [],
   classSubs = null,
   classContests = null,
+  classGradebook = null,
   subFilter = { student: '', problem: '', verdict: '' },
   gradeSearch = '',
   activeTab = 'dashboard',
@@ -925,25 +926,36 @@ export function renderClassDetailViewHtml({
   // ==========================================
   else if (resolvedTab === 'grades' && perms.grades) {
     const q = String(gradeSearch || '').toLowerCase().trim();
-    const filtered = students.filter(
-      (s) => !q || String(s.username || '').toLowerCase().includes(q) || String(s.full_name || '').toLowerCase().includes(q),
+    const gb = classGradebook;
+    const cols = Array.isArray(gb?.columns) ? gb.columns : [];
+    const gbRows = Array.isArray(gb?.rows)
+      ? gb.rows
+      : students.map((s) => ({
+          id: s.id,
+          username: s.username,
+          fullName: s.full_name || '',
+          classSolved: s.solved_count || 0,
+          classTotal: 0,
+          cells: {},
+          avgScore: null,
+        }));
+    const filtered = gbRows.filter(
+      (r) => !q || String(r.username || '').toLowerCase().includes(q) || String(r.fullName || '').toLowerCase().includes(q),
     );
+    const totalColCount = 4 + cols.length;
 
     tabContent = `
-      <div style="display:flex;flex-direction:column;gap:16px">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-          <div>
-            <h3 style="margin:0;font-size:16.5px;font-weight:700">Bảng Tổng Hợp Kết Quả &amp; Hồ Sơ Minh Chứng</h3>
-            <div class="faint" style="font-size:13px">Xuất Excel báo cáo học phần và tải toàn bộ code sinh viên để lưu trữ kiểm định</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <a class="btn-dark" href="/api/classes/${c.id}/export-gradebook" target="_blank" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none">
-              📊 Xuất Bảng Điểm (.xlsx/.csv)
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <h3 style="margin:0;font-size:16.5px;font-weight:700">Bảng điểm lớp${cols.length ? ` (${cols.length} cột)` : ''}</h3>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <a class="btn-dark" href="/api/classes/${c.id}/export-gradebook" target="_blank" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;height:34px;font-size:13px">
+              📊 Xuất CSV
             </a>
             ${
               perms.manage
-                ? `<a class="btn-line" href="/api/classes/${c.id}/export-dossier" target="_blank" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:600">
-                    📦 Tải Hồ Sơ Minh Chứng (ZIP)
+                ? `<a class="btn-line" href="/api/classes/${c.id}/export-dossier" target="_blank" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:600;height:34px;font-size:13px">
+                    📦 Hồ sơ ZIP
                   </a>`
                 : ''
             }
@@ -951,55 +963,69 @@ export function renderClassDetailViewHtml({
         </div>
 
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <input class="ctl" data-grade-search placeholder="Tìm theo MSSV hoặc Họ tên…" value="${esc(gradeSearch)}" style="flex:1 1 240px;max-width:340px" />
-          <span class="count" style="margin-left:auto">${filtered.length} / ${students.length} sinh viên</span>
+          <input class="ctl" data-grade-search placeholder="Tìm theo họ tên hoặc @username…" value="${esc(gradeSearch)}" style="flex:1 1 240px;max-width:340px" />
+          <span class="count" style="margin-left:auto">${filtered.length} / ${gbRows.length} sinh viên</span>
         </div>
 
         <div class="panel" style="overflow:auto">
-          <table class="atable" style="width:100%;font-size:13.5px">
+          <table class="atable" style="width:100%;font-size:13px">
             <thead>
               <tr>
-                <th style="width:50px">STT</th>
-                <th style="width:140px">MSSV</th>
-                <th>Họ và Tên</th>
-                <th style="text-align:center;width:110px">Bài đã giải</th>
-                <th style="text-align:center;width:110px">Tổng nộp</th>
-                <th style="width:170px">Tiến độ hoàn thành</th>
-                <th style="text-align:center;width:120px">Trạng thái</th>
+                <th style="width:44px;text-align:center">#</th>
+                <th style="min-width:180px">Sinh viên</th>
+                ${cols
+                  .map(
+                    (col) => `
+                  <th style="text-align:center;min-width:115px;white-space:nowrap" title="${esc(col.title)}">
+                    <div class="ellipsis" style="max-width:140px;margin:0 auto">${col.type === 'contest' ? '🏆 ' : ''}${esc(col.title)}</div>
+                    <div class="faint mono" style="font-size:11px;font-weight:500">${col.type === 'contest' ? `/${col.maxValue} đ` : `/${col.maxValue} bài`}</div>
+                  </th>`,
+                  )
+                  .join('')}
+                <th style="text-align:center;width:96px;white-space:nowrap">Hoàn thành</th>
+                <th style="text-align:center;width:88px;white-space:nowrap">Điểm TB</th>
               </tr>
             </thead>
             <tbody>
               ${
-                filtered.length
-                  ? filtered
-                      .map((s, idx) => {
-                        const solved = s.solved_count || 0;
-                        const total = s.total_subs || 0;
-                        const percent = total > 0 ? Math.min(100, Math.round((solved / total) * 100)) : 0;
-                        const statusBadge =
-                          solved > 0
-                            ? `<span class="pill" style="padding:2px 8px;border-radius:var(--r-xs);background:color-mix(in oklch, var(--ac) 15%, transparent);color:var(--ac);font-size:12px;font-weight:600">Đã nộp bài</span>`
-                            : `<span class="pill" style="padding:2px 8px;border-radius:var(--r-xs);background:var(--bg3);color:var(--fg3);font-size:12px">Chưa nộp</span>`;
-                        return `
-                  <tr>
-                    <td style="color:var(--fg3)">${idx + 1}</td>
-                    <td><b class="mono" style="color:var(--ac)">${esc(s.username)}</b></td>
-                    <td style="font-weight:600">${esc(s.full_name || 'Chưa cập nhật')}</td>
-                    <td style="text-align:center"><b style="color:var(--ac);font-size:14px">${solved}</b></td>
-                    <td style="text-align:center;color:var(--fg2)">${total}</td>
-                    <td>
-                      <div style="display:flex;align-items:center;gap:8px">
-                        <div class="progress" style="flex:1">
-                          <div style="width:${percent}%;background:var(--ac)"></div>
-                        </div>
-                        <span class="mono faint" style="font-size:11.5px;min-width:32px">${percent}%</span>
-                      </div>
-                    </td>
-                    <td style="text-align:center">${statusBadge}</td>
-                  </tr>`;
-                      })
-                      .join('')
-                  : `<tr><td colspan="7" style="padding:32px;text-align:center;color:var(--fg3)">Không tìm thấy sinh viên nào phù hợp.</td></tr>`
+                gb === null
+                  ? `<tr><td colspan="${totalColCount}" style="padding:28px;text-align:center;color:var(--fg3)">Đang tải bảng điểm…</td></tr>`
+                  : filtered.length
+                    ? filtered
+                        .map((r, idx) => {
+                          const avgColor =
+                            r.avgScore === null
+                              ? 'var(--fg3)'
+                              : r.avgScore >= 5
+                                ? 'var(--ac)'
+                                : 'var(--wa)';
+                          return `
+                    <tr>
+                      <td style="text-align:center;color:var(--fg3)">${idx + 1}</td>
+                      <td>
+                        <div style="font-weight:600">${esc(r.fullName || r.username)}</div>
+                        <div class="mono faint" style="font-size:11.5px">@${esc(r.username)}</div>
+                      </td>
+                      ${cols
+                        .map((col) => {
+                          const cell = r.cells?.[col.key];
+                          if (!cell) return '<td style="text-align:center;color:var(--fg3)">—</td>';
+                          const sc = cell.score10;
+                          const scColor = sc === null ? 'var(--fg3)' : sc >= 8 ? 'var(--ac)' : sc >= 5 ? 'var(--fg)' : 'var(--wa)';
+                          const sub = col.type === 'contest' ? `${cell.earned}/${cell.maxScore}` : `${cell.solved}/${cell.total}`;
+                          return `
+                        <td style="text-align:center;white-space:nowrap">
+                          <div class="mono" style="font-weight:700;font-size:13.5px;color:${scColor}">${sc !== null ? sc.toFixed(1) : '—'}</div>
+                          <div class="mono faint" style="font-size:11px">${sub}</div>
+                        </td>`;
+                        })
+                        .join('')}
+                      <td class="mono" style="text-align:center;white-space:nowrap;font-weight:600">${r.classSolved}/${r.classTotal}</td>
+                      <td class="mono" style="text-align:center;white-space:nowrap;font-weight:800;font-size:14px;color:${avgColor}">${r.avgScore !== null ? r.avgScore.toFixed(1) : '—'}</td>
+                    </tr>`;
+                        })
+                        .join('')
+                    : `<tr><td colspan="${totalColCount}" style="padding:28px;text-align:center;color:var(--fg3)">Không tìm thấy sinh viên nào phù hợp.</td></tr>`
               }
             </tbody>
           </table>
@@ -1207,6 +1233,7 @@ export async function render(ctx) {
   let supportQueue = [];
   let classSubs = null;
   let classContests = null;
+  let classGradebook = null;
   let subFilter = { student: '', problem: '', verdict: '' };
   let invites = [];
   let activeTab = '';
@@ -1260,6 +1287,7 @@ export async function render(ctx) {
         if (currentClass?.classroom?.id !== clsData?.classroom?.id) {
           classSubs = null;
           classContests = null;
+          classGradebook = null;
         }
         currentClass = clsData;
         classDashboard = dashData;
@@ -1293,6 +1321,7 @@ export async function render(ctx) {
       supportQueue = [];
       classSubs = null;
       classContests = null;
+      classGradebook = null;
       try {
         classes = await api('/api/classes');
       } catch {
@@ -1362,6 +1391,7 @@ export async function render(ctx) {
 
     if (activeTab === 'submissions' && classSubs === null) queueMicrotask(loadClassSubs);
     if (activeTab === 'contests' && classContests === null && perms.grades) queueMicrotask(loadClassContests);
+    if (activeTab === 'grades' && classGradebook === null && perms.grades) queueMicrotask(loadClassGradebook);
 
     if (ctx.setHead) {
       const rootLabel = mode === 'admin' ? 'Giám sát lớp học' : mode === 'ta' ? 'Lớp trợ giảng' : 'Lớp của tôi';
@@ -1398,6 +1428,7 @@ export async function render(ctx) {
       supportQueue,
       classSubs,
       classContests,
+      classGradebook,
       subFilter,
       gradeSearch,
       activeTab,
@@ -1468,6 +1499,7 @@ export async function render(ctx) {
       draw();
       if (activeTab === 'submissions' && classSubs === null) loadClassSubs();
       if (activeTab === 'contests' && classContests === null) loadClassContests();
+      if (activeTab === 'grades' && classGradebook === null) loadClassGradebook();
       return;
     }
 
@@ -1843,6 +1875,20 @@ export async function render(ctx) {
     }
     subsLoading = false;
     if (activeTab === 'submissions') draw();
+  }
+
+  let gradebookLoading = false;
+  async function loadClassGradebook() {
+    if (gradebookLoading || !currentClass?.classroom?.id) return;
+    gradebookLoading = true;
+    try {
+      classGradebook = await api(`/api/classes/${currentClass.classroom.id}/gradebook`);
+    } catch {
+      classGradebook = { columns: [], totalClassProblems: 0, rows: [] };
+    } finally {
+      gradebookLoading = false;
+    }
+    draw();
   }
 
   let contestsLoading = false;

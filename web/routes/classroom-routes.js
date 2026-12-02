@@ -1565,7 +1565,208 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
     res.json({ ok: true });
   });
 
-  // Xuất Bảng Điểm Lớp học (CSV chuẩn UTF-8 BOM cho Excel mở không lỗi font)
+  const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+  function buildClassGradebook(classId) {
+    const students = db.prepare(`
+      SELECT u.id, u.username, u.full_name, u.last_seen,
+             (SELECT count(1) FROM submissions WHERE user_id = u.id) as total_subs
+      FROM classroom_students cs
+      JOIN users u ON u.id = cs.user_id
+      WHERE cs.classroom_id = ? AND (cs.status = 'approved' OR cs.status IS NULL)
+      ORDER BY u.username ASC
+    `).all(classId);
+
+    const assignments = db.prepare(`
+      SELECT ca.id, ca.title, ca.problem_set_id, ca.is_timed, ca.deadline, ps.data AS ps_data
+      FROM classroom_assignments ca
+      LEFT JOIN problem_sets ps ON ps.id = ca.problem_set_id
+      WHERE ca.classroom_id = ?
+      ORDER BY ca.created_at ASC, ca.id ASC
+    `).all(classId);
+
+    const allClassPids = new Set();
+    const assignmentCols = assignments.map((a) => {
+      let pids = [];
+      const catSet = a.problem_set_id ? catalog?.setMap?.get(a.problem_set_id) : null;
+      if (catSet && Array.isArray(catSet.problems)) {
+        pids = catSet.problems.map(String);
+      } else if (a.ps_data) {
+        try {
+          const parsed = typeof a.ps_data === 'string' ? JSON.parse(a.ps_data) : a.ps_data;
+          if (Array.isArray(parsed?.problems)) pids = parsed.problems.map(String);
+        } catch {}
+      }
+      pids = [...new Set(pids)];
+      for (const pid of pids) allClassPids.add(pid);
+      return {
+        key: `a_${a.id}`,
+        type: 'assignment',
+        id: a.id,
+        title: a.title || a.problem_set_id || `Bài giao #${a.id}`,
+        isTimed: Boolean(a.is_timed),
+        problemIds: pids,
+        maxValue: pids.length,
+      };
+    });
+
+    const contestCols = [];
+    try {
+      const contestRows = db.prepare('SELECT id, title, start_at, status, settings FROM contests ORDER BY start_at ASC, id ASC').all();
+      for (const ct of contestRows) {
+        let st = {};
+        try { st = JSON.parse(ct.settings || '{}'); } catch {}
+        if (!Array.isArray(st.classIds) || !st.classIds.some((cid) => Number(cid) === Number(classId))) continue;
+        const cps = db.prepare('SELECT problem_id, subtasks FROM contest_problems WHERE contest_id = ?').all(ct.id);
+        let maxScore = 0;
+        for (const cp of cps) {
+          let subs = [];
+          try { subs = JSON.parse(cp.subtasks || '[]'); } catch {}
+          if (Array.isArray(subs) && subs.length) {
+            maxScore += subs.reduce((acc, s) => acc + (Number(s?.points) || 0), 0);
+          } else {
+            maxScore += 100;
+          }
+        }
+        contestCols.push({
+          key: `c_${ct.id}`,
+          type: 'contest',
+          id: ct.id,
+          title: ct.title || `Kỳ thi #${ct.id}`,
+          maxValue: maxScore,
+        });
+      }
+    } catch {}
+
+    const studentIds = students.map((s) => s.id);
+    const acByUser = new Map();
+    if (studentIds.length && allClassPids.size) {
+      const uPh = studentIds.map(() => '?').join(',');
+      const pArr = [...allClassPids];
+      const pPh = pArr.map(() => '?').join(',');
+      const acRows = db.prepare(`
+        SELECT DISTINCT user_id, problem_id
+        FROM submissions
+        WHERE user_id IN (${uPh}) AND problem_id IN (${pPh}) AND verdict = 'AC' AND contest_id IS NULL
+      `).all(...studentIds, ...pArr);
+      for (const r of acRows) {
+        if (!acByUser.has(r.user_id)) acByUser.set(r.user_id, new Set());
+        acByUser.get(r.user_id).add(String(r.problem_id));
+      }
+    }
+
+    const contestScoreByKey = new Map();
+    if (studentIds.length && contestCols.length) {
+      const uPh = studentIds.map(() => '?').join(',');
+      const cIds = contestCols.map((c) => c.id);
+      const cPh = cIds.map(() => '?').join(',');
+      const bestRows = db.prepare(`
+        SELECT contest_id, user_id, problem_id, MAX(COALESCE(score, 0)) AS best_score
+        FROM submissions
+        WHERE contest_id IN (${cPh}) AND user_id IN (${uPh}) AND verdict != 'PENDING'
+        GROUP BY contest_id, user_id, problem_id
+      `).all(...cIds, ...studentIds);
+      for (const r of bestRows) {
+        const k = `c_${r.contest_id}:${r.user_id}`;
+        contestScoreByKey.set(k, (contestScoreByKey.get(k) || 0) + (Number(r.best_score) || 0));
+      }
+    }
+
+    const columns = [
+      ...assignmentCols.map(({ problemIds: _p, ...rest }) => rest),
+      ...contestCols,
+    ];
+
+    const rows = students.map((s) => {
+      const userAc = acByUser.get(s.id) || new Set();
+      const cells = {};
+      const scores10 = [];
+
+      for (const col of assignmentCols) {
+        let solved = 0;
+        for (const pid of col.problemIds) {
+          if (userAc.has(pid)) solved += 1;
+        }
+        const total = col.problemIds.length;
+        const score10 = total > 0 ? Math.round((solved / total) * 100) / 10 : null;
+        cells[col.key] = { solved, total, score10 };
+        if (score10 !== null) scores10.push(score10);
+      }
+
+      for (const col of contestCols) {
+        const earned = contestScoreByKey.get(`${col.key}:${s.id}`) || 0;
+        const maxScore = col.maxValue;
+        const score10 = maxScore > 0 ? Math.round((earned / maxScore) * 100) / 10 : null;
+        cells[col.key] = { earned, maxScore, score10 };
+        if (score10 !== null) scores10.push(score10);
+      }
+
+      const avgScore = scores10.length
+        ? Math.round((scores10.reduce((a, b) => a + b, 0) / scores10.length) * 10) / 10
+        : null;
+
+      return {
+        id: s.id,
+        username: s.username,
+        fullName: s.full_name || '',
+        lastSeen: s.last_seen || null,
+        totalSubs: Number(s.total_subs || 0),
+        classSolved: userAc.size,
+        classTotal: allClassPids.size,
+        cells,
+        avgScore,
+      };
+    });
+
+    return {
+      columns,
+      totalClassProblems: allClassPids.size,
+      rows,
+    };
+  }
+
+  function gradebookToCsv(gb) {
+    const header = [
+      'STT',
+      'Username',
+      'Họ và Tên',
+      ...gb.columns.map((col) => (col.type === 'contest' ? `${col.title} (/${col.maxValue})` : `${col.title} (/${col.maxValue} bài)`)),
+      `Hoàn thành lớp (/${gb.totalClassProblems})`,
+      'Điểm TB (thang 10)',
+    ];
+    let csv = `\uFEFF${header.map(csvEsc).join(',')}\r\n`;
+    gb.rows.forEach((r, idx) => {
+      const colVals = gb.columns.map((col) => {
+        const cell = r.cells[col.key];
+        if (!cell) return '';
+        if (col.type === 'contest') return `${cell.earned}/${cell.maxScore} (${cell.score10 ?? 0})`;
+        return `${cell.solved}/${cell.total} (${cell.score10 ?? 0})`;
+      });
+      const line = [
+        idx + 1,
+        r.username,
+        r.fullName || '',
+        ...colVals,
+        `${r.classSolved}/${r.classTotal}`,
+        r.avgScore !== null ? r.avgScore : '',
+      ];
+      csv += `${line.map(csvEsc).join(',')}\r\n`;
+    });
+    return csv;
+  }
+
+  // API Bảng điểm nhiều cột (JSON cho giao diện quản lý lớp)
+  router.get('/classes/:id/gradebook', requireUser, (req, res) => {
+    const classId = Number(req.params.id);
+    const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
+    if (!cls) return res.status(404).json({ error: 'Không tìm thấy lớp học' });
+    if (!can('grades', cls, req.user)) {
+      return res.status(403).json({ error: 'Bạn không có quyền xem bảng điểm lớp này' });
+    }
+    res.json(buildClassGradebook(classId));
+  });
+
+  // Xuất Bảng Điểm Lớp học (CSV nhiều cột chuẩn UTF-8 BOM cho Excel mở không lỗi font)
   router.get('/classes/:id/export-gradebook', requireUser, (req, res) => {
     const classId = Number(req.params.id);
     const cls = db.prepare('SELECT * FROM classrooms WHERE id = ?').get(classId);
@@ -1574,24 +1775,8 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
       return res.status(403).send('Bạn không có quyền xuất bảng điểm lớp này');
     }
 
-    const students = db.prepare(`
-      SELECT u.username as mssv, u.full_name,
-             (SELECT count(distinct problem_id) FROM submissions WHERE user_id = u.id AND verdict = 'AC') as solved_count,
-             (SELECT count(1) FROM submissions WHERE user_id = u.id) as total_subs,
-             u.last_seen
-      FROM classroom_students cs
-      JOIN users u ON u.id = cs.user_id
-      WHERE cs.classroom_id = ?
-      ORDER BY u.username ASC
-    `).all(classId);
-
-    let csv = '\uFEFFSTT,MSSV,Họ và Tên,Số Bài Đã Giải (AC),Tổng Lượt Nộp,Hoạt Động Cuối,Trạng Thái\r\n';
-    students.forEach((s, idx) => {
-      const lastSeenStr = s.last_seen ? new Date(s.last_seen).toLocaleDateString('vi-VN') : 'Chưa đăng nhập';
-      const status = s.solved_count > 0 ? 'Đã làm bài' : 'Chưa làm bài';
-      csv += `${idx + 1},"${s.mssv}","${s.full_name || ''}",${s.solved_count},${s.total_subs},"${lastSeenStr}","${status}"\r\n`;
-    });
-
+    const gb = buildClassGradebook(classId);
+    const csv = gradebookToCsv(gb);
     const safeName = (cls.class_code || 'Lop').replace(/[^a-zA-Z0-9_-]/g, '_');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="Bang_Diem_${safeName}.csv"`);
@@ -1607,24 +1792,11 @@ export function createClassroomRouter(db, auth, classroomService, catalog, setti
       return res.status(403).send('Chỉ giảng viên phụ trách lớp mới có quyền tải hồ sơ mã nguồn của sinh viên lớp này');
     }
 
-    const students = db.prepare(`
-      SELECT u.id, u.username as mssv, u.full_name,
-             (SELECT count(distinct problem_id) FROM submissions WHERE user_id = u.id AND verdict = 'AC') as solved_count,
-             (SELECT count(1) FROM submissions WHERE user_id = u.id) as total_subs,
-             u.last_seen
-      FROM classroom_students cs
-      JOIN users u ON u.id = cs.user_id
-      WHERE cs.classroom_id = ?
-      ORDER BY u.username ASC
-    `).all(classId);
+    const gb = buildClassGradebook(classId);
+    const students = gb.rows.map((r) => ({ id: r.id, mssv: r.username, full_name: r.fullName }));
 
-    // 1. Tạo CSV bảng điểm
-    let csv = '\uFEFFSTT,MSSV,Họ và Tên,Số Bài Đã Giải (AC),Tổng Lượt Nộp,Hoạt Động Cuối,Trạng Thái\r\n';
-    students.forEach((s, idx) => {
-      const lastSeenStr = s.last_seen ? new Date(s.last_seen).toLocaleDateString('vi-VN') : 'Chưa đăng nhập';
-      const status = s.solved_count > 0 ? 'Đã làm bài' : 'Chưa làm bài';
-      csv += `${idx + 1},"${s.mssv}","${s.full_name || ''}",${s.solved_count},${s.total_subs},"${lastSeenStr}","${status}"\r\n`;
-    });
+    // 1. Tạo CSV bảng điểm nhiều cột
+    const csv = gradebookToCsv(gb);
 
     const entries = [];
     const safeClassCode = (cls.class_code || 'Lop').replace(/[^a-zA-Z0-9_-]/g, '_');
