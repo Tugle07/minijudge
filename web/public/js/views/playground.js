@@ -275,8 +275,9 @@ export async function render(ctx) {
             </div>
             <div class="pg-status-right">
               <span data-pg-lint-status class="faint">Sẵn sàng</span>
-              <label class="assist-toggle" title="Gợi ý từ khóa và hàm khi gõ" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
-                <input type="checkbox" data-pg-assist style="accent-color:var(--accent);cursor:pointer" />
+              <label class="assist-toggle" title="Gợi ý từ khóa và hàm khi gõ">
+                <input type="checkbox" data-pg-assist role="switch" />
+                <span class="sw" aria-hidden="true"></span>
                 <span>Gợi ý code</span>
               </label>
             </div>

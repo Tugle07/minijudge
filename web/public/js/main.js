@@ -11,7 +11,7 @@ import * as profileView from './views/profile.js?v=23e8fb31';
 import * as courseView from './views/course.js?v=62b9a533';
 import * as setView from './views/set.js?v=ebf75e1b';
 import * as classView from './views/class.js?v=118d8587';
-import * as playgroundView from './views/playground.js?v=17b56a20';
+import * as playgroundView from './views/playground.js?v=47f451f6';
 import { mountNotificationBell } from './notifications.js?v=4261acbb';
 
 try { sessionStorage.removeItem('mj_dismiss_gclass_prompt'); } catch {}
