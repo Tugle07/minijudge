@@ -61,9 +61,8 @@
 /* Thẻ định danh Không gian làm việc trên đỉnh Sidebar */
 .ws-identity-card {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
+  align-items: center;
+  padding: 8px 12px;
   border-radius: var(--r-md);
   border: var(--bw, 1.5px) solid var(--ink, var(--line2));
   background: var(--ws-soft);

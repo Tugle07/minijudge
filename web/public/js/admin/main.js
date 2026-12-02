@@ -5,9 +5,9 @@ import { SKELETON } from './kit.js?v=a88e3827';
 import { mobileNavMarkupForWorkspace, navMarkupForWorkspace, resolveWorkspace } from './workspaces.js?v=29705bf8';
 import * as classesPage from './classes.js?v=8f53d1d8';
 import * as contestsPage from './contests.js?v=bd05b63b';
-import * as coursesPage from './courses.js?v=c7f1af39';
+import * as coursesPage from './courses.js?v=ac64a6ab';
 import * as dashPage from './dash.js?v=e3bbbac2';
-import * as materialsPage from './materials.js?v=cf3e34da';
+import * as materialsPage from './materials.js?v=c931e0a7';
 import * as probsPage from './probs.js?v=848d2392';
 import * as setsPage from './sets.js?v=59c11b4a';
 import * as settingsPage from './settings.js?v=25d906a0';
@@ -37,12 +37,6 @@ const PAGE_HANDLERS = {
   users: usersPage,
   settings: settingsPage,
 };
-
-function workspaceSubtitle(mode) {
-  if (mode === 'admin') return 'Vận hành Server, Học liệu chuẩn & Giám sát chỉ đọc';
-  if (mode === 'teacher') return 'Quản lý lớp, khóa bài tập & kỳ thi độc lập';
-  return 'Hàng đợi hỗ trợ code & duyệt sinh viên';
-}
 
 function mountShellNotifBell() {
   state.notifCtl?.destroy();
@@ -119,7 +113,6 @@ function shell(ws) {
       </a>
       <div class="ws-identity-card">
         <div class="ws-badge ws-badge--${esc(ws.mode)}" data-ws-badge>${esc(ws.roleLabel)}</div>
-        <div class="ws-identity-sub">${esc(workspaceSubtitle(ws.mode))}</div>
       </div>
       <div class="side-nav-scroll">
         ${navMarkupForWorkspace(ws, { activeRoute: ws.routeKey, judgeDown: state.judgeDown })}
