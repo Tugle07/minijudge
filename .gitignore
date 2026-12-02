@@ -18,3 +18,7 @@ bang-diem-*.csv
 docs/Tai_Khoan/
 scratch/
 problems-28tech/
+
+__pycache__/
+*.pyc
+*.bundle
