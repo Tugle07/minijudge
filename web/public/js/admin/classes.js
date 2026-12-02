@@ -797,8 +797,8 @@ export function renderClassDetailViewHtml({
                 <th>Họ và Tên</th>
                 <th style="text-align:center;width:100px">Đã giải</th>
                 <th style="text-align:center;width:100px">Tổng nộp</th>
-                <th style="text-align:center;width:140px">Hoạt động cuối</th>
-                ${perms.manage ? '<th style="text-align:center;width:150px">Thao tác</th>' : ''}
+                <th style="text-align:center;width:140px;white-space:nowrap">Hoạt động cuối</th>
+                ${perms.manage ? '<th style="text-align:center;width:185px;white-space:nowrap">Thao tác</th>' : ''}
               </tr>
             </thead>
             <tbody>
@@ -813,15 +813,15 @@ export function renderClassDetailViewHtml({
                     <td style="font-weight:600">${esc(s.full_name || 'Chưa cập nhật')}</td>
                     <td style="text-align:center"><b style="color:var(--ac);font-size:14px">${s.solved_count || 0}</b></td>
                     <td style="text-align:center;color:var(--fg2)">${s.total_subs || 0}</td>
-                    <td style="text-align:center;color:var(--fg3);font-size:12.5px">${fmtAgo(s.last_seen)}</td>
+                    <td style="text-align:center;color:var(--fg3);font-size:12.5px;white-space:nowrap">${fmtAgo(s.last_seen)}</td>
                     ${
                       perms.manage
-                        ? `<td style="text-align:center">
-                            <div style="display:inline-flex;align-items:center;gap:4px">
-                              <button type="button" class="btn-ghost" data-reset-pwd="${s.id}" data-username="${esc(s.username)}" data-name="${esc(s.full_name || '')}" style="font-size:12px;padding:4px 8px;display:inline-flex;align-items:center;gap:4px" title="Đặt lại mật khẩu cho sinh viên">
+                        ? `<td style="text-align:center;white-space:nowrap">
+                            <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap">
+                              <button type="button" class="btn-ghost" data-reset-pwd="${s.id}" data-username="${esc(s.username)}" data-name="${esc(s.full_name || '')}" style="font-size:12px;height:30px;padding:0 10px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap" title="Đặt lại mật khẩu cho sinh viên">
                                 🔑 Đổi MK
                               </button>
-                              <button type="button" class="btn-ghost danger" data-remove-student="${s.id}" data-student-name="${esc(s.full_name || s.username)}" style="font-size:12px;padding:4px 8px;display:inline-flex;align-items:center;gap:4px" title="Gỡ sinh viên khỏi lớp">
+                              <button type="button" class="btn-ghost danger" data-remove-student="${s.id}" data-student-name="${esc(s.full_name || s.username)}" style="font-size:12px;height:30px;padding:0 10px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap" title="Gỡ sinh viên khỏi lớp">
                                 ✕ Gỡ
                               </button>
                             </div>
