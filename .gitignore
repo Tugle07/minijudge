@@ -24,3 +24,7 @@ scratch/
 problems-28tech/
 .worktrees/
 .superpowers/
+docs/superpowers/
+*.bundle
+__pycache__/
+*.pyc
