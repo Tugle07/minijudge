@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
-import { highlightCode } from '../highlight.js?v=51a2d81b';
-import { badge, esc, fmtWhen, langBadge, langName, renderAvatar, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=50ff88ed';
-import { resumeStripHtml } from './home.js?v=acd68503';
+import { highlightCode } from '../highlight.js?v=36f21bd1';
+import { badge, esc, fmtWhen, langBadge, langName, renderAvatar, statLine, toast, verdictLabel, verdictVar } from '../ui.js?v=b26a450b';
+import { resumeStripHtml } from './home.js?v=f3dc4163';
 
 const DAY = 86_400_000;
 const VERDICTS = ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE'];

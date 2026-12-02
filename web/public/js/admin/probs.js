@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
-import { diffColor, esc, go, toast } from '../ui.js?v=50ff88ed';
-import { confirmDialog, pill, promptDialog } from './kit.js?v=a88e3827';
-import { renderEditor } from './prob-editor.js?v=0e186ca3';
+import { diffColor, esc, go, toast } from '../ui.js?v=b26a450b';
+import { confirmDialog, pill, promptDialog } from './kit.js?v=42739c4e';
+import { renderEditor } from './prob-editor.js?v=3509a0b3';
 
 const statusPill = (p) => {
   if (p.status === 'deleted') return pill('Thùng rác', 'var(--wa)');

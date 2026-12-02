@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, toast } from '../ui.js?v=50ff88ed';
-import { confirmDialog, hueColor, makeSortable, openDrawer, pill, SET_STATUS, SWATCH_HUES } from './kit.js?v=a88e3827';
+import { esc, toast } from '../ui.js?v=b26a450b';
+import { confirmDialog, hueColor, makeSortable, openDrawer, pill, SET_STATUS, SWATCH_HUES } from './kit.js?v=42739c4e';
 
 const DIFFS = ['Dễ', 'Trung bình', 'Khó'];
 const VIS = [

@@ -1,8 +1,8 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, toast } from '../ui.js?v=50ff88ed';
-import { confirmDialog } from './kit.js?v=a88e3827';
-import { openCourseEditor } from './course-editor.js?v=7bf7e6e2';
-import { openCourseShareModal } from './course-share-modal.js?v=285de795';
+import { esc, toast } from '../ui.js?v=b26a450b';
+import { confirmDialog } from './kit.js?v=42739c4e';
+import { openCourseEditor } from './course-editor.js?v=639bfa22';
+import { openCourseShareModal } from './course-share-modal.js?v=25b71e27';
 
 export const THEMES = [
   { id: 'blue', label: 'Xanh Đại dương (Blue Ocean)', gradient: 'linear-gradient(135deg, #090d16 0%, #1e3a8a 50%, #0284c7 100%)', border: '#0284c7', avatar: '👨‍💻' },

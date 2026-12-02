@@ -1,4 +1,4 @@
-import { esc } from './ui.js?v=50ff88ed';
+import { esc } from './ui.js?v=b26a450b';
 
 const C_TYPES = new Set(['int', 'long', 'char', 'float', 'double', 'void', 'unsigned', 'short', 'signed', 'bool', 'size_t', 'FILE', 'struct']);
 const C_KEYWORDS = new Set(['if', 'else', 'for', 'while', 'do', 'return', 'break', 'continue', 'switch', 'case', 'default', 'sizeof', 'static', 'const', 'typedef', 'enum']);

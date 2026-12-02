@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, toast } from '../ui.js?v=50ff88ed';
-import { confirmDialog } from './kit.js?v=a88e3827';
+import { esc, toast } from '../ui.js?v=b26a450b';
+import { confirmDialog } from './kit.js?v=42739c4e';
 
 export async function render(ctx) {
   ctx.setHead({ crumb: 'Hệ thống', title: 'Cài đặt hệ thống', actions: '<button class="btn-dark" data-save>Lưu thay đổi</button>' });

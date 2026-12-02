@@ -1,8 +1,8 @@
-import { go } from '../ui.js?v=50ff88ed';
-import { SKELETON } from './kit.js?v=a88e3827';
-import { mountCourses } from './courses.js?v=ac64a6ab';
-import { mountProblems } from './probs.js?v=848d2392';
-import { mountSets } from './sets.js?v=59c11b4a';
+import { go } from '../ui.js?v=b26a450b';
+import { SKELETON } from './kit.js?v=42739c4e';
+import { mountCourses } from './courses.js?v=d4b18f71';
+import { mountProblems } from './probs.js?v=98a2cd9c';
+import { mountSets } from './sets.js?v=1f2a8b78';
 
 export const MATERIALS_TABS = [
   { key: 'courses', label: '📘 Khóa học của tôi', title: 'Khóa học của tôi', crumb: 'Học liệu giảng dạy › Khóa học của tôi' },

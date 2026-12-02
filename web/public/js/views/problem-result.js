@@ -1,5 +1,5 @@
 import { explainHtml, parseGccLog } from '../gcc-explain.js?v=8f6c1555';
-import { esc, SHIMMER, SPINNER, verdictAbbr, verdictLabel, verdictVar } from '../ui.js?v=50ff88ed';
+import { esc, SHIMMER, SPINNER, verdictAbbr, verdictLabel, verdictVar } from '../ui.js?v=b26a450b';
 
 /* Lỗi biên dịch dạng danh sách: bấm "Dòng N" để nhảy tới dòng đó, kèm giải thích tiếng Việt; log gốc thu gọn bên dưới. */
 export function compileErrorsHtml(log, title = 'Lỗi biên dịch') {

@@ -1,7 +1,7 @@
 import { api } from '../api.js?v=548eb69b';
 import { mountEditor } from '../editor.js?v=ebb38752';
-import { currentTheme, esc, go, renderAvatar, SHIMMER, SPINNER, toast, verdictLabel, verdictVar } from '../ui.js?v=50ff88ed';
-import { compileErrorsHtml } from './problem-result.js?v=df3d6695';
+import { currentTheme, esc, go, renderAvatar, SHIMMER, SPINNER, toast, verdictLabel, verdictVar } from '../ui.js?v=b26a450b';
+import { compileErrorsHtml } from './problem-result.js?v=b5d1e706';
 
 const STORAGE_TABS_KEY = 'mj_playground_tabs_v3';
 const STORAGE_ACTIVE_KEY = 'mj_playground_active_tab_v3';

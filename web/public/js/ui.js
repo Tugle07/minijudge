@@ -168,10 +168,28 @@ export function renderAvatar(nameOrUser = '', avatar = '', size = 26, fullName =
     }
   }
   const safeName = fn || name;
+  const initText = initials(name, fn);
   if (av && (av.startsWith('data:image/') || av.startsWith('http://') || av.startsWith('https://'))) {
-    return `<img class="avatar" src="${esc(av)}" alt="${esc(safeName)}" style="width:${sz}px;height:${sz}px;object-fit:cover;border-radius:50%;display:inline-block;vertical-align:middle;flex-shrink:0;" />`;
+    return `<img class="avatar" src="${esc(av)}" alt="${esc(safeName)}" referrerpolicy="no-referrer" loading="lazy" data-avatar-fallback="${esc(initText)}" data-avatar-size="${sz}" style="width:${sz}px;height:${sz}px;object-fit:cover;border-radius:50%;display:inline-block;vertical-align:middle;flex-shrink:0;" />`;
   }
-  return `<span class="avatar" style="width:${sz}px;height:${sz}px;font-size:${Math.max(9, Math.round(sz * 0.42))}px;background:${avatarColor()};display:inline-grid;place-items:center;border-radius:50%;vertical-align:middle;font-weight:600;flex-shrink:0;">${esc(initials(name, fn))}</span>`;
+  return `<span class="avatar" style="width:${sz}px;height:${sz}px;font-size:${Math.max(9, Math.round(sz * 0.42))}px;background:${avatarColor()};display:inline-grid;place-items:center;border-radius:50%;vertical-align:middle;font-weight:600;flex-shrink:0;">${esc(initText)}</span>`;
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'error',
+    (e) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement) || !img.classList.contains('avatar') || !img.dataset.avatarFallback) return;
+      const sz = Number(img.dataset.avatarSize) || 26;
+      const span = document.createElement('span');
+      span.className = 'avatar';
+      span.style.cssText = `width:${sz}px;height:${sz}px;font-size:${Math.max(9, Math.round(sz * 0.42))}px;background:${avatarColor()};display:inline-grid;place-items:center;border-radius:50%;vertical-align:middle;font-weight:600;flex-shrink:0;`;
+      span.textContent = img.dataset.avatarFallback;
+      img.replaceWith(span);
+    },
+    true,
+  );
 }
 
 /* Markdown + công thức $...$ (KaTeX). Tách công thức ra trước để marked không phá dấu _ và \. */

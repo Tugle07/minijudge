@@ -1,6 +1,6 @@
 import { api } from '../api.js?v=548eb69b';
-import { esc, go, renderAvatar, toast } from '../ui.js?v=50ff88ed';
-import { confirmDialog, fmtAgo } from './kit.js?v=a88e3827';
+import { esc, go, renderAvatar, toast } from '../ui.js?v=b26a450b';
+import { confirmDialog, fmtAgo } from './kit.js?v=42739c4e';
 
 export const ONLINE_WINDOW_MS = 15 * 60 * 1000;
 

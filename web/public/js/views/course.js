@@ -1,5 +1,5 @@
 import { api } from '../api.js?v=548eb69b';
-import { diffMeter, esc, pillStyle, renderAvatar, setStatus } from '../ui.js?v=50ff88ed';
+import { diffMeter, esc, pillStyle, renderAvatar, setStatus } from '../ui.js?v=b26a450b';
 
 function parseRating(str) {
   if (!str) return 5.0;

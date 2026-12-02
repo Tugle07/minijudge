@@ -1,4 +1,4 @@
-import { esc } from '../ui.js?v=50ff88ed';
+import { esc } from '../ui.js?v=b26a450b';
 
 export const SWATCH_HUES = [200, 280, 160, 60, 20, 330];
 export const hueColor = (h) => `oklch(0.72 0.12 ${h})`;
