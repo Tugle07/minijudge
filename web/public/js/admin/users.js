@@ -9,7 +9,7 @@ export const USER_ROLE_TABS = [
   { key: 'online', label: 'Đang Online' },
   { key: 'admin', label: 'Quản trị' },
   { key: 'teacher', label: 'Giảng viên' },
-  { key: 'ta', label: 'Trợ giảng đang gán' },
+  { key: 'ta', label: 'Trợ giảng' },
   { key: 'student', label: 'Sinh viên' },
 ];
 
@@ -78,7 +78,7 @@ export async function render(ctx) {
         <option value="online">Đang Online</option>
         <option value="admin">Quản trị (Admin)</option>
         <option value="teacher">Giảng viên</option>
-        <option value="ta">Trợ giảng đang gán</option>
+        <option value="ta">Trợ giảng</option>
         <option value="student">Sinh viên</option>
       </select>
       <select class="ctl" data-sort-select aria-label="Sắp xếp danh sách" style="flex:0 0 auto">

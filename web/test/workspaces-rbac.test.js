@@ -778,7 +778,7 @@ describe('Classrooms 2-Column Workspace, TA Helpdesk, Subs Filter & Users Role T
     assert.equal(Array.isArray(usersMod.USER_ROLE_TABS), true);
     assert.deepEqual(
       usersMod.USER_ROLE_TABS.map((t) => t.label),
-      ['Tất cả', 'Đang Online', 'Quản trị', 'Giảng viên', 'Trợ giảng đang gán', 'Sinh viên'],
+      ['Tất cả', 'Đang Online', 'Quản trị', 'Giảng viên', 'Trợ giảng', 'Sinh viên'],
     );
 
     const adminClient = client();
@@ -795,7 +795,7 @@ describe('Classrooms 2-Column Workspace, TA Helpdesk, Subs Filter & Users Role T
     assert.equal(tabsHtml.includes('Đang Online'), true);
     assert.equal(tabsHtml.includes('Quản trị'), true);
     assert.equal(tabsHtml.includes('Giảng viên'), true);
-    assert.equal(tabsHtml.includes('Trợ giảng đang gán'), true);
+    assert.equal(tabsHtml.includes('Trợ giảng'), true);
     assert.equal(tabsHtml.includes('Sinh viên'), true);
     assert.equal(tabsHtml.includes('data-role-tab="online"'), true);
     assert.equal(tabsHtml.includes('data-role-tab="ta"'), true);
