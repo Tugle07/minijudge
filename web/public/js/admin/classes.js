@@ -542,15 +542,10 @@ export function renderClassDetailViewHtml({
   if (resolvedTab === 'support') {
     tabContent = `
       <div class="panel pad" style="gap:16px">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
-          <div>
-            <h3 style="margin:0;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px">
-              <span>🆘 Hàng đợi hỗ trợ sinh viên (${queueItems.length})</span>
-            </h3>
-            <div class="faint" style="font-size:13px;margin-top:2px">
-              Danh sách sinh viên trong lớp nộp sai liên tiếp (WA / CE / TLE / RE ≥ 2–3 lần) trên bài tập đang giao và chưa giải được AC. Bấm <b>Xem code &amp; test</b> để mở ngay bài nộp cuối cùng.
-            </div>
-          </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <h3 style="margin:0;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px">
+            <span>🆘 Hàng đợi hỗ trợ sinh viên (${queueItems.length})</span>
+          </h3>
           <button type="button" class="btn-line" data-refresh-support-queue style="height:34px;padding:0 12px;font-size:13px;display:inline-flex;align-items:center;gap:6px">
             🔄 Làm mới
           </button>
