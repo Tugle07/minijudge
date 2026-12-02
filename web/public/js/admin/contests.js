@@ -115,8 +115,8 @@ async function list(ctx) {
   const mode = ctx.workspace?.mode || (ctx.me?.role === 'admin' ? 'admin' : 'teacher');
   const isAdmin = mode === 'admin';
   ctx.setHead({
-    crumb: isAdmin ? 'Học liệu chuẩn › Kỳ thi trường' : 'Kiểm tra & Contest',
-    title: isAdmin ? 'Kỳ thi & Cuộc thi' : 'Kiểm tra & Contest của lớp',
+    crumb: isAdmin ? 'Học liệu › Kỳ thi' : 'Kiểm tra & Contest',
+    title: isAdmin ? 'Kỳ thi' : 'Kiểm tra & Contest của lớp',
     actions: '<button class="btn-dark" data-new>+ Tạo cuộc thi</button>',
   });
   let scope = isAdmin ? 'system' : 'all';

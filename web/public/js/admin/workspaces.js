@@ -18,7 +18,7 @@ const ADMIN_NAV_GROUPS = [
       { key: 'courses', label: 'Khóa học mẫu', href: '#/courses', matchKeys: ['courses'] },
       { key: 'sets', label: 'Khối bài chuẩn', href: '#/sets', matchKeys: ['sets'] },
       { key: 'probs', label: 'Thư viện đề', href: '#/probs', matchKeys: ['probs'] },
-      { key: 'contests', label: 'Kỳ thi trường', href: '#/contests', matchKeys: ['contests'] },
+      { key: 'contests', label: 'Kỳ thi', href: '#/contests', matchKeys: ['contests'] },
     ],
   },
   {
