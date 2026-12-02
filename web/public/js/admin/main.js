@@ -5,9 +5,9 @@ import { SKELETON } from './kit.js?v=42739c4e';
 import { mobileNavMarkupForWorkspace, navMarkupForWorkspace, resolveWorkspace } from './workspaces.js?v=29705bf8';
 import * as classesPage from './classes.js?v=00261599';
 import * as contestsPage from './contests.js?v=fa4d073d';
-import * as coursesPage from './courses.js?v=89f12b63';
+import * as coursesPage from './courses.js?v=9621d5bf';
 import * as dashPage from './dash.js?v=e82afc3a';
-import * as materialsPage from './materials.js?v=6c000c6c';
+import * as materialsPage from './materials.js?v=b4f900e9';
 import * as probsPage from './probs.js?v=98a2cd9c';
 import * as setsPage from './sets.js?v=1f2a8b78';
 import * as settingsPage from './settings.js?v=f59926ee';
@@ -297,7 +297,7 @@ document.addEventListener(
   (e) => {
     const btn = e.target.closest('.row-menu [data-menu]');
     if (!btn) return;
-    queueMicrotask(() => positionRowMenu(btn));
+    requestAnimationFrame(() => positionRowMenu(btn));
   },
   true,
 );
