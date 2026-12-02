@@ -648,10 +648,7 @@ export function renderClassDetailViewHtml({
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 400px), 1fr));gap:18px">
           <div class="panel pad" style="gap:14px">
-            <div>
-              <h4 style="margin:0;font-size:15.5px;font-weight:700">⚠️ Bài tập rớt nhiều nhất (Tỷ lệ AC thấp)</h4>
-              <div class="faint" style="font-size:12.5px">Cần lưu ý giảng giải lại hoặc hỗ trợ sinh viên</div>
-            </div>
+            <h4 style="margin:0;font-size:15.5px;font-weight:700">⚠️ Bài tập rớt nhiều nhất</h4>
             ${
               hardest.length
                 ? `<div style="display:flex;flex-direction:column;gap:8px">
@@ -674,10 +671,7 @@ export function renderClassDetailViewHtml({
           </div>
 
           <div class="panel pad" style="gap:14px">
-            <div>
-              <h4 style="margin:0;font-size:15.5px;font-weight:700">Tiến độ bài tập đã giao (${assignments.length})</h4>
-              <div class="faint" style="font-size:12.5px">Tỷ lệ sinh viên trong lớp đã hoàn thành</div>
-            </div>
+            <h4 style="margin:0;font-size:15.5px;font-weight:700">Tiến độ bài tập đã giao (${assignments.length})</h4>
             ${
               assignments.length
                 ? `<div style="display:flex;flex-direction:column;gap:12px;max-height:280px;overflow-y:auto">
@@ -837,10 +831,7 @@ export function renderClassDetailViewHtml({
     tabContent = `
       <div style="display:flex;flex-direction:column;gap:16px">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-          <div>
-            <h3 style="margin:0;font-size:16.5px;font-weight:700">Bài tập tuần &amp; Bài kiểm tra tính giờ (${assignments.length})</h3>
-            <div class="faint" style="font-size:13px">Giao khối bài tập từ Ngân hàng đề hoặc cài đặt thành Bài kiểm tra tính giờ</div>
-          </div>
+          <h3 style="margin:0;font-size:16.5px;font-weight:700">Bài tập tuần &amp; Bài kiểm tra tính giờ (${assignments.length})</h3>
           ${
             perms.assist
               ? `<button type="button" class="btn-primary" data-new-assignment style="height:36px;display:inline-flex;align-items:center;gap:6px;font-size:13.5px">
@@ -925,7 +916,6 @@ export function renderClassDetailViewHtml({
           </select>
           <button class="btn-dark" type="submit">Lọc</button>
         </form>
-        <p class="faint" style="margin:0;font-size:12.5px">Bài nộp và kết quả chấm của sinh viên trong lớp (100 bài gần nhất theo bộ lọc). Bấm vào một dòng để xem code và từng test.</p>
         <div class="panel" style="overflow:hidden">${rows}</div>
       </div>`;
   }
@@ -1083,9 +1073,6 @@ export function renderClassDetailViewHtml({
     tabContent = `
       <div class="panel pad" style="gap:16px;max-width:720px">
         <h3 style="margin:0;font-size:17px;font-weight:700">Liên kết với Lớp trên Google Classroom</h3>
-        <p class="faint" style="margin:0;font-size:13.5px">
-          Khi sinh viên trong lớp hoàn thành bài tập trên MiniJudge, hệ thống sẽ tự động gọi Google Classroom API để đánh dấu <b>ĐÃ NỘP (Turned in)</b> và đính kèm minh chứng mã nguồn sang Google Classroom.
-        </p>
 
         ${
           googleStatus?.connected
@@ -1147,9 +1134,6 @@ export function renderClassDetailViewHtml({
       <div style="display:flex;flex-direction:column;gap:18px;max-width:740px">
         <div class="panel pad" style="gap:6px">
           <h3 style="margin:0;font-size:17px;font-weight:700">Đội ngũ Giảng viên &amp; Trợ giảng (${managers.length})</h3>
-          <p class="faint" style="margin:0 0 6px;font-size:13.5px">
-            <b>Đồng quản lý</b> (giảng viên, phải đồng ý lời mời): quyền như giảng viên chủ nhiệm, trừ xóa lớp và mời/gỡ đồng quản lý. <b>Trợ giảng</b> (giảng viên hoặc sinh viên): xử lý Hàng đợi hỗ trợ, xem bài nộp, duyệt sinh viên, giao bài — không xem bảng điểm.
-          </p>
           ${managers.map(row).join('')}
         </div>
 
@@ -1189,10 +1173,7 @@ export function renderClassDetailViewHtml({
           perms.deleteClass
             ? `<div class="panel pad" style="border-color:color-mix(in oklch, var(--wa) 40%, var(--line));gap:10px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                  <div>
-                    <b style="font-size:14px;color:var(--wa)">Xóa lớp học này</b>
-                    <div class="faint" style="font-size:12.5px">Xóa phân công bài tập và danh sách liên kết sinh viên của lớp. Các bài nộp độc lập của sinh viên vẫn được bảo toàn.</div>
-                  </div>
+                  <b style="font-size:14px;color:var(--wa)">Xóa lớp học này</b>
                   <button type="button" class="btn-ghost danger" data-delete-class="${c.id}" style="height:36px;padding:0 14px;font-weight:600">🗑️ Xóa lớp học</button>
                 </div>
               </div>`
