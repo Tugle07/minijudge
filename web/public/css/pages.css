@@ -130,6 +130,20 @@
   z-index: 7;
 }
 
+/* Màn hình siêu rộng (> 19:10, vd 21:9 / 32:9): giữ nguyên khung 16:9 trong nền ambient mờ để không cắt mất Mặt trời/Mặt trăng (y = 12%) và viền trên */
+@media (min-aspect-ratio: 19/10) {
+  .hero-canvas {
+    width: calc(100dvh * 16 / 9);
+    max-width: 100vw;
+    background-size: 100% 100%;
+    box-shadow: 0 0 80px rgba(0, 0, 0, 0.75);
+  }
+  .hero-stage {
+    width: 100%;
+    height: 100%;
+  }
+}
+
 /* Clickable Sun & Moon Celestial Toggle (Tọa độ chuẩn xác tại Mặt trời / Mặt trăng ngoài cửa sổ) */
 /* Mặt trăng (dark): center tại 5.39%, 12.03% — radius ~16px trong ảnh 1376×768 */
 /* Mặt trời (light): center tại 5.36%, 12.11% — radius ~21px (hơi to hơn trăng) */
