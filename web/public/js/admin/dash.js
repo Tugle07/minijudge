@@ -269,8 +269,8 @@ export function renderTeacherHubHtml(d = {}, classes = [], range = 'today', sele
           : '<div></div>'
       }
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <a class="btn-line" href="${firstClassStudentsHref}" data-reset-pw-shortcut style="height:34px;font-size:13px">Quản lý SV &amp; Reset MK trong lớp</a>
-        <a class="btn-dark" href="#/classes" style="height:34px;font-size:13px">Lớp học của tôi (${classList.length}) →</a>
+        <a class="btn-line" href="${firstClassStudentsHref}" data-reset-pw-shortcut title="Quản lý SV &amp; Reset MK trong lớp" style="height:34px;font-size:13px">Quản lý SV</a>
+        <a class="btn-dark" href="#/classes" style="height:34px;font-size:13px">Lớp học (${classList.length}) →</a>
       </div>
     </div>
 
