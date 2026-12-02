@@ -25,7 +25,7 @@ const ADMIN_NAV_GROUPS = [
     id: 'monitor',
     label: 'Giám sát (Chỉ đọc)',
     items: [
-      { key: 'classes', label: 'Lớp học toàn hệ thống', href: '#/classes', matchKeys: ['classes'] },
+      { key: 'classes', label: 'Lớp học', href: '#/classes', matchKeys: ['classes'] },
       { key: 'subs', label: 'Nhật ký bài nộp', href: '#/subs', matchKeys: ['subs'] },
     ],
   },

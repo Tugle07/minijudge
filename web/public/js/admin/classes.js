@@ -1350,7 +1350,7 @@ export async function render(ctx) {
       if (mode === 'ta') {
         ctx.setHead({ crumb: 'Lớp trợ giảng', title: 'Lớp tôi trợ giảng', actions: '' });
       } else if (mode === 'admin') {
-        ctx.setHead({ crumb: 'Giám sát (Chỉ đọc) › Lớp học toàn hệ thống', title: 'Giám sát lớp học (Chỉ đọc)', actions: '' });
+        ctx.setHead({ crumb: 'Giám sát › Lớp học', title: 'Giám sát lớp học (Chỉ đọc)', actions: '' });
       } else {
         ctx.setHead({
           crumb: 'Quản lý lớp',
