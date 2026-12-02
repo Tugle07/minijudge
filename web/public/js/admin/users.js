@@ -179,8 +179,15 @@ export async function render(ctx) {
           </td>
           <td style="text-align:center">
             <div style="display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px">
-              <span class="vis-chip ${admin ? 'vis-chip--library' : u.role === 'teacher' ? 'vis-chip--public' : ''}">${admin ? '⚙ Quản trị' : u.role === 'teacher' ? '🎓 Giảng viên' : 'Sinh viên'}</span>
-              ${taCount > 0 ? `<span class="vis-chip vis-chip--restricted" title="Đang được gán trợ giảng ${taCount} lớp">🤝 TA (${taCount})</span>` : ''}
+              ${
+                admin
+                  ? '<span class="vis-chip vis-chip--library">⚙ Quản trị</span>'
+                  : u.role === 'teacher'
+                    ? '<span class="vis-chip vis-chip--public">🎓 Giảng viên</span>'
+                    : taCount > 0
+                      ? `<span class="vis-chip vis-chip--restricted" title="Trợ giảng ${taCount} lớp">🤝 Trợ giảng</span>`
+                      : '<span class="vis-chip">Sinh viên</span>'
+              }
             </div>
           </td>
           <td style="text-align:center">
