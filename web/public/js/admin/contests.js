@@ -660,7 +660,7 @@ async function detail(ctx, id, tab) {
                     ${renderAvatar(p.username, p.avatar, 32, p.fullName)}
                     <div style="display:flex;flex-direction:column;min-width:0;">
                       <button class="link-btn" style="color:var(--fg);font-weight:600;font-size:13.5px;text-align:left;padding:0;" data-log="${esc(p.username)}" title="Lọc nhật ký của thí sinh này">${esc(p.fullName || p.username)}</button>
-                      <div class="mono faint" style="font-size:11.5px;margin-top:2px;">MSSV: ${esc(p.username)}</div>
+                      <div class="mono faint" style="font-size:11.5px;margin-top:2px;">@${esc(p.username)}</div>
                     </div>
                   </div>
                 </td>
@@ -712,7 +712,7 @@ async function detail(ctx, id, tab) {
                 ${renderAvatar(r.username, r.avatar, 26, r.fullName)}
                 <div style="display:flex;flex-direction:column;min-width:0;">
                   <span style="font-weight:600;font-size:13.5px">${esc(r.fullName || r.username)}</span>
-                  <span class="mono faint" style="font-size:11.5px">MSSV: ${esc(r.username)}</span>
+                  <span class="mono faint" style="font-size:11.5px">@${esc(r.username)}</span>
                 </div>
               </div>
             </td>

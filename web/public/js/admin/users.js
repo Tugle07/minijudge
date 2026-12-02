@@ -72,7 +72,7 @@ export async function render(ctx) {
       ${userRoleTabsMarkup(users, roleFilter)}
     </div>
     <div class="filters" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      <input class="ctl" data-q placeholder="Tìm người dùng (MSSV, tên)" style="flex:1 1 220px;max-width:300px" />
+      <input class="ctl" data-q placeholder="Tìm theo họ tên hoặc @username" style="flex:1 1 220px;max-width:300px" />
       <select class="ctl" data-role-filter aria-label="Lọc theo vai trò" style="flex:0 0 auto">
         <option value="all">Tất cả vai trò</option>
         <option value="online">Đang Online</option>
@@ -172,7 +172,7 @@ export async function render(ctx) {
               ${renderAvatar(u.username, u.avatar, 30, u.fullName)}
               <span style="display:flex;flex-direction:column">
                 <span style="font-weight:700;font-size:13.5px;color:var(--accent-text)">${esc(u.fullName || u.username)}</span>
-                <span class="mono faint" style="font-size:11.5px">MSSV: ${esc(u.username)}</span>
+                <span class="mono faint" style="font-size:11.5px">@${esc(u.username)}</span>
               </span>
               ${me ? '<span class="me-tag">Bạn</span>' : ''}
             </a>

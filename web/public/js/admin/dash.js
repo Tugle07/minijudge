@@ -184,7 +184,7 @@ function topStudentsHtml(top, isTeacher = false) {
                   <a href="/#/profile/${encodeURIComponent(u.username)}" target="_blank" style="font-weight:600;font-size:13.5px;color:inherit;text-decoration:none;" class="ellipsis" title="Xem hồ sơ ${esc(u.fullName || u.username)}">
                     ${esc(u.fullName || u.username)}
                   </a>
-                  <span class="mono faint" style="font-size:11.5px;">MSSV: ${esc(u.username)}</span>
+                  <span class="mono faint" style="font-size:11.5px;">@${esc(u.username)}</span>
                 </div>
                 <div style="text-align:right;">
                   <b class="num" style="color:var(--ac);font-size:14px;">${u.solved} bài AC</b>

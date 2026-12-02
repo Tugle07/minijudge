@@ -578,7 +578,7 @@ export function renderClassDetailViewHtml({
                         <td>
                           <div style="display:flex;flex-direction:column">
                             <b style="font-weight:600;color:var(--fg)">${esc(item.fullName || item.username)}</b>
-                            <span class="mono faint" style="font-size:12px">MSSV: ${esc(item.username)}</span>
+                            <span class="mono faint" style="font-size:12px">@${esc(item.username)}</span>
                           </div>
                         </td>
                         <td>
