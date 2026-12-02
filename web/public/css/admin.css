@@ -460,7 +460,7 @@ select.ctl option {
 .suggest { position: absolute; left: 0; right: 0; top: 46px; z-index: 5; max-height: 320px; overflow: auto; padding: 4px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--bg2); box-shadow: var(--shadow); }
 .suggest button { width: 100%; display: flex; gap: 10px; align-items: center; height: 34px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font-size: 14px; text-align: left; }
 .suggest button:hover { background: var(--bg3); }
-.dialog-wrap { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / .5); display: grid; place-items: center; padding: 20px; }
+.dialog-wrap { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / .5); display: grid; place-items: center; padding: 20px; overflow-y: auto; }
 .dialog { width: min(440px, 100%); padding: 22px; border-radius: var(--r-xl); border: 1px solid var(--line); background: var(--bg2); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; }
 .dialog p { margin: 0; color: var(--fg2); font-size: 14.5px; text-wrap: pretty; }
 .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }

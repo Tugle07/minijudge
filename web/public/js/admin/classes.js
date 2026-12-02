@@ -1984,7 +1984,7 @@ export async function render(ctx) {
     }
 
     const overlay = document.createElement('div');
-    overlay.className = 'overlay';
+    overlay.className = 'dialog-wrap';
     overlay.innerHTML = `
       <div class="dialog" style="width:min(600px, 95vw);padding:24px;border-radius:var(--r-lg);background:var(--bg2);display:flex;flex-direction:column;gap:18px">
         <div style="display:flex;align-items:center;gap:10px">
@@ -2051,7 +2051,7 @@ export async function render(ctx) {
 
   function showNewClassModal() {
     const overlay = document.createElement('div');
-    overlay.className = 'overlay';
+    overlay.className = 'dialog-wrap';
     overlay.innerHTML = `
       <div class="dialog" style="width:min(500px, 95vw);padding:24px;border-radius:var(--r-lg);background:var(--bg2);display:flex;flex-direction:column;gap:18px">
         <h3 style="margin:0;font-size:18px;font-weight:700">Tạo Lớp Học Mới</h3>
@@ -2097,7 +2097,7 @@ export async function render(ctx) {
 
   function showImportModal() {
     const overlay = document.createElement('div');
-    overlay.className = 'overlay';
+    overlay.className = 'dialog-wrap';
     overlay.innerHTML = `
       <div class="dialog" style="width:min(580px, 95vw);padding:24px;border-radius:var(--r-lg);background:var(--bg2);display:flex;flex-direction:column;gap:18px">
         <h3 style="margin:0;font-size:18px;font-weight:700">Nhập Danh Sách Sinh Viên &amp; Cấp Mật Khẩu</h3>
@@ -2170,7 +2170,7 @@ export async function render(ctx) {
 
   function showResetPasswordModal(student) {
     const overlay = document.createElement('div');
-    overlay.className = 'overlay';
+    overlay.className = 'dialog-wrap';
     overlay.innerHTML = `
       <div class="dialog" style="width:min(480px, 95vw);padding:24px;border-radius:var(--r-lg);background:var(--bg2);display:flex;flex-direction:column;gap:18px">
         <div style="display:flex;align-items:center;gap:10px">
@@ -2234,7 +2234,7 @@ export async function render(ctx) {
     const setList = Array.isArray(sets) ? sets : sets.sets || [];
 
     const overlay = document.createElement('div');
-    overlay.className = 'overlay';
+    overlay.className = 'dialog-wrap';
     overlay.innerHTML = `
       <div class="dialog" style="width:min(540px, 95vw);padding:24px;border-radius:var(--r-lg);background:var(--bg2);display:flex;flex-direction:column;gap:18px">
         <h3 style="margin:0;font-size:18px;font-weight:700">Giao Bài Tập Tuần / Tạo Bài Kiểm Tra</h3>
@@ -2341,7 +2341,7 @@ export async function render(ctx) {
 
   async function showEditAssignmentModal(assign) {
     const overlay = document.createElement('div');
-    overlay.className = 'overlay';
+    overlay.className = 'dialog-wrap';
 
     const fmtDt = (ts) => (ts ? new Date(ts - new Date(ts).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
     const fmtDateOnly = (ts) => (ts ? new Date(ts - new Date(ts).getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '');
