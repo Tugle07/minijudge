@@ -481,8 +481,7 @@ export function renderClassDetailViewHtml({
           <span class="class-card-kicker" style="margin:0">${esc(c.semester || 'Học kỳ')} · ${esc(c.subject || 'Lập trình')}</span>
           ${classRoleBadgeHtml(myKind)}
         </div>
-        <div style="font-family:var(--font-display,var(--font-ui));font-weight:800;font-size:16.5px;color:var(--fg);line-height:1.3;word-break:break-word">${esc(c.name || '')}</div>
-        ${teacherDisplay ? `<div class="faint" style="font-size:12px">GV chính: <b style="color:var(--fg2)">${esc(teacherDisplay)}</b></div>` : ''}
+        ${myKind !== 'owner' && teacherDisplay ? `<div class="faint" style="font-size:12px">GV: <b style="color:var(--fg2)">${esc(teacherDisplay)}</b></div>` : ''}
 
         ${
           mode === 'ta' && Array.isArray(allClasses) && allClasses.length > 1
