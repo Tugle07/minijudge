@@ -671,7 +671,7 @@ describe('Classrooms 2-Column Workspace, TA Helpdesk, Subs Filter & Users Role T
     assert.equal(taSupportHtml.includes('class-2col'), true);
     assert.equal(taSupportHtml.includes('class-2col-rail'), true);
     assert.equal(taSupportHtml.includes('class-2col-main'), true);
-    assert.equal(taSupportHtml.includes('Hàng đợi hỗ trợ'), true);
+    assert.equal(taSupportHtml.includes('Cần quan tâm'), true);
     assert.equal(taSupportHtml.includes('data-copy-class-code="KTLT-1111"'), true);
     assert.equal(taSupportHtml.includes('sv_s2'), true);
     assert.equal(taSupportHtml.includes('P01'), true);

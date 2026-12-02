@@ -417,17 +417,17 @@ export function renderClassDetailViewHtml({
   const railItems = [
     {
       key: 'support',
-      label: '🆘 Hàng đợi hỗ trợ',
+      label: '🆘 Cần quan tâm',
       badge: queueItems.length > 0 ? `<span class="pill mono class-stat-pill class-stat-pill--danger" style="padding:0 6px">${queueItems.length}</span>` : '',
     },
     {
       key: 'dashboard',
-      label: '📈 Tổng quan lớp',
+      label: '📈 Tổng quan',
       badge: '',
     },
     {
       key: 'students',
-      label: '👥 Sinh viên & Duyệt',
+      label: '👥 Sinh viên',
       badge:
         pendingRequests.length > 0
           ? `<span class="pill mono class-stat-pill class-stat-pill--warn" style="padding:0 6px">${pendingRequests.length}</span>`
@@ -435,19 +435,19 @@ export function renderClassDetailViewHtml({
     },
     {
       key: 'assignments',
-      label: '📚 Bài tập & Kiểm tra',
+      label: '📚 Bài tập',
       badge: `<span class="mono faint" style="font-size:11.5px">${assignments.length}</span>`,
     },
     {
       key: 'submissions',
-      label: '📝 Bài nộp trong lớp',
+      label: '📝 Bài nộp',
       badge: '',
     },
   ];
   if (perms.grades) {
     railItems.push({
       key: 'contests',
-      label: '🏆 Kỳ thi lớp',
+      label: '🏆 Kỳ thi',
       badge: Array.isArray(classContests) ? `<span class="mono faint" style="font-size:11.5px">${classContests.length}</span>` : '',
     });
     railItems.push({
@@ -543,7 +543,7 @@ export function renderClassDetailViewHtml({
       <div class="panel pad" style="gap:16px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
           <h3 style="margin:0;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px">
-            <span>🆘 Hàng đợi hỗ trợ sinh viên (${queueItems.length})</span>
+            <span>🆘 Cần quan tâm (${queueItems.length})</span>
           </h3>
           <button type="button" class="btn-line" data-refresh-support-queue style="height:34px;padding:0 12px;font-size:13px;display:inline-flex;align-items:center;gap:6px">
             🔄 Làm mới
